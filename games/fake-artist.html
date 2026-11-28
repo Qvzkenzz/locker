@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fake Artist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* VOICE: loud, silly party game, scribbled in marker
+   IDEA: a sketchbook page passed around the table
+   PICTURE: the shared canvas itself, framed in wobbly ink
+   COLOUR and TYPE: pure black ink on white paper (inverted at night); Gochi Hand titles, Patrick Hand body
+   LAYOUT: one centred card per phase, stacks on phones */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c0c0c);--ink:light-dark(#0c0c0c,#f4f4f4);--soft:light-dark(#efefef,#1d1d1d);--mid:light-dark(#8a8a8a,#8f8f8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 "Patrick Hand",system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+background-image:radial-gradient(var(--soft) 1.4px,transparent 1.6px);background-size:22px 22px}
+header{display:flex;align-items:center;justify-content:center;gap:12px;padding:22px 16px 6px}
+header svg{width:46px;height:46px;flex:none}
+h1{font:400 clamp(38px,7vw,58px)/1 "Gochi Hand",cursive;margin:0;transform:rotate(-2deg)}
+h2{font:400 clamp(28px,5vw,40px)/1.05 "Gochi Hand",cursive;margin:0 0 8px;text-wrap:balance}
+.tag{text-align:center;margin:0 0 14px;color:var(--mid)}
+main{max-width:860px;margin:0 auto;padding:0 16px 40px}
+.card{background:var(--bg);border:3px solid var(--ink);border-radius:255px 18px 225px 18px/18px 225px 18px 255px;padding:clamp(18px,4vw,34px);box-shadow:6px 7px 0 var(--ink);text-align:center}
+.btn{font:400 22px "Gochi Hand",cursive;min-height:48px;padding:6px 26px;border:3px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;
+border-radius:30px 8px 26px 10px/10px 26px 8px 30px;box-shadow:3px 4px 0 var(--mid);transition:transform .12s}
+.btn:hover{transform:rotate(-1.5deg) scale(1.04)}.btn:active{transform:translate(2px,3px);box-shadow:none}
+.btn.ghost{background:var(--bg);color:var(--ink)}
+.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.btn:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-offset:4px}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:18px}
+input{font:inherit;font-size:20px;min-height:48px;padding:6px 14px;border:3px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:14px 6px 16px 5px;width:100%}
+.add{display:flex;gap:10px;max-width:460px;margin:12px auto 0}.add .btn{flex:none;padding:6px 18px}
+.players{list-style:none;padding:0;margin:18px auto 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-width:640px}
+.players li{display:flex;align-items:center;gap:8px;border:2.5px solid var(--ink);border-radius:20px 6px 18px 8px;padding:6px 8px 6px 12px;font-size:20px;text-align:left}
+.players li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.players li button{border:0;background:none;color:var(--ink);font-size:22px;cursor:pointer;width:32px;height:32px;line-height:1}
+.sw{width:34px;height:14px;flex:none}
+.hint{color:var(--mid);font-size:16px;margin:10px 0 0}
+.big{font:400 clamp(44px,10vw,76px)/1 "Gochi Hand",cursive;margin:10px 0;word-break:break-word}
+.secret{border:3px dashed var(--ink);border-radius:18px;padding:22px 12px;margin:14px auto 0;max-width:420px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:10px;text-align:left}
+.turn{font:400 26px/1.1 "Gochi Hand",cursive;display:flex;align-items:center;gap:10px}
+.pill{border:2.5px solid var(--ink);border-radius:20px;padding:2px 12px;font-size:17px;white-space:nowrap}
+.fig{position:relative;aspect-ratio:4/3;border:3px solid var(--ink);border-radius:14px 4px 16px 6px;background:var(--bg);overflow:hidden;touch-action:none}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:12px;font-size:16px}
+.legend span{display:flex;align-items:center;gap:6px}
+.vote{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;margin-top:16px}
+.vote button{font:inherit;font-size:21px;min-height:64px;border:3px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:22px 8px 20px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.vote button:hover{background:var(--ink);color:var(--bg)}
+.scores{list-style:none;padding:0;margin:16px auto 0;max-width:360px;text-align:left}
+.scores li{display:flex;justify-content:space-between;border-bottom:2px dashed var(--mid);padding:4px 2px;font-size:20px}
+.wobble{animation:w 2.4s ease-in-out infinite}
+@keyframes w{50%{transform:rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){.wobble{animation:none}.btn{transition:none}}
+@media(max-width:600px){.bar{justify-content:center;text-align:center}.add{flex-direction:column}.add .btn{width:100%}}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 50 50" aria-hidden="true" class="wobble"><path d="M8 42 L34 10 Q38 6 42 10 Q45 14 41 18 L15 46 L6 47 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M30 14 L37 21 M8 42 L13 47" stroke="currentColor" stroke-width="3"/><circle cx="40" cy="38" r="4" fill="currentColor"/><circle cx="44" cy="29" r="2.4" fill="currentColor"/></svg>
+<h1>Fake Artist</h1>
+</header>
+<p class="tag">Everyone's an artist… except one.</p>
+<main id="app"></main>
+
+<script>
+{
+const WORDS={
+  Animals:["Giraffe","Penguin","Octopus","Snail","Kangaroo","Owl","Crocodile","Bat","Elephant","Jellyfish"],
+  Food:["Pizza","Banana","Burger","Ice cream","Spaghetti","Donut","Taco","Popcorn","Pineapple","Sushi"],
+  Places:["Beach","Castle","Volcano","Airport","Desert","Haunted house","Zoo","Space station","Igloo","Farm"],
+  Objects:["Umbrella","Toothbrush","Ladder","Guitar","Lightbulb","Scissors","Clock","Headphones","Candle","Skateboard"],
+  Jobs:["Firefighter","Pirate","Chef","Astronaut","Doctor","Wizard","Teacher","Lifeguard","Ninja","Clown"],
+  Sports:["Football","Surfing","Bowling","Skiing","Boxing","Tennis","Golf","Basketball","Archery","Diving"],
+  Vehicles:["Helicopter","Submarine","Tractor","Rocket","Bicycle","Train","Hot air balloon","Ambulance","Sailboat","Scooter"]
+};
+// black and white: each player gets a different line style instead of a colour
+const STYLES=[
+  {w:5,dash:[],shade:"ink"},{w:5,dash:[14,9],shade:"ink"},{w:5,dash:[2,9],shade:"ink"},
+  {w:11,dash:[],shade:"mid"},{w:2.5,dash:[],shade:"ink"},{w:5,dash:[20,6,3,6],shade:"ink"},
+  {w:8,dash:[],shade:"ink"},{w:5,dash:[],shade:"mid"},{w:4,dash:[10,10],shade:"mid"},{w:9,dash:[1,12],shade:"ink"}
+];
+const W=800,H=600,ROUNDS=2;
+const app=document.getElementById("app");
+const S={players:[],scores:{},fake:-1,cat:"",word:"",order:[],strokes:[],turn:0,reveal:0,shown:false,accused:-1};
+try{const p=JSON.parse(localStorage.getItem("fa-players")||"[]");if(Array.isArray(p))S.players=p.slice(0,10)}catch(e){}
+
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue("--"+v).trim()||"#000";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
+const swatch=i=>{const st=STYLES[i%STYLES.length];return `<svg class="sw" viewBox="0 0 34 14"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--${st.shade})" stroke-width="${Math.min(st.w,10)}" stroke-dasharray="${st.dash.join(" ")}" stroke-linecap="round"/></svg>`};
+const save=()=>{try{localStorage.setItem("fa-players",JSON.stringify(S.players))}catch(e){}};
+
+function lobby(){
+  const n=S.players.length;
+  app.innerHTML=`<div class="card">
+    <h2>Who's playing?</h2>
+    <p class="hint" style="margin-top:0">Pass-and-play on one screen. 3–10 players.</p>
+    <form class="add" id="f"><input id="nm" maxlength="14" placeholder="e.g. Morgan" autocomplete="off" aria-label="Player name"><button class="btn" ${n>=10?"disabled":""}>Add</button></form>
+    <ul class="players">${S.players.map((p,i)=>`<li>${swatch(i)}<span>${esc(p)}</span><button data-rm="${i}" aria-label="Remove ${esc(p)}">×</button></li>`).join("")}</ul>
+    ${n?"":`<p class="hint">No artists yet. Add at least three.</p>`}
+    <div class="row"><button class="btn" id="go" ${n<3?"disabled":""}>Start round</button></div>
+    <p class="hint">Each player draws with their own line style, so you can see who drew what.</p>
+  </div>`;
+  const nm=document.getElementById("nm");nm.focus();
+  document.getElementById("f").onsubmit=e=>{e.preventDefault();const v=nm.value.trim();if(v&&n<10&&!S.players.includes(v)){S.players.push(v);save()}lobby()};
+  app.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{S.players.splice(+b.dataset.rm,1);save();lobby()});
+  document.getElementById("go").onclick=startRound;
+}
+
+function startRound(){
+  S.players.forEach(p=>{if(!(p in S.scores))S.scores[p]=0});
+  S.cat=rnd(Object.keys(WORDS));S.word=rnd(WORDS[S.cat]);
+  S.fake=Math.floor(Math.random()*S.players.length);
+  const start=Math.floor(Math.random()*S.players.length);
+  S.order=[];for(let r=0;r<ROUNDS;r++)for(let i=0;i<S.players.length;i++)S.order.push((start+i)%S.players.length);
+  S.strokes=[];S.turn=0;S.reveal=0;S.shown=false;S.accused=-1;
+  reveal();
+}
+
+function reveal(){
+  const i=S.reveal,p=esc(S.players[i]),isFake=i===S.fake;
+  if(!S.shown){
+    app.innerHTML=`<div class="card"><p class="hint" style="margin:0">Secret ${i+1} of ${S.players.length}</p>
+      <h2>Pass the screen to</h2><div class="big">${p}</div>
+      <p class="hint">No peeking, everyone else!</p>
+      <div class="row"><button class="btn" id="b">I'm ${p}, show me</button></div></div>`;
+    document.getElementById("b").onclick=()=>{S.shown=true;reveal()};
+  }else{
+    app.innerHTML=`<div class="card"><h2>${p}, you are…</h2>
+      <div class="secret">${isFake
+        ?`<div class="big">THE FAKE 🤫</div><p style="margin:0">Category: <b>${esc(S.cat)}</b><br>You don't know the word. Blend in!</p>`
+        :`<p style="margin:0">Category: <b>${esc(S.cat)}</b></p><div class="big">${esc(S.word)}</div><p style="margin:0">Draw it, but don't give it away.</p>`}</div>
+      <div class="row"><button class="btn" id="b">Got it, hide it</button></div></div>`;
+    document.getElementById("b").onclick=()=>{S.shown=false;S.reveal++;S.reveal<S.players.length?reveal():draw()};
+  }
+}
+
+function paint(cv,list,upto){
+  const g=cv.getContext("2d");g.clearRect(0,0,W,H);g.lineCap="round";g.lineJoin="round";
+  const n=upto==null?list.length:upto;
+  for(let k=0;k<n;k++){const s=list[k],st=STYLES[s.p%STYLES.length];
+    g.strokeStyle=css(st.shade);g.lineWidth=st.w;g.setLineDash(st.dash);g.beginPath();
+    s.pts.forEach(([x,y],j)=>j?g.lineTo(x,y):g.moveTo(x,y));
+    if(s.pts.length===1)g.lineTo(s.pts[0][0]+.1,s.pts[0][1]);g.stroke()}
+}
+const legend=()=>`<div class="legend">${S.players.map((p,i)=>`<span>${swatch(i)}${esc(p)}</span>`).join("")}</div>`;
+
+function draw(){
+  const who=S.order[S.turn],lap=Math.floor(S.turn/S.players.length)+1;
+  app.innerHTML=`<div class="card">
+    <div class="bar"><div class="turn">${swatch(who)} ${esc(S.players[who])}'s line</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><span class="pill">Category: ${esc(S.cat)}</span><span class="pill">Lap ${lap}/${ROUNDS} · ${S.turn+1}/${S.order.length}</span></div></div>
+    <div class="fig"><canvas id="cv" width="${W}" height="${H}" aria-label="Shared drawing canvas"></canvas></div>
+    <p class="hint" id="msg">Draw ONE line without lifting your finger.</p>
+    <div class="row"><button class="btn ghost" id="redo" disabled>Redo</button><button class="btn" id="ok" disabled>Done, next artist</button></div>
+    ${legend()}</div>`;
+  const cv=document.getElementById("cv"),ok=document.getElementById("ok"),redo=document.getElementById("redo"),msg=document.getElementById("msg");
+  let cur=null,locked=false;
+  const all=()=>cur?S.strokes.concat([cur]):S.strokes;
+  paint(cv,S.strokes);
+  const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]};
+  cv.onpointerdown=e=>{if(locked)return;cv.setPointerCapture(e.pointerId);cur={p:who,pts:[pos(e)]};paint(cv,all())};
+  cv.onpointermove=e=>{if(!cur||locked)return;cur.pts.push(pos(e));paint(cv,all())};
+  const end=()=>{if(!cur||locked)return;locked=true;ok.disabled=false;redo.disabled=false;msg.textContent="Happy with it? Hit Done, or Redo."};
+  cv.onpointerup=end;cv.onpointercancel=end;
+  redo.onclick=()=>{cur=null;locked=false;ok.disabled=true;redo.disabled=true;msg.textContent="Draw ONE line without lifting your finger.";paint(cv,S.strokes)};
+  ok.onclick=()=>{S.strokes.push(cur);S.turn++;S.turn<S.order.length?draw():vote()};
+}
+
+function vote(){
+  app.innerHTML=`<div class="card"><h2>Who's the Fake?</h2>
+    <p style="margin:0">On three, everyone points at a suspect. Then tap whoever got the most fingers.</p>
+    <div class="fig" style="margin-top:14px"><canvas id="cv" width="${W}" height="${H}"></canvas></div>
+    <div class="vote">${S.players.map((p,i)=>`<button data-v="${i}">${swatch(i)}${esc(p)}</button>`).join("")}</div>
+    <div class="row"><button class="btn ghost" id="tie">It's a tie, nobody's caught</button></div></div>`;
+  paint(document.getElementById("cv"),S.strokes);
+  app.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{S.accused=+b.dataset.v;S.accused===S.fake?guess():result(false,"escaped")});
+  document.getElementById("tie").onclick=()=>result(false,"tie");
+}
+
+function guess(){
+  const f=esc(S.players[S.fake]);
+  app.innerHTML=`<div class="card"><h2>Caught! ${f} was the Fake</h2>
+    <p style="margin:0">But wait, ${f} gets one guess at the secret word. Get it right and they still win!</p>
+    <form class="add" id="f"><input id="g" placeholder="The word was…" autocomplete="off" aria-label="Guess the word"><button class="btn">Guess</button></form>
+    <p class="hint">Category: ${esc(S.cat)}</p></div>`;
+  const g=document.getElementById("g");g.focus();
+  document.getElementById("f").onsubmit=e=>{e.preventDefault();if(!g.value.trim())return;result(norm(g.value)===norm(S.word),"guess",g.value.trim())};
+}
+
+function result(fakeWins,how,guessed){
+  const f=S.players[S.fake],fakeWon=how!=="guess"||fakeWins;
+  if(fakeWon)S.scores[f]+=2;else S.players.forEach((p,i)=>{if(i!==S.fake)S.scores[p]+=1});
+  const line={escaped:`You accused ${esc(S.players[S.accused])}, but they were innocent!`,tie:"Nobody got enough votes. The Fake slipped away.",
+    guess:fakeWins?`They guessed “${esc(guessed)}”. Spot on!`:`They guessed “${esc(guessed)}”. Wrong!`}[how];
+  const ranked=Object.entries(S.scores).filter(([p])=>S.players.includes(p)).sort((a,b)=>b[1]-a[1]);
+  app.innerHTML=`<div class="card"><h2>${fakeWon?"The Fake wins! 🏆":"The artists win! 🎉"}</h2>
+    <p style="margin:0">${line}<br>The Fake was <b>${esc(f)}</b> and the word was <b>${esc(S.word)}</b>.</p>
+    <div class="fig" style="margin-top:14px"><canvas id="cv" width="${W}" height="${H}"></canvas></div>
+    ${legend()}
+    <ul class="scores">${ranked.map(([p,s])=>`<li><span>${esc(p)}</span><b>${s}</b></li>`).join("")}</ul>
+    <p class="hint">Fake wins: +2 to the Fake. Artists win: +1 to every artist.</p>
+    <div class="row"><button class="btn ghost" id="rp">Replay drawing</button><button class="btn" id="nx">Next round</button><button class="btn ghost" id="lb">Change players</button></div></div>`;
+  const cv=document.getElementById("cv");paint(cv,S.strokes);
+  let timer=null;
+  document.getElementById("rp").onclick=()=>{clearInterval(timer);let k=0;paint(cv,S.strokes,0);timer=setInterval(()=>{k++;paint(cv,S.strokes,k);if(k>=S.strokes.length)clearInterval(timer)},600)};
+  document.getElementById("nx").onclick=()=>{clearInterval(timer);startRound()};
+  document.getElementById("lb").onclick=()=>{clearInterval(timer);lobby()};
+}
+
+lobby();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>/* Locker: use the parent site's online rooms when opened inside Locker */try{if(!window.claude&&window.parent!==window&&window.parent.__lockerUse)window.claude={use:n=>window.parent.__lockerUse(n)}}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Who Said It?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* VOICE: nosy, giggly party game; friends exposing each other's answers.
+   IDEA: anonymous notes dropped in a hat, pulled out one at a time.
+   PICTURE: a hat spilling folded notes with one quote held up; in play, the big quote card.
+   COLOUR and TYPE: doodle-night: black dotted page, white wobbly chalk cards, pastel shadows; Gochi Hand + Patrick Hand.
+   LAYOUT: one centred column of cards up to 800px; big tap targets for phones. */
+
+:root{color-scheme:dark;--bg:#0d0d0d;--paper:#121212;--ink:#f4f4f4;--edge:#f4f4f4;--mut:#b5b5b5;--sun:#ffd23f;--pink:#ff8fc7;--sky:#7cc8ff;--mint:#7fe0a3;--red:#ff5a5a;--soft:#1d1d1d;--wob:22px 30px 18px 34px/30px 18px 34px 22px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.45 'Patrick Hand',system-ui,sans-serif;overflow-x:clip;min-height:100vh;background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.14) 1.3px,transparent 1.6px);background-size:30px 30px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px max(4vw,14px) 0;max-width:800px;margin:auto}
+.logo{display:flex;align-items:center;gap:10px;font:38px/1 'Gochi Hand',cursive;color:var(--ink);background:none;border:0;padding:0;cursor:pointer}
+.logo svg{width:34px;height:34px}.logo .a{color:var(--pink)}
+.chip{white-space:nowrap;flex:none;background:var(--paper);color:var(--ink);border:2.5px solid var(--edge);border-radius:999px 900px 999px 950px;padding:3px 12px;font:17px 'Gochi Hand',cursive;box-shadow:3px 3px 0 var(--sun)}
+main{max-width:800px;margin:auto;padding:18px max(4vw,14px) 48px}
+.card{--sh:var(--sun);background:var(--paper);border:3px solid var(--edge);border-radius:var(--wob);box-shadow:7px 8px 0 var(--sh);padding:clamp(18px,3.4vw,30px);margin-bottom:24px}
+main>.card:nth-child(4n+2){--sh:var(--pink)}main>.card:nth-child(4n+3){--sh:var(--sky)}main>.card:nth-child(4n+4){--sh:var(--mint)}
+h1,h2{font-family:'Gochi Hand',cursive;font-weight:400;line-height:1.08;margin:0 0 8px;text-wrap:balance}
+h1{font-size:clamp(40px,7vw,56px)}h2{font-size:clamp(30px,5vw,40px)}
+.y{color:var(--sun)}.p{color:var(--pink)}.b{color:var(--sky)}.g{color:var(--mint)}.r{color:var(--red)}
+p{margin:0 0 12px}.mut{color:var(--mut)}.small{font-size:17px}.center{text-align:center}
+.btn{font:22px/1 'Gochi Hand',cursive;min-height:54px;padding:10px 22px;border:3px solid var(--edge);border-radius:18px 26px 20px 30px/26px 18px 30px 20px;background:var(--sun);color:#111;box-shadow:5px 6px 0 #6b6b6b;cursor:pointer;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translate(3px,4px);box-shadow:1px 1px 0 #6b6b6b}
+.btn.alt{background:var(--ink);color:#111}.btn.dark{background:var(--paper);color:var(--ink)}.btn.pink{background:var(--pink)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.grow{flex:1 1 200px}.stack{display:grid;gap:14px}
+input{font:21px 'Patrick Hand',sans-serif;width:100%;padding:12px 16px;border:3px solid var(--edge);border-radius:18px 26px 16px 28px/26px 16px 28px 18px;background:transparent;color:var(--ink)}
+input::placeholder{color:#8d8d8d}
+label,.lab{font:22px 'Gochi Hand',cursive;display:block;margin-bottom:6px}
+.hero{display:block;width:100%;height:auto;margin:6px 0 16px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{font:19px 'Gochi Hand',cursive;min-height:44px;padding:6px 16px;border:2.5px solid var(--edge);border-radius:999px 900px 999px 950px;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sky);color:#111}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{width:38px;height:38px;border-radius:50%;border:3px solid var(--edge);cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--edge)}
+.av{width:50px;height:50px;border-radius:50%;border:3px solid var(--edge);display:grid;place-items:center;font:28px/1 'Gochi Hand',cursive;color:#111;flex:none}
+.av.sm{width:38px;height:38px;font-size:22px;border-width:2.5px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:14px 0}
+.tile{border:2.5px solid var(--edge);border-radius:var(--wob);padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:20px;background:transparent;color:var(--ink);font-family:inherit}
+.tile small{color:var(--mut);font-size:16px}
+button.tile{cursor:pointer;min-height:44px}button.tile[aria-pressed=true]{background:var(--pink);color:#111}button.tile[aria-pressed=true] small{color:#111}
+.tile.ok{position:relative}.tile.ok::after{content:'';position:absolute;right:10px;top:10px;width:16px;height:16px;border-radius:50%;background:var(--mint);border:2.5px solid var(--edge)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.steps div{border:2.5px solid var(--edge);border-radius:var(--wob);padding:12px 14px}
+.steps b{font:30px/1 'Gochi Hand',cursive;font-weight:400;display:block;margin-bottom:4px}
+.steps div:nth-child(1) b{color:var(--sun)}.steps div:nth-child(2) b{color:var(--pink)}.steps div:nth-child(3) b{color:var(--sky)}
+.big{font:clamp(48px,12vw,76px)/1 'Gochi Hand',cursive;letter-spacing:10px;background:var(--sun);color:#111;border:3px solid var(--edge);border-radius:var(--wob);padding:8px 18px 4px 28px;display:inline-block;box-shadow:5px 6px 0 var(--pink)}
+.secret{display:grid;place-items:center;text-align:center;min-height:230px;border:3px solid var(--edge);border-radius:var(--wob);padding:22px;margin:10px 0 18px;cursor:pointer;background:var(--soft);font:28px 'Gochi Hand',cursive;color:var(--mut);width:100%}
+.secret.on{background:var(--sun);color:#111;box-shadow:6px 7px 0 var(--sky);transform:rotate(-1deg)}
+.secret.imp{background:var(--red);color:#111;box-shadow:6px 7px 0 var(--sun)}
+.secret .w{font-size:clamp(46px,11vw,72px);line-height:1;display:block;margin:6px 0}
+.secret small{font:20px 'Patrick Hand';display:block}
+.clues{display:grid;gap:10px;margin:12px 0}
+.cl{display:flex;align-items:center;gap:12px;border:2.5px solid var(--edge);border-radius:var(--wob);padding:8px 12px}
+.cl.now{background:var(--sun);color:#111;box-shadow:4px 5px 0 var(--pink)}
+.cl .nm{font:22px 'Gochi Hand',cursive;min-width:80px}
+.cl .words{display:flex;flex-wrap:wrap;gap:8px;flex:1}
+.word{font:22px 'Gochi Hand',cursive;border:2.5px solid currentColor;border-radius:12px 16px 10px 18px;padding:1px 12px;animation:pop .35s ease-out}
+.banner{font:clamp(28px,5.5vw,40px)/1.12 'Gochi Hand',cursive;background:var(--sun);color:#111;border:3px solid var(--edge);border-radius:var(--wob);padding:12px 18px;transform:rotate(-.7deg);box-shadow:4px 5px 0 var(--pink);margin:6px 0 18px;text-align:center}
+.banner.red{background:var(--red);box-shadow:4px 5px 0 var(--sun)}.banner.mint{background:var(--mint);box-shadow:4px 5px 0 var(--sky)}
+.score{display:grid;gap:8px;margin:10px 0}
+.score div{display:flex;align-items:center;gap:12px;border:2.5px solid var(--edge);border-radius:var(--wob);padding:6px 12px}
+.score b{margin-left:auto;font:26px 'Gochi Hand',cursive;font-weight:400}
+.namelist{display:grid;gap:10px}.namelist .row{flex-wrap:nowrap}
+.x{width:46px;height:46px;flex:none;border:2.5px solid var(--edge);border-radius:14px 18px 12px 20px;background:transparent;color:var(--ink);font:26px 'Gochi Hand';cursor:pointer}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#111;font-size:19px;padding:12px 18px;border-radius:var(--wob);max-width:min(92vw,520px);box-shadow:4px 5px 0 var(--pink);z-index:9}
+.pop{animation:pop .35s ease-out}@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@media(max-width:600px){.btn{width:100%}.row .btn{flex:1 1 auto}.steps{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.pop,.word{animation:none}.btn{transition:none}.secret.on{transform:none}}
+
+.logo{white-space:nowrap}@media(max-width:430px){.logo{font-size:29px;gap:7px}.logo svg{width:28px;height:28px}}
+.quote{font:clamp(30px,6.5vw,46px)/1.12 'Gochi Hand',cursive;background:var(--ink);color:#111;border:3px solid var(--edge);border-radius:var(--wob);padding:22px 22px 18px;margin:8px 0 18px;box-shadow:6px 7px 0 var(--pink);transform:rotate(-.8deg);overflow-wrap:anywhere;text-align:center;position:relative}
+.quote::before{content:'“';position:absolute;left:12px;top:-6px;font-size:70px;color:var(--pink);line-height:1}
+.q{font:clamp(28px,5.6vw,40px)/1.12 'Gochi Hand',cursive;background:var(--sun);color:#111;border:3px solid var(--edge);border-radius:var(--wob);padding:14px 18px;margin:6px 0 18px;box-shadow:4px 5px 0 var(--sky);text-align:center;overflow-wrap:anywhere}
+.tile.right{background:var(--mint);color:#111}.tile.right small{color:#111}
+.tile.wrong{opacity:.55}
+.tag{font:17px 'Gochi Hand';border:2px solid currentColor;border-radius:10px 14px 9px 15px;padding:0 8px}
+textarea{font:21px 'Patrick Hand',sans-serif;width:100%;padding:12px 16px;border:3px solid var(--edge);border-radius:18px 26px 16px 28px/26px 16px 28px 18px;background:transparent;color:var(--ink);resize:none;min-height:96px}
+textarea::placeholder{color:#8d8d8d}
+</style>
+</head>
+<body>
+<header><button class="logo" id="logo" aria-label="Home"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9c0-2 2-4 4-4h16c2 0 4 2 4 4v10c0 2-2 4-4 4H14l-6 5v-5H9c-2 0-4-2-4-4z"/><circle cx="17" cy="14" r="2.6" fill="#7cc8ff" stroke="none"/></svg>Who Said <span class="a" style="color:var(--sky)">It?</span></button><span id="badge"></span></header>
+<main id="app"><div class="card"><h1>Who Said It?</h1><p>Loading…</p></div></main>
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AV=['#ffd23f','#7fe0a3','#7cc8ff','#ff9ecf','#c5a3ff','#ffb067','#9ff0e6','#f2f2f2'];
+const QS=["What's the weirdest thing you've ever eaten?","What would your superhero name be?","What's your most useless talent?","What's the first thing you'd buy with a million pounds?","What's a food you secretly hate?","What's the worst gift you've ever got?","If you were an animal, what would you be?","What job would you be terrible at?","What would you name a pet rock?","What's your weirdest fear?","If you could only eat one food forever, what would it be?","What's the best excuse for being late?","Describe yourself in three emojis.","What's a hill you'd die on?","What's your toxic trait?","What would your catchphrase be on a reality show?","Where would you go if you could teleport right now?","What's the strangest dream you remember?","What would you do on a day with no rules?","What's your secret snack combo?","What would your autobiography be called?","What's a word you always spell wrong?","What's the worst haircut you've had?","What three things would you bring to a desert island?","What smell do you secretly love?","What's the pettiest thing you've ever done?","What phrase do you say way too much?","What would you be famous for?","Describe your morning routine in five words.","What's a rule you always break?","What's something you're weirdly good at?","What would you name a boat?","What's the worst thing to say on a first date?","What's your most controversial food opinion?","What's the last thing that made you cry laughing?","What would your villain name be?","What's the most random thing in your bag or pocket right now?","What would you do if you were invisible for a day?","What's the worst advice you've ever been given?","If your life was a film, what would it be called?"];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const enc=s=>btoa(unescape(encodeURIComponent(s))).split('').reverse().join('');
+const dec=s=>{try{return decodeURIComponent(escape(atob(String(s).split('').reverse().join(''))))}catch(e){return '…'}};
+const av=(n,c,cls='')=>`<span class="av ${cls}" style="background:${AV[(+c||0)%AV.length]}">${esc(((n||'?').trim()[0]||'?').toUpperCase())}</span>`;
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),4000)}
+let me=load('ws-me',{name:'',col:2}),room=null,R=null,G=null,hostInt=null;
+const MAXA=70;
+if(window.claude&&claude.use)claude.use('room').then(r=>{room=r;if(!G)home()}).catch(()=>{});
+$('#logo').onclick=()=>{if(!G||G.mode==='local'||['lobby','final','gone'].includes(G.screen))leave()};
+function leave(){clearInterval(hostInt);hostInt=null;if(R){R.leave().catch(()=>{});R=null}G=null;$('#badge').innerHTML='';home()}
+
+const HERO=`<svg class="hero" viewBox="0 0 720 230" role="img" aria-label="A hat full of folded notes, one held up asking who said it">
+<g transform="rotate(-6 200 150)"><rect x="96" y="160" width="220" height="26" rx="12" fill="#ff8fc7"/><rect x="90" y="154" width="220" height="26" rx="12" fill="#121212" stroke="#f4f4f4" stroke-width="3"/>
+<path d="M126 156l10-96h128l10 96" fill="#121212" stroke="#f4f4f4" stroke-width="3" stroke-linejoin="round"/><path d="M131 112h138" stroke="#ffd23f" stroke-width="10"/>
+<g stroke="#f4f4f4" stroke-width="2.5"><rect x="146" y="40" width="44" height="30" rx="5" fill="#7cc8ff" transform="rotate(-18 168 55)"/><rect x="198" y="30" width="44" height="30" rx="5" fill="#7fe0a3" transform="rotate(12 220 45)"/><rect x="176" y="20" width="40" height="28" rx="5" fill="#ffd23f" transform="rotate(-4 196 34)"/></g></g>
+<path d="M330 110q40-40 80-12" fill="none" stroke="#f4f4f4" stroke-width="4" stroke-linecap="round" stroke-dasharray="2 10"/>
+<g transform="rotate(4 560 110)"><rect x="436" y="44" width="250" height="140" rx="18" fill="#ff8fc7"/><rect x="428" y="36" width="250" height="140" rx="18" fill="#f4f4f4" stroke="#f4f4f4" stroke-width="3"/>
+<text x="553" y="92" text-anchor="middle" font-family="Gochi Hand" font-size="30" fill="#111">“I once ate a</text><text x="553" y="128" text-anchor="middle" font-family="Gochi Hand" font-size="30" fill="#111">crayon for £1”</text>
+<text x="553" y="160" text-anchor="middle" font-family="Gochi Hand" font-size="22" fill="#d6338a">who said it?</text></g></svg>`;
+
+function nameBlock(){return `<div class="stack"><div><label for="nm">Your name</label><input id="nm" maxlength="16" autocomplete="off" placeholder="e.g. Jordan" value="${esc(me.name)}"></div>
+<div><span class="lab">Your colour</span><div class="sw" id="sw">${AV.map((c,i)=>`<button style="background:${c}" aria-label="Colour ${i+1}" aria-pressed="${i===me.col}" data-i="${i}"></button>`).join('')}</div></div></div>`}
+function bindName(){$('#nm').oninput=e=>{me.name=e.target.value.trim().slice(0,16);save('ws-me',me)};
+ $('#sw').onclick=e=>{const b=e.target.closest('button');if(!b)return;me.col=+b.dataset.i;save('ws-me',me);$('#sw').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}}
+const needName=()=>{if(!me.name){toast('Type your name first');$('#nm').focus();return true}return false};
+const makeCode=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*23|0]).join('');
+
+/* Locker: open straight into a room from a chat invite (#host-ABCD or #join-ABCD) */
+function lockerInvite(){const m=location.hash.match(/^#(host|join)-([A-Za-z]{4})$/);if(!m||!room)return false;
+  try{if(!me.name&&parent.__lockerName)me.name=String(parent.__lockerName).slice(0,16)}catch(e){}
+  if(!me.name){location.hash='#'+m[2].toUpperCase();return false}
+  history.replaceState(null,'',location.pathname+location.search);G=null;joinOnline(m[2].toUpperCase(),m[1]==='host');return true}
+function home(){if(lockerInvite())return;G=null;const hc=(location.hash.match(/^#([A-Za-z]{4})$/)||[])[1]||'';
+ app.innerHTML=`<div class="card"><h1><span class="y">Answer in secret.</span> <span class="b">Guess who wrote what.</span></h1>
+ <p class="mut">A question pops up and everyone answers anonymously. Then the answers come out one by one and you guess who said each one. Fool your friends for extra points.</p>${HERO}${nameBlock()}</div>
+ <div class="card"><h2>Play online with friends</h2>${room?`<p class="mut small">Everyone opens this same page on their own phone. One person hosts and shares the code.</p>
+ <div class="stack"><button class="btn" id="host">Host a game</button><div class="row"><input id="code" class="grow" maxlength="4" placeholder="Room code" value="${esc(hc)}" style="text-transform:uppercase;letter-spacing:4px"><button class="btn alt" id="join">Join</button></div></div>`
+ :`<p class="mut">Online play needs you to open this game from Locker while logged in. You can still play on one device below.</p>`}</div>
+ <div class="card"><h2>Play on one device</h2><p class="mut small">Pass the phone round to type answers in secret, then guess together.</p><button class="btn alt" id="local">Set up a pass-and-play game</button></div>
+ <div class="card"><h2>How it works</h2><div class="steps"><div><b>1. Answer</b>Everyone answers the same question. Nobody sees who wrote what.</div><div><b>2. Guess</b>Each answer is shown. Tap who you think wrote it.</div><div><b>3. Score</b>+1 for each right guess. +1 to the writer for every friend they fool.</div></div></div>`;
+ bindName();$('#local').onclick=localSetup;
+ if(room){$('#host').onclick=()=>{if(!needName())joinOnline(makeCode(),true)};
+  $('#join').onclick=()=>{if(needName())return;const c=$('#code').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){toast('Room codes are 4 letters');return}joinOnline(c,false)}}}
+
+function roundsHTML(n){return `<span class="lab">Questions</span><div class="seg" id="s-rounds">${[3,5,8].map(v=>`<button data-v="${v}" aria-pressed="${v===n}">${v}</button>`).join('')}</div>`}
+function answerBox(q,label){return `<div class="q">${esc(q)}</div><label for="ans">${label}</label><textarea id="ans" maxlength="${MAXA}" placeholder="Be honest… or sneaky"></textarea>
+ <p class="mut small" id="cnt" style="text-align:right;margin:4px 0 12px">0 / ${MAXA}</p>`}
+function bindAnswer(onSend){const t=$('#ans');t.oninput=()=>{$('#cnt').textContent=t.value.length+' / '+MAXA};if(matchMedia('(pointer:fine)').matches)t.focus();
+ t.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#send').click()}});
+ $('#send').onclick=()=>{const v=t.value.trim().replace(/\s+/g,' ').slice(0,MAXA);if(!v){toast('Write an answer first');return}onSend(v)}}
+function scoreHTML(players,sc){const r=players.map((p,i)=>({...p,s:sc[i]||0})).sort((a,b)=>b.s-a.s);
+ return `<div class="score">${r.map((p,k)=>`<div>${av(p.name,p.col,'sm')}<span>${esc(p.name)}${k===0&&p.s>0?' <span class="tag y">top</span>':''}</span><b>${p.s}</b></div>`).join('')}</div>`}
+
+/* ---------------- one device ---------------- */
+function localSetup(){const names=load('ws-local',[]);if(!names.length)names.push(me.name||'','','');let rounds=load('ws-lr',5);G={mode:'local',screen:'setup'};
+ const draw=()=>{app.innerHTML=`<div class="card"><h2>Who's playing?</h2><p class="mut small">3 to 12 players.</p>
+ <div class="namelist" id="nl">${names.map((n,i)=>`<div class="row">${av(n||String(i+1),i)}<input data-i="${i}" maxlength="16" placeholder="Player ${i+1}" value="${esc(n)}"><button class="x" data-rm="${i}" aria-label="Remove player">×</button></div>`).join('')}</div>
+ <div class="row" style="margin-top:12px"><button class="btn alt" id="add" ${names.length>=12?'disabled':''}>Add player</button></div></div>
+ <div class="card"><h2>Rules</h2>${roundsHTML(rounds)}<div class="row" style="margin-top:20px"><button class="btn alt" id="bk">Back</button><button class="btn grow" id="go">Start game</button></div></div>`;
+ $('#nl').oninput=e=>{const i=e.target.dataset.i;if(i!=null){names[i]=e.target.value;e.target.previousElementSibling.outerHTML=av(e.target.value||String(+i+1),+i)}};
+ $('#nl').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;if(names.length<=3){toast('You need at least 3 players');return}names.splice(+b.dataset.rm,1);draw()};
+ $('#add').onclick=()=>{names.push('');draw();app.querySelector(`[data-i="${names.length-1}"]`).focus()};
+ $('#s-rounds').onclick=e=>{const b=e.target.closest('button');if(!b)return;rounds=+b.dataset.v;draw()};$('#bk').onclick=home;
+ $('#go').onclick=()=>{const ns=names.map((n,i)=>n.trim()||`Player ${i+1}`);save('ws-local',names);save('ws-lr',rounds);
+  G={mode:'local',players:ns.map((n,i)=>({name:n,col:i})),sc:ns.map(()=>0),qs:shuffle([...QS.keys()]).slice(0,rounds),q:0};$('#badge').innerHTML='<span class="chip">One device</span>';localQuestion()}};
+ draw()}
+function localQuestion(){G.i=0;G.ans=[];localPass()}
+function localPass(){const p=G.players[G.i];G.screen='pass';
+ app.innerHTML=`<div class="card center pop"><p class="mut">Question ${G.q+1} of ${G.qs.length}</p><h1>Pass to ${esc(p.name)}</h1><div style="display:flex;justify-content:center;margin:14px 0">${av(p.name,p.col)}</div><p>No peeking at their answer!</p><button class="btn" id="ok">I'm ${esc(p.name)}</button></div>`;
+ $('#ok').onclick=()=>{app.innerHTML=`<div class="card">${answerBox(QS[G.qs[G.q]],esc(p.name)+', your answer')}<button class="btn" id="send" style="width:100%">Hide it in the hat</button></div>`;
+  bindAnswer(v=>{G.ans.push({t:v,b:G.i});G.i++;if(G.i<G.players.length)localPass();else{G.ans=shuffle(G.ans);G.ai=0;localGuess()}})}}
+function localGuess(sel=null){const a=G.ans[G.ai];G.screen='guess';
+ app.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>Who said it?</h2><span class="chip">${G.ai+1} of ${G.ans.length}</span></div>
+ <p class="mut small">${esc(QS[G.qs[G.q]])}</p><div class="quote pop">${esc(a.t)}</div><p class="mut">Agree as a group, then tap your guess. The writer keeps a straight face!</p>
+ <div class="tiles" id="vt">${G.players.map((p,i)=>`<button class="tile" data-i="${i}" aria-pressed="${sel===i}">${av(p.name,p.col)}<span>${esc(p.name)}</span></button>`).join('')}</div>
+ <button class="btn pink" id="go" style="width:100%" ${sel==null?'disabled':''}>Reveal!</button></div>`;
+ $('#vt').onclick=e=>{const b=e.target.closest('[data-i]');if(b)localGuess(+b.dataset.i)};$('#go').onclick=()=>localReveal(sel)}
+function localReveal(sel){const a=G.ans[G.ai],right=sel===a.b,w=G.players[a.b];if(right)G.players.forEach((p,i)=>{if(i!==a.b)G.sc[i]++});else G.sc[a.b]+=2;
+ const last=G.ai===G.ans.length-1,end=last&&G.q===G.qs.length-1;
+ app.innerHTML=`<div class="card"><div class="quote">${esc(a.t)}</div><div class="banner ${right?'mint':'red'} pop">${right?'Got it! It was ':'Fooled! It was '}${esc(w.name)}</div>
+ <p class="mut small center">${right?'+1 to everyone else':'+2 to '+esc(w.name)+' for the fake-out'}</p>
+ <button class="btn" id="nx" style="width:100%">${end?'Final scores':last?'Next question':'Next answer'}</button></div><div class="card"><h2>Scores</h2>${scoreHTML(G.players,G.sc)}</div>`;
+ $('#nx').onclick=()=>{if(!last){G.ai++;localGuess()}else if(!end){G.q++;localQuestion()}else localFinal()}}
+function localFinal(){G.screen='final';const best=Math.max(...G.sc),w=G.players.filter((p,i)=>G.sc[i]===best);
+ app.innerHTML=`<div class="card center pop"><h1>${w.map(p=>esc(p.name)).join(' & ')} win${w.length>1?'':'s'}!</h1><p class="mut">Champion${w.length>1?'s':''} of knowing (and fooling) their friends.</p></div>
+ <div class="card"><h2>Final scores</h2>${scoreHTML(G.players,G.sc)}<div class="row" style="margin-top:16px"><button class="btn alt" id="hm">Home</button><button class="btn grow" id="ag">Play again</button></div></div>`;
+ $('#hm').onclick=leave;$('#ag').onclick=()=>{G.sc=G.players.map(()=>0);G.qs=shuffle([...QS.keys()]).slice(0,G.qs.length);G.q=0;localQuestion()}}
+
+/* ---------------- online ---------------- */
+async function joinOnline(code,isHost){app.innerHTML=`<div class="card center"><h2>Joining room ${esc(code)}…</h2></div>`;
+ try{R=await room.join('ws-'+code.toLowerCase())}catch(e){R=null;toast('Could not join that room. Try again, or play on one device.');return home()}
+ G={mode:'online',code,host:isHost,screen:'',me:null,ep:-1,vk:'',joinedAt:Date.now(),
+  state:{ph:'lobby',ep:0,rounds:5,ord:[],nm:[],cl:[],sc:[],qs:[],q:0,ans:[],ai:0,rv:null}};
+ $('#badge').innerHTML=`<span class="chip">Room ${esc(code)}</span>`;
+ R.onPeers(onPeers,()=>toast('Lost the connection to the room.'));
+ pres({n:me.name,c:me.col,h:isHost?1:0,e:-1});
+ if(isHost){publish();hostInt=setInterval(hostTick,500)}else hostInt=setInterval(watchHost,1000);render()}
+const pres=p=>{if(R)R.presence(p).catch(()=>{})};
+const named=()=>(R?R.peers():[]).filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.n==='string'&&p.presence.n);
+const hostPeer=()=>named().filter(p=>p.presence.h===1&&p.presence.g&&Array.isArray(p.presence.g.ord)).sort((a,b)=>a.peer<b.peer?-1:1)[0];
+const P=id=>{const p=named().find(x=>x.peer===id);return p?(p.presence.e===G.state.ep?p.presence:{}):null};
+function onPeers(){if(!G||!R)return;const mine=R.peers().find(p=>p.sameTab);if(mine)G.me=mine.peer;
+ if(!G.host){const h=hostPeer();if(h){G.hostSeen=Date.now();const g=h.presence.g,k=JSON.stringify(g);if(k!==G.lastG){G.lastG=k;applyState(g)}}}render()}
+function watchHost(){if(!G||G.host)return;if(Date.now()-(G.hostSeen||G.joinedAt)>8000&&G.screen!=='gone'){G.screen='gone';clearInterval(hostInt);
+ app.innerHTML=`<div class="card center"><h2>${G.hostSeen?'The host left':'No game found'}</h2><p class="mut">${G.hostSeen?'The game can’t carry on without them.':'Nobody is hosting room '+esc(G.code)+'. Check the code.'}</p><button class="btn" id="hm">Back home</button></div>`;$('#hm').onclick=leave}}
+function applyState(g){G.state=g;if(g.ep!==G.ep){G.ep=g.ep;pres({e:g.ep,ar:-1,at:null,vk:null,vx:null})}render()}
+function publish(){G.state={...G.state,now:Date.now()};pres({g:G.state});applyState(G.state)}
+const S=()=>G.state,pl=()=>S().ord.map((id,i)=>({id,name:String(S().nm[i]||'Player').slice(0,16),col:+S().cl[i]||0})),myIdx=()=>S().ord.indexOf(G.me);
+const vkey=()=>S().q+'-'+S().ai;
+function startGame(){const ps=named().slice(0,10),s=S();if(ps.length<3){toast('You need at least 3 players');return}
+ G.state={...s,ph:'answer',ep:(s.ep||0)+1,ord:ps.map(p=>p.peer),nm:ps.map(p=>String(p.presence.n).slice(0,16)),cl:ps.map(p=>+p.presence.c||0),sc:ps.map(()=>0),
+  qs:shuffle([...QS.keys()]).slice(0,s.rounds),q:0,ans:[],ai:0,rv:null};publish()}
+function hostTick(){if(!G||!G.host)return;const s=S();
+ if(s.ph==='answer'){if(s.ord.every(id=>{const p=P(id);return !p||(p.ar===s.q&&typeof p.at==='string')}))gather()}
+ else if(s.ph==='guess'){const a=s.ans[s.ai];if(s.ord.every((id,i)=>{if(i===a.b)return true;const p=P(id);return !p||p.vk===vkey()}))reveal()}}
+function gather(){const s=S(),ans=[];s.ord.forEach((id,i)=>{const p=P(id);if(p&&p.ar===s.q&&typeof p.at==='string'){const t=dec(p.at).slice(0,MAXA);if(t)ans.push({t:enc(t),b:i})}});
+ if(!ans.length){toast('Nobody answered, skipping');return nextQ()}G.state={...s,ph:'guess',ans:shuffle(ans),ai:0,rv:null};publish()}
+function reveal(){const s=S(),a=s.ans[s.ai],sc=s.sc.slice(),vt=s.ord.map((id,i)=>{if(i===a.b)return -1;const p=P(id);return p&&p.vk===vkey()&&Number.isInteger(p.vx)?p.vx:-1});
+ vt.forEach((v,i)=>{if(i===a.b||v<0)return;if(v===a.b)sc[i]++;else sc[a.b]++});G.state={...s,ph:'reveal',sc,rv:vt};publish()}
+function nextStep(){const s=S();if(s.ai+1<s.ans.length){G.state={...s,ph:'guess',ai:s.ai+1,rv:null};publish()}else nextQ()}
+function nextQ(){const s=S();G.state=s.q+1<s.qs.length?{...s,ph:'answer',q:s.q+1,ans:[],ai:0,rv:null}:{...s,ph:'final'};publish()}
+
+function once(key,fn){if(G.vk===key)return;G.vk=key;G.screen=key.split('|')[0];fn()}
+function render(){if(!G||G.mode!=='online'||G.screen==='gone')return;const s=S();
+ if(s.ph==='lobby')return lobby();const i=myIdx();
+ if(i<0){if(s.ph==='final')return finalOnline();return once('spect',()=>{app.innerHTML=`<div class="card center"><h2>A game is on</h2><p class="mut">Hang on here. You'll be in the next game.</p></div>`})}
+ if(s.ph==='answer')return answerOnline(i);if(s.ph==='guess')return guessOnline(i);if(s.ph==='reveal')return revealOnline(i);if(s.ph==='final')return finalOnline()}
+function lobby(){const ps=named(),s=S(),hp=G.host?null:hostPeer(),hid=G.host?G.me:hp&&hp.peer,hs=G.host?s:(hp?hp.presence.g:s);
+ once('lobby|'+ps.map(p=>p.peer+p.presence.n+p.presence.c).join()+hs.rounds,()=>{
+ app.innerHTML=`<div class="card"><p class="mut" style="margin-bottom:6px">Room code</p><div class="big">${esc(G.code)}</div>
+ <p class="mut small" style="margin-top:12px">Friends open this same page, type their name, tap Join and enter the code. 3 to 10 players.</p>
+ <h2 style="margin-top:12px;font-size:30px">Players (${ps.length})</h2><div class="tiles">${ps.map(p=>`<div class="tile">${av(p.presence.n,p.presence.c)}<span>${esc(String(p.presence.n).slice(0,16))}</span><small>${[p.peer===hid?'host':'',p.sameTab?'you':''].filter(Boolean).join(' · ')||'&nbsp;'}</small></div>`).join('')}</div>
+ <button class="btn alt" id="lv">Leave</button></div>
+ <div class="card"><h2>Rules</h2>${G.host?roundsHTML(s.rounds)+`<div class="row" style="margin-top:20px"><button class="btn grow" id="go" ${ps.length<3?'disabled':''}>${ps.length<3?'Waiting for players…':'Start game'}</button></div>`
+ :`<p>Questions: <b>${+hs.rounds||5}</b></p><p class="mut">Waiting for the host to start…</p>`}</div>`;
+ $('#lv').onclick=leave;if(G.host){$('#s-rounds').onclick=e=>{const b=e.target.closest('button');if(!b)return;G.state={...S(),rounds:+b.dataset.v};publish()};$('#go').onclick=startGame}})}
+function answerOnline(i){const s=S(),mine=P(G.me)||{},done=mine.ar===s.q&&typeof mine.at==='string',ps=pl();
+ if(!done)return once('answer|'+s.ep+'|'+s.q,()=>{app.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>Answer in secret</h2><span class="chip">Question ${s.q+1} of ${s.qs.length}</span></div>
+  ${answerBox(QS[s.qs[s.q]]||'',"Your answer (nobody will know it's you)")}<button class="btn" id="send" style="width:100%">Hide it in the hat</button></div>`;
+  bindAnswer(v=>{pres({ar:s.q,at:enc(v),e:s.ep});G.vk=''})});
+ once('answerw|'+s.ep+'|'+s.q+'|'+ps.map(p=>{const x=P(p.id);return !x?'g':x.ar===s.q?1:0}).join(''),()=>{
+  app.innerHTML=`<div class="card center"><h2>In the hat! Waiting for the others</h2><div class="q">${esc(QS[s.qs[s.q]]||'')}</div>
+  <div class="tiles">${ps.map(p=>{const x=P(p.id),d=x&&x.ar===s.q;return `<div class="tile ${d?'ok':''}">${av(p.name,p.col)}<span>${esc(p.name)}</span><small>${!x?'left':d?'done':'writing…'}</small></div>`}).join('')}</div>
+  ${G.host?'<button class="btn dark" id="mv">Move on without them</button>':''}</div>`;if(G.host)$('#mv').onclick=gather})}
+function guessOnline(i){const s=S(),a=s.ans[s.ai],ps=pl(),mine=P(G.me)||{},my=mine.vk===vkey()&&Number.isInteger(mine.vx)?mine.vx:null,isMe=a.b===i;
+ const st=ps.map((p,k)=>{const x=P(p.id);return k===a.b?'w':!x?'g':x.vk===vkey()?1:0}).join('');
+ once('guess|'+s.ep+'|'+vkey()+'|'+my+'|'+st,()=>{app.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>Who said it?</h2><span class="chip">${s.ai+1} of ${s.ans.length}</span></div>
+  <p class="mut small">${esc(QS[s.qs[s.q]]||'')}</p><div class="quote ${s.ai===0?'pop':''}">${esc(dec(a.t))}</div>
+  ${isMe?'<div class="banner">This one\'s yours! Keep a straight face.</div>':'<p class="mut">Tap who you think wrote it. You can change your mind until everyone has guessed.</p>'}
+  <div class="tiles" id="vt">${ps.map((p,k)=>{const x=P(p.id);return `<button class="tile ${k!==a.b&&x&&x.vk===vkey()?'ok':''}" data-k="${k}" aria-pressed="${my===k}" ${isMe||k===i?'disabled':''} ${k===i?'style="opacity:.5"':''}>${av(p.name,p.col)}<span>${esc(p.name)}</span><small>${k===i?'you':!x?'left':(k!==a.b&&x.vk===vkey())?'guessed':'&nbsp;'}</small></button>`}).join('')}</div>
+  ${G.host?'<button class="btn dark" id="rv">Reveal now</button>':''}</div>`;
+  $('#vt').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||b.disabled)return;pres({vk:vkey(),vx:+b.dataset.k,e:s.ep})};if(G.host)$('#rv').onclick=reveal})}
+function revealOnline(i){const s=S(),a=s.ans[s.ai],ps=pl(),w=ps[a.b],vt=s.rv||[],right=vt.filter(v=>v===a.b).length,fooled=vt.filter((v,k)=>k!==a.b&&v>=0&&v!==a.b).length;
+ const last=s.ai===s.ans.length-1,end=last&&s.q===s.qs.length-1;
+ once('reveal|'+s.ep+'|'+vkey(),()=>{app.innerHTML=`<div class="card"><div class="quote">${esc(dec(a.t))}</div><div class="banner ${fooled>right?'red':'mint'} pop">It was ${esc(w?w.name:'someone')}!</div>
+  <p class="mut small center">${right} guessed right · ${w?esc(w.name):'They'} fooled ${fooled}</p>
+  <div class="tiles">${ps.map((p,k)=>{const v=vt[k];return `<div class="tile ${k===a.b?'':v===a.b?'right':v>=0?'wrong':''}">${av(p.name,p.col)}<span>${esc(p.name)}</span><small>${k===a.b?'wrote it':v>=0&&ps[v]?'guessed '+esc(ps[v].name):'no guess'}</small></div>`}).join('')}</div>
+  ${G.host?`<button class="btn" id="nx" style="width:100%">${end?'Final scores':last?'Next question':'Next answer'}</button>`:'<p class="mut center">Waiting for the host…</p>'}</div>
+  <div class="card"><h2>Scores</h2>${scoreHTML(ps,s.sc)}</div>`;if(G.host)$('#nx').onclick=nextStep})}
+function finalOnline(){const s=S(),ps=pl();once('final|'+s.ep,()=>{const best=Math.max(0,...s.sc),w=ps.filter((p,i)=>s.sc[i]===best);
+ app.innerHTML=`<div class="card center pop"><h1>${w.map(p=>esc(p.name)).join(' & ')} win${w.length>1?'':'s'}!</h1><p class="mut">Champion${w.length>1?'s':''} of knowing (and fooling) their friends.</p></div>
+ <div class="card"><h2>Final scores</h2>${scoreHTML(ps,s.sc)}<div class="row" style="margin-top:16px"><button class="btn alt" id="lv">Leave room</button>${G.host?'<button class="btn dark" id="lb">Back to lobby</button><button class="btn grow" id="ag">Play again</button>':'<span class="mut">Waiting for the host…</span>'}</div></div>`;
+ $('#lv').onclick=leave;if(G.host){$('#ag').onclick=startGame;$('#lb').onclick=()=>{G.state={...S(),ph:'lobby'};publish()}}})}
+
+home();
+}
+</script>
+</body>
+</html>

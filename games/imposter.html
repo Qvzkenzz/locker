@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>/* Locker: use the parent site's online rooms when opened inside Locker */try{if(!window.claude&&window.parent!==window&&window.parent.__lockerUse)window.claude={use:n=>window.parent.__lockerUse(n)}}catch(e){}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Imposter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sneaky party game, friends accusing each other.
+   IDEA: a secret card slid face-down to each player across a black table.
+   PICTURE: a fan of word cards with one blank "?" card; in play, the secret card itself.
+   COLOUR and TYPE: doodle-night: black dotted page, white wobbly chalk cards, pastel shadows; Gochi Hand + Patrick Hand.
+   LAYOUT: one centred column of cards up to 800px; big tap targets for phones. */
+:root{color-scheme:dark;--bg:#0d0d0d;--paper:#121212;--ink:#f4f4f4;--edge:#f4f4f4;--mut:#b5b5b5;--sun:#ffd23f;--pink:#ff8fc7;--sky:#7cc8ff;--mint:#7fe0a3;--red:#ff5a5a;--soft:#1d1d1d;--wob:22px 30px 18px 34px/30px 18px 34px 22px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.45 'Patrick Hand',system-ui,sans-serif;overflow-x:clip;min-height:100vh;background-image:radial-gradient(circle at 1px 1px,rgba(255,255,255,.14) 1.3px,transparent 1.6px);background-size:30px 30px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px max(4vw,14px) 0;max-width:800px;margin:auto}
+.logo{display:flex;align-items:center;gap:10px;font:38px/1 'Gochi Hand',cursive;color:var(--ink);background:none;border:0;padding:0;cursor:pointer}
+.logo svg{width:34px;height:34px}.logo .a{color:var(--pink)}
+.chip{white-space:nowrap;flex:none;background:var(--paper);color:var(--ink);border:2.5px solid var(--edge);border-radius:999px 900px 999px 950px;padding:3px 12px;font:17px 'Gochi Hand',cursive;box-shadow:3px 3px 0 var(--sun)}
+main{max-width:800px;margin:auto;padding:18px max(4vw,14px) 48px}
+.card{--sh:var(--sun);background:var(--paper);border:3px solid var(--edge);border-radius:var(--wob);box-shadow:7px 8px 0 var(--sh);padding:clamp(18px,3.4vw,30px);margin-bottom:24px}
+main>.card:nth-child(4n+2){--sh:var(--pink)}main>.card:nth-child(4n+3){--sh:var(--sky)}main>.card:nth-child(4n+4){--sh:var(--mint)}
+h1,h2{font-family:'Gochi Hand',cursive;font-weight:400;line-height:1.08;margin:0 0 8px;text-wrap:balance}
+h1{font-size:clamp(40px,7vw,56px)}h2{font-size:clamp(30px,5vw,40px)}
+.y{color:var(--sun)}.p{color:var(--pink)}.b{color:var(--sky)}.g{color:var(--mint)}.r{color:var(--red)}
+p{margin:0 0 12px}.mut{color:var(--mut)}.small{font-size:17px}.center{text-align:center}
+.btn{font:22px/1 'Gochi Hand',cursive;min-height:54px;padding:10px 22px;border:3px solid var(--edge);border-radius:18px 26px 20px 30px/26px 18px 30px 20px;background:var(--sun);color:#111;box-shadow:5px 6px 0 #6b6b6b;cursor:pointer;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translate(3px,4px);box-shadow:1px 1px 0 #6b6b6b}
+.btn.alt{background:var(--ink);color:#111}.btn.dark{background:var(--paper);color:var(--ink)}.btn.pink{background:var(--pink)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.grow{flex:1 1 200px}.stack{display:grid;gap:14px}
+input{font:21px 'Patrick Hand',sans-serif;width:100%;padding:12px 16px;border:3px solid var(--edge);border-radius:18px 26px 16px 28px/26px 16px 28px 18px;background:transparent;color:var(--ink)}
+input::placeholder{color:#8d8d8d}
+label,.lab{font:22px 'Gochi Hand',cursive;display:block;margin-bottom:6px}
+.hero{display:block;width:100%;height:auto;margin:6px 0 16px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{font:19px 'Gochi Hand',cursive;min-height:44px;padding:6px 16px;border:2.5px solid var(--edge);border-radius:999px 900px 999px 950px;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sky);color:#111}
+.sw{display:flex;gap:10px;flex-wrap:wrap}
+.sw button{width:38px;height:38px;border-radius:50%;border:3px solid var(--edge);cursor:pointer;padding:0}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--edge)}
+.av{width:50px;height:50px;border-radius:50%;border:3px solid var(--edge);display:grid;place-items:center;font:28px/1 'Gochi Hand',cursive;color:#111;flex:none}
+.av.sm{width:38px;height:38px;font-size:22px;border-width:2.5px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:14px 0}
+.tile{border:2.5px solid var(--edge);border-radius:var(--wob);padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:20px;background:transparent;color:var(--ink);font-family:inherit}
+.tile small{color:var(--mut);font-size:16px}
+button.tile{cursor:pointer;min-height:44px}button.tile[aria-pressed=true]{background:var(--pink);color:#111}button.tile[aria-pressed=true] small{color:#111}
+.tile.ok{position:relative}.tile.ok::after{content:'';position:absolute;right:10px;top:10px;width:16px;height:16px;border-radius:50%;background:var(--mint);border:2.5px solid var(--edge)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.steps div{border:2.5px solid var(--edge);border-radius:var(--wob);padding:12px 14px}
+.steps b{font:30px/1 'Gochi Hand',cursive;font-weight:400;display:block;margin-bottom:4px}
+.steps div:nth-child(1) b{color:var(--sun)}.steps div:nth-child(2) b{color:var(--pink)}.steps div:nth-child(3) b{color:var(--sky)}
+.big{font:clamp(48px,12vw,76px)/1 'Gochi Hand',cursive;letter-spacing:10px;background:var(--sun);color:#111;border:3px solid var(--edge);border-radius:var(--wob);padding:8px 18px 4px 28px;display:inline-block;box-shadow:5px 6px 0 var(--pink)}
+.secret{display:grid;place-items:center;text-align:center;min-height:230px;border:3px solid var(--edge);border-radius:var(--wob);padding:22px;margin:10px 0 18px;cursor:pointer;background:var(--soft);font:28px 'Gochi Hand',cursive;color:var(--mut);width:100%}
+.secret.on{background:var(--sun);color:#111;box-shadow:6px 7px 0 var(--sky);transform:rotate(-1deg)}
+.secret.imp{background:var(--red);color:#111;box-shadow:6px 7px 0 var(--sun)}
+.secret .w{font-size:clamp(46px,11vw,72px);line-height:1;display:block;margin:6px 0}
+.secret small{font:20px 'Patrick Hand';display:block}
+.clues{display:grid;gap:10px;margin:12px 0}
+.cl{display:flex;align-items:center;gap:12px;border:2.5px solid var(--edge);border-radius:var(--wob);padding:8px 12px}
+.cl.now{background:var(--sun);color:#111;box-shadow:4px 5px 0 var(--pink)}
+.cl .nm{font:22px 'Gochi Hand',cursive;min-width:80px}
+.cl .words{display:flex;flex-wrap:wrap;gap:8px;flex:1}
+.word{font:22px 'Gochi Hand',cursive;border:2.5px solid currentColor;border-radius:12px 16px 10px 18px;padding:1px 12px;animation:pop .35s ease-out}
+.banner{font:clamp(28px,5.5vw,40px)/1.12 'Gochi Hand',cursive;background:var(--sun);color:#111;border:3px solid var(--edge);border-radius:var(--wob);padding:12px 18px;transform:rotate(-.7deg);box-shadow:4px 5px 0 var(--pink);margin:6px 0 18px;text-align:center}
+.banner.red{background:var(--red);box-shadow:4px 5px 0 var(--sun)}.banner.mint{background:var(--mint);box-shadow:4px 5px 0 var(--sky)}
+.score{display:grid;gap:8px;margin:10px 0}
+.score div{display:flex;align-items:center;gap:12px;border:2.5px solid var(--edge);border-radius:var(--wob);padding:6px 12px}
+.score b{margin-left:auto;font:26px 'Gochi Hand',cursive;font-weight:400}
+.namelist{display:grid;gap:10px}.namelist .row{flex-wrap:nowrap}
+.x{width:46px;height:46px;flex:none;border:2.5px solid var(--edge);border-radius:14px 18px 12px 20px;background:transparent;color:var(--ink);font:26px 'Gochi Hand';cursor:pointer}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#111;font-size:19px;padding:12px 18px;border-radius:var(--wob);max-width:min(92vw,520px);box-shadow:4px 5px 0 var(--pink);z-index:9}
+.pop{animation:pop .35s ease-out}@keyframes pop{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@media(max-width:600px){.btn{width:100%}.row .btn{flex:1 1 auto}.steps{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.pop,.word{animation:none}.btn{transition:none}.secret.on{transform:none}}
+</style>
+</head>
+<body>
+<header><button class="logo" id="logo" aria-label="Home"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15c3-6 8-9 12-9s9 3 12 9"/><path d="M5 15c3 4 7 6 12 6s9-2 12-6"/><circle cx="17" cy="15" r="3.4" fill="#ff8fc7" stroke="none"/><path d="M11 27h12"/></svg>The <span class="a">Imposter</span></button><span id="badge"></span></header>
+<main id="app"><div class="card"><h1>The Imposter</h1><p>Loading…</p></div></main>
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AV=['#ffd23f','#7fe0a3','#7cc8ff','#ff9ecf','#c5a3ff','#ffb067','#9ff0e6','#f2f2f2'];
+const CATS={
+ 'Food':['Pizza','Sushi','Tacos','Pancakes','Ice cream','Burger','Spaghetti','Popcorn','Doughnut','Curry','Toast','Cheese','Chocolate','Salad','Soup','Hot dog'],
+ 'Animals':['Penguin','Giraffe','Shark','Elephant','Kangaroo','Owl','Octopus','Panda','Snake','Horse','Dolphin','Frog','Lion','Bee','Crocodile','Parrot'],
+ 'Places':['Beach','Airport','Library','Hospital','Zoo','Cinema','Supermarket','Castle','Forest','School','Gym','Museum','Desert','Theme park','Train station','Volcano'],
+ 'Jobs':['Doctor','Teacher','Chef','Pilot','Firefighter','Police officer','Farmer','Astronaut','Dentist','Builder','Hairdresser','Lifeguard','Vet','Plumber','Magician','Mechanic'],
+ 'Sports':['Football','Tennis','Swimming','Basketball','Boxing','Golf','Skiing','Cricket','Surfing','Bowling','Skateboarding','Rugby','Cycling','Darts','Ice hockey','Gymnastics'],
+ 'At home':['Fridge','Sofa','Toothbrush','Mirror','Pillow','Microwave','Lamp','Washing machine','Remote control','Bathtub','Kettle','Clock','Curtains','Vacuum cleaner','Doorbell','Toaster'],
+ 'Fun times':['Birthday party','Halloween','Christmas','Sleepover','Camping','Roller coaster','Fireworks','Snowball fight','Karaoke','Picnic','Wedding','Water park','Concert','Road trip','Bonfire','Escape room']};
+const pick=a=>a[Math.random()*a.length|0];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const enc=s=>btoa(unescape(encodeURIComponent(s))).split('').reverse().join('');
+const dec=s=>{try{return decodeURIComponent(escape(atob(String(s).split('').reverse().join(''))))}catch(e){return '?'}};
+const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'').replace(/s$/,'');
+const av=(n,c,cls='')=>`<span class="av ${cls}" style="background:${AV[(+c||0)%AV.length]}">${esc(((n||'?').trim()[0]||'?').toUpperCase())}</span>`;
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),4000)}
+let me=load('im-me',{name:'',col:1}),room=null,R=null,G=null,hostInt=null;
+const DEF={cat:'Any',imps:1,rounds:2,hint:true};
+if(window.claude&&claude.use)claude.use('room').then(r=>{room=r;if(!G)home()}).catch(()=>{});
+$('#logo').onclick=()=>{if(!G||['lobby','end','setup'].includes(G.screen)||G.mode==='local')leave()};
+function leave(){clearInterval(hostInt);hostInt=null;if(R){R.leave().catch(()=>{});R=null}G=null;$('#badge').innerHTML='';home()}
+const newWord=cat=>{const c=cat==='Any'||!CATS[cat]?pick(Object.keys(CATS)):cat;return{c,w:pick(CATS[c])}};
+
+const HERO=`<svg class="hero" viewBox="0 0 720 220" role="img" aria-label="Four secret cards say Pizza and one card says question mark">
+${['Pizza','Pizza','?','Pizza'].map((w,i)=>{const x=60+i*160,rot=[-8,-3,3,8][i],sh=['#ffd23f','#7cc8ff','#ff5a5a','#7fe0a3'][i],imp=w==='?';
+return `<g transform="rotate(${rot} ${x+60} 110)"><rect x="${x+6}" y="${36+(imp?-10:0)}" width="124" height="160" rx="16" fill="${sh}"/><rect x="${x}" y="${30+(imp?-10:0)}" width="124" height="160" rx="16" fill="${imp?'#ff5a5a':'#fff'}" stroke="#f4f4f4" stroke-width="3"/>
+<text x="${x+62}" y="${imp?132:122}" text-anchor="middle" font-family="Gochi Hand" font-size="${imp?78:34}" fill="#111">${w}</text></g>`}).join('')}</svg>`;
+
+function nameBlock(){return `<div class="stack"><div><label for="nm">Your name</label><input id="nm" maxlength="16" autocomplete="off" placeholder="e.g. Riley" value="${esc(me.name)}"></div>
+<div><span class="lab">Your colour</span><div class="sw" id="sw">${AV.map((c,i)=>`<button style="background:${c}" aria-label="Colour ${i+1}" aria-pressed="${i===me.col}" data-i="${i}"></button>`).join('')}</div></div></div>`}
+function bindName(){$('#nm').oninput=e=>{me.name=e.target.value.trim().slice(0,16);save('im-me',me)};
+ $('#sw').onclick=e=>{const b=e.target.closest('button');if(!b)return;me.col=+b.dataset.i;save('im-me',me);$('#sw').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}}
+const needName=()=>{if(!me.name){toast('Type your name first');$('#nm').focus();return true}return false};
+
+/* Locker: open straight into a room from a chat invite (#host-ABCD or #join-ABCD) */
+function lockerInvite(){const m=location.hash.match(/^#(host|join)-([A-Za-z]{4})$/);if(!m||!room)return false;
+  try{if(!me.name&&parent.__lockerName)me.name=String(parent.__lockerName).slice(0,16)}catch(e){}
+  if(!me.name){location.hash='#'+m[2].toUpperCase();return false}
+  history.replaceState(null,'',location.pathname+location.search);G=null;joinOnline(m[2].toUpperCase(),m[1]==='host');return true}
+function home(){if(lockerInvite())return;G=null;const hc=(location.hash.match(/^#([A-Za-z]{4})$/)||[])[1]||'';
+ app.innerHTML=`<div class="card"><h1><span class="y">Everyone knows the word.</span> <span class="p">Except one.</span></h1>
+ <p class="mut">Everyone gets the same secret word, except the imposter. Take turns giving one-word clues, then vote on who's faking it.</p>${HERO}${nameBlock()}</div>
+ <div class="card"><h2>Play online with friends</h2>${room?`<p class="mut small">Everyone opens this same page on their own phone. One person hosts and shares the code.</p>
+ <div class="stack"><button class="btn" id="host">Host a game</button><div class="row"><input id="code" class="grow" maxlength="4" placeholder="Room code" value="${esc(hc)}" style="text-transform:uppercase;letter-spacing:4px"><button class="btn alt" id="join">Join</button></div></div>`
+ :`<p class="mut">Online play needs you to open this game from Locker while logged in. You can still play on one device below.</p>`}</div>
+ <div class="card"><h2>Play on one device</h2><p class="mut small">Pass the phone round to see your secret, then talk it out face to face.</p><button class="btn alt" id="local">Set up a pass-and-play game</button></div>
+ <div class="card"><h2>How it works</h2><div class="steps"><div><b>1. Peek</b>Check your secret word. The imposter only sees the category.</div><div><b>2. Clue</b>Say one word linked to the secret. Not too obvious!</div><div><b>3. Vote</b>Catch the imposter. If caught, they get one guess at the word to steal the win.</div></div></div>`;
+ bindName();$('#local').onclick=localSetup;
+ if(room){$('#host').onclick=()=>{if(!needName())joinOnline(makeCode(),true)};
+  $('#join').onclick=()=>{if(needName())return;const c=$('#code').value.trim().toUpperCase();if(!/^[A-Z]{4}$/.test(c)){toast('Room codes are 4 letters');return}joinOnline(c,false)}}}
+const makeCode=()=>Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random()*23|0]).join('');
+
+function settingsHTML(s,n){return `<span class="lab">Category</span><div class="seg" id="s-cat">${['Any',...Object.keys(CATS)].map(c=>`<button data-v="${c}" aria-pressed="${c===s.cat}">${c==='Any'?'Surprise me':c}</button>`).join('')}</div>
+ <div class="row" style="margin-top:14px;align-items:flex-start"><div class="grow"><span class="lab">Imposters</span><div class="seg" id="s-imps">${[1,2].map(v=>`<button data-v="${v}" aria-pressed="${v===s.imps}">${v}</button>`).join('')}</div></div>
+ <div class="grow"><span class="lab">Clue rounds</span><div class="seg" id="s-rounds">${[1,2,3].map(v=>`<button data-v="${v}" aria-pressed="${v===s.rounds}">${v}</button>`).join('')}</div></div></div>
+ <div style="margin-top:14px"><span class="lab">Imposter hint</span><div class="seg" id="s-hint"><button data-v="1" aria-pressed="${!!s.hint}">Show them the category</button><button data-v="0" aria-pressed="${!s.hint}">No hint</button></div></div>
+ ${s.imps===2&&n<6?'<p class="mut small" style="margin-top:8px">2 imposters needs 6 or more players, so there will be 1 until then.</p>':''}`}
+function bindSettings(s,onChange){for(const k of ['cat','imps','rounds','hint'])$('#s-'+k).onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;
+ s[k]=k==='cat'?v:k==='hint'?v==='1':+v;onChange(s)}}
+const impCount=(s,n)=>s.imps===2&&n>=6?2:1;
+
+/* ---------------- one device ---------------- */
+function localSetup(){const names=load('im-local',[]);if(!names.length)names.push(me.name||'','','');const s={...DEF,...load('im-lset',{})};G={mode:'local',screen:'setup'};
+ const draw=()=>{app.innerHTML=`<div class="card"><h2>Who's playing?</h2><p class="mut small">3 to 12 players. Sit in a circle in this order.</p>
+ <div class="namelist" id="nl">${names.map((n,i)=>`<div class="row">${av(n||String(i+1),i)}<input data-i="${i}" maxlength="16" placeholder="Player ${i+1}" value="${esc(n)}"><button class="x" data-rm="${i}" aria-label="Remove player">×</button></div>`).join('')}</div>
+ <div class="row" style="margin-top:12px"><button class="btn alt" id="add" ${names.length>=12?'disabled':''}>Add player</button></div></div>
+ <div class="card"><h2>Rules</h2>${settingsHTML(s,names.length)}<div class="row" style="margin-top:20px"><button class="btn alt" id="bk">Back</button><button class="btn grow" id="go">Start game</button></div></div>`;
+ $('#nl').oninput=e=>{const i=e.target.dataset.i;if(i!=null){names[i]=e.target.value;e.target.previousElementSibling.outerHTML=av(e.target.value||String(+i+1),+i)}};
+ $('#nl').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;if(names.length<=3){toast('You need at least 3 players');return}names.splice(+b.dataset.rm,1);draw()};
+ $('#add').onclick=()=>{names.push('');draw();app.querySelector(`[data-i="${names.length-1}"]`).focus()};
+ bindSettings(s,()=>draw());$('#bk').onclick=home;
+ $('#go').onclick=()=>{const ns=names.map((n,i)=>n.trim()||`Player ${i+1}`);save('im-local',names);save('im-lset',s);
+  G={mode:'local',screen:'pass',players:ns.map((n,i)=>({name:n,col:i})),sc:ns.map(()=>0),s};$('#badge').innerHTML='<span class="chip">One device</span>';localRound()}};
+ draw()}
+function localRound(){const N=G.players.length,{c,w}=newWord(G.s.cat);G.c=c;G.w=w;G.imp=shuffle([...Array(N).keys()]).slice(0,impCount(G.s,N));G.start=Math.random()*N|0;G.i=0;G.vote=null;passScreen()}
+function passScreen(){const p=G.players[G.i];G.screen='pass';
+ app.innerHTML=`<div class="card center pop"><p class="mut">Secret ${G.i+1} of ${G.players.length}</p><h1>Pass to ${esc(p.name)}</h1><div style="display:flex;justify-content:center;margin:14px 0">${av(p.name,p.col)}</div>
+ <p>Everyone else look away!</p><button class="btn" id="ok">I'm ${esc(p.name)}</button></div>`;$('#ok').onclick=secretLocal}
+function secretLocal(){const isImp=G.imp.includes(G.i);
+ app.innerHTML=`<div class="card center"><h2>${esc(G.players[G.i].name)}, your secret</h2>${secretCard(isImp,G.w,G.c,G.s.hint)}<button class="btn" id="done">Got it, hide it</button></div>`;
+ bindSecret();$('#done').onclick=()=>{G.i++;if(G.i<G.players.length)passScreen();else talkLocal()}}
+function secretCard(isImp,w,c,hint){return `<button class="secret" id="sec" aria-label="Tap to show your secret">Tap to peek</button>
+ <template id="sv">${isImp?`<small>You are the</small><span class="w">IMPOSTER</span><small>${hint?'The category is <b>'+esc(c)+'</b>. Blend in!':'No hint. Listen carefully and blend in!'}</small>`:`<small>${esc(c)}</small><span class="w">${esc(w)}</span><small>Don't say it. Give clues that prove you know it.</small>`}</template>
+ <p class="mut small" data-imp="${isImp?1:0}" id="sp">Tap the card again to hide it.</p>`}
+function bindSecret(){const s=$('#sec'),imp=$('#sp').dataset.imp==='1';let on=false;s.onclick=()=>{on=!on;s.className='secret'+(on?' on'+(imp?' imp':''):'');s.innerHTML=on?$('#sv').innerHTML:'Tap to peek'}}
+function orderList(N,start,players){return Array.from({length:N},(_,k)=>players[(start+k)%N])}
+function talkLocal(){G.screen='talk';const N=G.players.length,ord=orderList(N,G.start,G.players);
+ app.innerHTML=`<div class="card"><h2>Clue time</h2><div class="banner">${esc(ord[0].name)} goes first</div>
+ <p>Go round the circle ${G.s.rounds} time${G.s.rounds>1?'s':''}. Each person says <b>one word</b> about the secret. Then talk it out.</p>
+ <div class="clues">${ord.map((p,k)=>`<div class="cl">${av(p.name,p.col,'sm')}<span class="nm">${k+1}. ${esc(p.name)}</span></div>`).join('')}</div>
+ <div class="row" style="margin-top:16px"><button class="btn grow" id="v">Ready to vote</button></div></div>`;$('#v').onclick=voteLocal}
+function voteLocal(){G.screen='vote';
+ app.innerHTML=`<div class="card"><h2>Who's the imposter?</h2><p class="mut">Agree as a group, then tap the person with the most votes.</p>
+ <div class="tiles" id="vt">${G.players.map((p,i)=>`<button class="tile" data-i="${i}" aria-pressed="${G.vote===i}">${av(p.name,p.col)}<span>${esc(p.name)}</span></button>`).join('')}</div>
+ <div class="row"><button class="btn alt" id="tie">It's a tie / skip</button><button class="btn pink grow" id="go" ${G.vote==null?'disabled':''}>Reveal!</button></div></div>`;
+ $('#vt').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;G.vote=+b.dataset.i;voteLocal()};
+ $('#tie').onclick=()=>{G.vote=-1;resultLocal(null)};$('#go').onclick=()=>{if(G.imp.includes(G.vote))guessLocal();else resultLocal(null)}}
+function guessLocal(){const p=G.players[G.vote];G.screen='guess';
+ app.innerHTML=`<div class="card center pop"><div class="banner red">Caught! ${esc(p.name)} is ${G.imp.length>1?'an':'the'} imposter</div><p>Hand the phone to ${esc(p.name)}. Guess the secret word to steal the win.</p>
+ <input id="gs" maxlength="30" autocomplete="off" placeholder="The word is…"><div class="row" style="margin-top:14px"><button class="btn grow" id="go">Lock in guess</button></div></div>`;
+ $('#gs').addEventListener('keydown',e=>{if(e.key==='Enter')$('#go').click()});$('#go').onclick=()=>{const g=$('#gs').value.trim();if(!g){toast('Type a guess');return}resultLocal(g)}}
+function resultLocal(guess){const caught=G.vote>=0&&G.imp.includes(G.vote),right=caught&&guess!=null&&norm(guess)===norm(G.w),impWin=!caught||right;
+ G.players.forEach((p,i)=>{if(impWin&&G.imp.includes(i))G.sc[i]+=2;if(!impWin&&!G.imp.includes(i))G.sc[i]+=1});
+ G.screen='end';resultHTML({impWin,caught,right,guess,word:G.w,cat:G.c,imps:G.imp.map(i=>G.players[i]),voted:G.vote>=0?G.players[G.vote]:null,players:G.players,sc:G.sc,
+  buttons:`<button class="btn alt" id="hm">Home</button><button class="btn grow" id="nx">Next round</button>`});
+ $('#hm').onclick=leave;$('#nx').onclick=localRound}
+function resultHTML(o){
+ const head=o.impWin?(o.right?`<div class="banner red">The imposter guessed "${esc(o.guess)}". Imposter wins!</div>`:o.voted?`<div class="banner red">Wrong person! Imposter wins!</div>`:`<div class="banner red">No one was voted out. Imposter wins!</div>`)
+  :`<div class="banner mint">${o.guess!=null?`They guessed "${esc(o.guess)}". Wrong! `:''}The group wins!</div>`;
+ const ranked=o.players.map((p,i)=>({...p,s:o.sc[i]||0})).sort((a,b)=>b.s-a.s);
+ app.innerHTML=`<div class="card pop">${head}<div class="row" style="justify-content:center;gap:24px;text-align:center;margin-bottom:8px">
+ <div><p class="mut" style="margin:0">The word was</p><p style="font:40px/1.1 'Gochi Hand';margin:0" class="y">${esc(o.word)}</p></div>
+ <div><p class="mut" style="margin:0">Imposter${o.imps.length>1?'s':''}</p><p style="font:40px/1.1 'Gochi Hand';margin:0" class="p">${o.imps.map(p=>esc(p.name)).join(' & ')}</p></div></div>
+ ${o.votes?`<p class="mut small center">${o.votes}</p>`:''}</div>
+ <div class="card"><h2>Scores</h2><p class="mut small">Group wins: +1 for everyone who wasn't the imposter. Imposter wins: +2 for the imposter.</p>
+ <div class="score">${ranked.map(p=>`<div>${av(p.name,p.col,'sm')}<span>${esc(p.name)}</span><b>${p.s}</b></div>`).join('')}</div>
+ <div class="row" style="margin-top:16px">${o.buttons}</div></div>`}
+
+/* ---------------- online ---------------- */
+async function joinOnline(code,isHost){app.innerHTML=`<div class="card center"><h2>Joining room ${esc(code)}…</h2></div>`;
+ try{R=await room.join('im-'+code.toLowerCase())}catch(e){R=null;toast('Could not join that room. Try again, or play on one device.');return home()}
+ G={mode:'online',code,host:isHost,screen:'',me:null,ep:-1,vk:'',joinedAt:Date.now(),
+  state:{ph:'lobby',ep:0,...DEF,ord:[],nm:[],cl:[],sc:{},w:'',c:'',imp:[],start:0,t:0,res:null}};
+ $('#badge').innerHTML=`<span class="chip">Room ${esc(code)}</span>`;
+ R.onPeers(onPeers,()=>toast('Lost the connection to the room.'));
+ pres({n:me.name,c:me.col,h:isHost?1:0,e:-1});
+ if(isHost){publish();hostInt=setInterval(hostTick,500)}else hostInt=setInterval(watchHost,1000);
+ render()}
+const pres=p=>{if(R)R.presence(p).catch(()=>{})};
+const named=()=>(R?R.peers():[]).filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.n==='string'&&p.presence.n);
+const hostPeer=()=>named().filter(p=>p.presence.h===1&&p.presence.g&&Array.isArray(p.presence.g.ord)).sort((a,b)=>a.peer<b.peer?-1:1)[0];
+const P=id=>{const p=named().find(x=>x.peer===id);return p?(p.presence.e===G.state.ep?p.presence:{}):null};// null = gone
+function onPeers(){if(!G||!R)return;const mine=R.peers().find(p=>p.sameTab);if(mine)G.me=mine.peer;
+ if(!G.host){const h=hostPeer();if(h){G.hostSeen=Date.now();const g=h.presence.g,k=JSON.stringify(g);if(k!==G.lastG){G.lastG=k;applyState(g)}}}
+ render()}
+function watchHost(){if(!G||G.host)return;if(Date.now()-(G.hostSeen||G.joinedAt)>8000&&G.screen!=='gone'){G.screen='gone';clearInterval(hostInt);
+ app.innerHTML=`<div class="card center"><h2>${G.hostSeen?'The host left':'No game found'}</h2><p class="mut">${G.hostSeen?'The game can’t carry on without them.':'Nobody is hosting room '+esc(G.code)+'. Check the code.'}</p><button class="btn" id="hm">Back home</button></div>`;$('#hm').onclick=leave}}
+function applyState(g){G.state=g;if(g.ep!==G.ep){G.ep=g.ep;G.peek=false;pres({e:g.ep,ok:0,cl:[],v:null,gs:null})}render()}
+function publish(){G.state={...G.state,now:Date.now()};pres({g:G.state});applyState(G.state)}
+const S=()=>G.state,pl=()=>S().ord.map((id,i)=>({id,name:String(S().nm[i]||'Player').slice(0,16),col:+S().cl[i]||0}));
+const myIdx=()=>S().ord.indexOf(G.me);
+function startRound(){const ps=named().slice(0,12),s=S();if(ps.length<3){toast('You need at least 3 players');return}
+ const N=ps.length,{c,w}=newWord(s.cat),sc={};ps.forEach(p=>sc[p.peer]=(s.sc&&s.sc[p.peer])||0);
+ G.state={...s,ph:'role',ep:(s.ep||0)+1,ord:ps.map(p=>p.peer),nm:ps.map(p=>String(p.presence.n).slice(0,16)),cl:ps.map(p=>+p.presence.c||0),sc,
+  c,w:enc(w),imp:shuffle([...Array(N).keys()]).slice(0,impCount(s,N)),start:Math.random()*N|0,t:0,res:null};publish()}
+function hostTick(){if(!G||!G.host)return;const s=S(),N=s.ord.length;
+ if(s.ph==='role'){if(s.ord.every(id=>{const p=P(id);return !p||p.ok===1})){G.state={...s,ph:'clue',t:0};publish()}}
+ else if(s.ph==='clue'){const sp=s.ord[(s.start+s.t)%N],ci=Math.floor(s.t/N),p=P(sp);
+  if(!p||(Array.isArray(p.cl)&&typeof p.cl[ci]==='string'))nextTurn()}
+ else if(s.ph==='vote'){const live=s.ord.filter(id=>P(id));if(live.length&&live.every(id=>Number.isInteger(P(id).v)))tally()}
+ else if(s.ph==='guess'){const id=s.ord[s.res.voted],p=P(id);if(!p)finish(false,null);else if(typeof p.gs==='string'&&p.gs)finish(norm(p.gs)===norm(dec(s.w)),p.gs.slice(0,30))}}
+function nextTurn(){const s=S(),N=s.ord.length;G.state=s.t+1>=N*s.rounds?{...s,ph:'vote'}:{...s,t:s.t+1};publish()}
+function tally(){const s=S(),N=s.ord.length,cnt=Array(N).fill(0),vt=s.ord.map(id=>{const p=P(id);const v=p&&Number.isInteger(p.v)?p.v:-1;if(v>=0&&v<N)cnt[v]++;return v});
+ const max=Math.max(...cnt),top=cnt.map((c,i)=>c===max?i:-1).filter(i=>i>=0),voted=max>0&&top.length===1?top[0]:-1;
+ const res={voted,vt,cnt};if(voted>=0&&s.imp.includes(voted)){G.state={...s,ph:'guess',res};publish()}else{G.state={...s,res};finish(false,null)}}
+function finish(right,guess){const s=S(),caught=s.res.voted>=0&&s.imp.includes(s.res.voted),impWin=!caught||right,sc={...s.sc};
+ s.ord.forEach((id,i)=>{if(impWin&&s.imp.includes(i))sc[id]=(sc[id]||0)+2;if(!impWin&&!s.imp.includes(i))sc[id]=(sc[id]||0)+1});
+ G.state={...s,ph:'result',sc,res:{...s.res,caught,right,guess,impWin}};publish()}
+
+function render(){if(!G||G.mode!=='online'||G.screen==='gone')return;const s=S(),ph=s.ph;
+ if(ph==='lobby')return lobby();
+ const i=myIdx();if(i<0){if(ph==='result')return resultOnline();return once('spect',()=>{app.innerHTML=`<div class="card center"><h2>A round is on</h2><p class="mut">Hang on here. You'll be dealt in next round.</p></div>`})}
+ if(ph==='role')return roleOnline(i);if(ph==='clue')return clueOnline(i);if(ph==='vote')return voteOnline(i);if(ph==='guess')return guessOnline(i);if(ph==='result')return resultOnline()}
+function once(key,fn){if(G.vk===key)return;G.vk=key;G.screen=key.split('|')[0];fn()}
+function lobby(){const ps=named(),s=S(),hp=G.host?null:hostPeer(),hid=G.host?G.me:hp&&hp.peer,hs=G.host?s:(hp?hp.presence.g:s);
+ once('lobby|'+ps.map(p=>p.peer+p.presence.n+p.presence.c).join()+JSON.stringify([hs.cat,hs.imps,hs.rounds,hs.hint]),()=>{
+ app.innerHTML=`<div class="card"><p class="mut" style="margin-bottom:6px">Room code</p><div class="big">${esc(G.code)}</div>
+ <p class="mut small" style="margin-top:12px">Friends open this same page, type their name, tap Join and enter the code. You need 3 or more.</p>
+ <h2 style="margin-top:12px;font-size:30px">Players (${ps.length})</h2><div class="tiles">${ps.map(p=>`<div class="tile">${av(p.presence.n,p.presence.c)}<span>${esc(String(p.presence.n).slice(0,16))}</span><small>${[p.peer===hid?'host':'',p.sameTab?'you':'',(hs.sc&&hs.sc[p.peer])?hs.sc[p.peer]+' pts':''].filter(Boolean).join(' · ')||'&nbsp;'}</small></div>`).join('')}</div>
+ <button class="btn alt" id="lv">Leave</button></div>
+ <div class="card"><h2>Rules</h2>${G.host?settingsHTML({...s},ps.length)+`<div class="row" style="margin-top:20px"><button class="btn grow" id="go" ${ps.length<3?'disabled':''}>${ps.length<3?'Waiting for players…':'Deal the cards'}</button></div>`
+ :`<p>Category: <b>${esc(hs.cat==='Any'?'Surprise':hs.cat)}</b> · Imposters: <b>${hs.imps}</b> · Clue rounds: <b>${hs.rounds}</b> · Hint: <b>${hs.hint?'on':'off'}</b></p><p class="mut">Waiting for the host to deal…</p>`}</div>`;
+ $('#lv').onclick=leave;if(G.host){bindSettings({...s},ns=>{G.state={...S(),cat:ns.cat,imps:ns.imps,rounds:ns.rounds,hint:ns.hint};publish()});$('#go').onclick=startRound}})}
+function roleOnline(i){const s=S(),mine=P(G.me)||{},ok=mine.ok===1,ps=pl();
+ if(!ok)return once('role|'+s.ep,()=>{app.innerHTML=`<div class="card center"><h2>Your secret card</h2>${secretCard(s.imp.includes(i),dec(s.w),s.c,s.hint)}<button class="btn" id="ok">Got it</button></div>`;
+  bindSecret();$('#ok').onclick=()=>{pres({ok:1,e:s.ep});G.vk=''}});
+ once('rolew|'+ps.map(p=>{const x=P(p.id);return x&&x.ok?1:0}).join(''),()=>{app.innerHTML=`<div class="card center"><h2>Waiting for everyone to peek</h2>
+  <div class="tiles">${ps.map(p=>{const x=P(p.id);return `<div class="tile ${x&&x.ok?'ok':''}">${av(p.name,p.col)}<span>${esc(p.name)}</span><small>${!x?'left':x.ok?'ready':'peeking…'}</small></div>`}).join('')}</div>
+  <button class="btn alt" id="again">Peek again</button>${G.host?' <button class="btn dark" id="sk">Start clues now</button>':''}</div>`;
+  $('#again').onclick=()=>peekAgain();if(G.host)$('#sk').onclick=()=>{G.state={...S(),ph:'clue',t:0};publish()}})}
+function peekAgain(){const s=S(),i=myIdx(),box=document.createElement('div');box.className='card center pop';
+ box.innerHTML=`${secretCard(s.imp.includes(i),dec(s.w),s.c,s.hint)}<button class="btn alt" id="cl">Close</button>`;app.prepend(box);bindSecret();$('#sec').click();box.querySelector('#cl').onclick=()=>box.remove()}
+function clueRows(){const s=S(),N=s.ord.length,ps=pl(),cur=(s.start+s.t)%N;
+ return orderList(N,s.start,ps.map((p,k)=>({...p,k}))).map(p=>{const x=P(p.id),cl=x&&Array.isArray(x.cl)?x.cl.slice(0,s.rounds):[];
+  return `<div class="cl ${s.ph==='clue'&&p.k===cur?'now':''}">${av(p.name,p.col,'sm')}<span class="nm">${esc(p.name)}</span><span class="words">${cl.filter(c=>typeof c==='string').map(c=>`<span class="word">${esc(c.slice(0,24))}</span>`).join('')||(x?'':'<span class="mut">left</span>')}</span></div>`}).join('')}
+function clueOnline(i){const s=S(),N=s.ord.length,cur=(s.start+s.t)%N,ci=Math.floor(s.t/N),ps=pl(),myTurn=cur===i;
+ const allCl=ps.map(p=>{const x=P(p.id);return x?JSON.stringify(x.cl||[]):'x'}).join();
+ once('clue|'+s.ep+'|'+s.t+'|'+allCl,()=>{app.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>Clue time</h2><span class="chip">Round ${ci+1} of ${s.rounds}</span></div>
+  ${myTurn?`<div class="banner">Your turn! One word.</div><div class="row"><input id="cw" class="grow" maxlength="24" autocomplete="off" placeholder="Your clue"><button class="btn" id="send">Send</button></div>`
+  :`<div class="banner" style="background:var(--soft);color:var(--ink)">${esc(ps[cur].name)} is thinking…</div>`}
+  <div class="clues">${clueRows()}</div>
+  <div class="row" style="margin-top:6px"><button class="btn alt" id="pk">Peek at my card</button>${G.host?'<button class="btn dark" id="sk">Skip this turn</button><button class="btn dark" id="vt">Go to vote</button>':''}</div></div>`;
+  $('#pk').onclick=peekAgain;if(G.host){$('#sk').onclick=nextTurn;$('#vt').onclick=()=>{G.state={...S(),ph:'vote'};publish()}}
+  if(myTurn){const inp=$('#cw');if(matchMedia('(pointer:fine)').matches)inp.focus();
+   const send=()=>{const w=inp.value.trim().split(/\s+/)[0]||'';if(!w){toast('Type one word');return}const x=P(G.me)||{},cl=Array.isArray(x.cl)?x.cl.slice(0,s.rounds):[];
+    while(cl.length<ci)cl.push('…');cl[ci]=w.slice(0,24);pres({cl,e:s.ep})};
+   $('#send').onclick=send;inp.addEventListener('keydown',e=>{if(e.key==='Enter')send()})}})}
+function voteOnline(i){const s=S(),ps=pl(),mine=P(G.me)||{},v=Number.isInteger(mine.v)?mine.v:null;
+ const st=ps.map(p=>{const x=P(p.id);return !x?'g':Number.isInteger(x.v)?1:0}).join('');
+ once('vote|'+s.ep+'|'+v+'|'+st,()=>{app.innerHTML=`<div class="card"><h2>Who's the imposter?</h2><p class="mut">Talk it over, then tap your vote. You can change it until everyone's voted.</p>
+  <div class="tiles" id="vt">${ps.map((p,k)=>{const x=P(p.id);return `<button class="tile ${x&&Number.isInteger(x.v)?'ok':''}" data-k="${k}" aria-pressed="${v===k}" ${k===i?'disabled style="opacity:.5"':''}>${av(p.name,p.col)}<span>${esc(p.name)}</span><small>${k===i?'you':!x?'left':Number.isInteger(x.v)?'voted':'thinking'}</small></button>`}).join('')}</div>
+  <div class="clues">${clueRows()}</div><div class="row"><button class="btn alt" id="pk">Peek at my card</button>${G.host?'<button class="btn dark" id="end">Count votes now</button>':''}</div></div>`;
+  $('#vt').onclick=e=>{const b=e.target.closest('[data-k]');if(!b||b.disabled)return;pres({v:+b.dataset.k,e:s.ep})};$('#pk').onclick=peekAgain;if(G.host)$('#end').onclick=tally})}
+function guessOnline(i){const s=S(),ps=pl(),who=ps[s.res.voted],me2=s.res.voted===i;
+ once('guess|'+s.ep+'|'+me2,()=>{app.innerHTML=`<div class="card center pop"><div class="banner red">Caught! ${esc(who.name)} is ${s.imp.length>1?'an':'the'} imposter</div>
+  ${me2?`<p>One last chance: guess the secret word to steal the win.</p><input id="gs" maxlength="30" autocomplete="off" placeholder="The word is…"><div class="row" style="margin-top:14px"><button class="btn grow" id="go">Lock in guess</button></div>`
+  :`<p class="mut">${esc(who.name)} gets one guess at the word…</p>`}</div>`;
+  if(me2){const go=()=>{const g=$('#gs').value.trim();if(!g){toast('Type a guess');return}pres({gs:g.slice(0,30),e:s.ep});$('#go').disabled=true};$('#go').onclick=go;$('#gs').addEventListener('keydown',e=>{if(e.key==='Enter')go()})}})}
+function resultOnline(){const s=S(),ps=pl(),r=s.res||{};once('result|'+s.ep+'|'+JSON.stringify(s.sc),()=>{
+ const votes=r.vt?ps.map((p,k)=>r.vt[k]>=0&&ps[r.vt[k]]?`${esc(p.name)} → ${esc(ps[r.vt[k]].name)}`:null).filter(Boolean).join(' · '):'';
+ resultHTML({impWin:r.impWin,caught:r.caught,right:r.right,guess:r.guess,word:dec(s.w),cat:s.c,imps:s.imp.map(k=>ps[k]).filter(Boolean),voted:r.voted>=0?ps[r.voted]:null,players:ps,sc:ps.map(p=>s.sc[p.id]||0),votes,
+  buttons:`<button class="btn alt" id="lv">Leave room</button>${G.host?'<button class="btn dark" id="lb">Back to lobby</button><button class="btn grow" id="nx">Next round</button>':'<span class="mut">Waiting for the host…</span>'}`});
+ $('#lv').onclick=leave;if(G.host){$('#nx').onclick=startRound;$('#lb').onclick=()=>{G.state={...S(),ph:'lobby'};publish()}}})}
+
+home();
+}
+</script>
+</body>
+</html>
