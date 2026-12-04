@@ -1,0 +1,513 @@
+/* Locker AI: the study buddy chat. Talks to the locker-ai edge function, which holds the Claude key. */
+(()=>{
+const A=window.LockerApp;if(!A||!A.sb)return;
+const {sb,CFG,esc,toast,ask,promptText}=A;
+const $=s=>document.querySelector(s);
+const ico=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+const FN=CFG.url+'/functions/v1/locker-ai';
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+const MODES=[
+  {k:'chat',label:'Chat',icon:'spark',ph:['Ask me anything…','What’s on your mind?','Stuck on something? Ask away']},
+  {k:'homework',label:'Homework help',icon:'book',ph:['Paste a homework question…','Snap a photo of the question…','What are you stuck on?']},
+  {k:'quiz',label:'Quiz me',icon:'target',ph:['Quiz me on the water cycle…','Test me on French verbs…','Quiz me on World War One…']},
+  {k:'cards',label:'Flashcards',icon:'cards',ph:['Flashcards for cell biology…','Make cards for key quotes in Macbeth…','Cards for Spanish food words…']},
+  {k:'writing',label:'Writing coach',icon:'pen',ph:['Paste a paragraph for feedback…','Help me plan a persuasive essay…','How do I start a story?']},
+  {k:'explain',label:'Explain simply',icon:'bulb',ph:['Explain photosynthesis simply…','What actually is inflation?','Explain algebra like I’m new to it…']},
+];
+const modeOf=k=>MODES.find(m=>m.k===k)||MODES[0];
+
+/* ---------- level-aware suggestions ---------- */
+function level(){
+  const y=(A.user&&A.user.year)||'',n=parseInt(y.replace(/\D/g,''),10)||0,nat=A.nation();
+  if(nat==='S')return n<=3?'S'+(n||1):n===4?'National 5':n===5?'Higher':'Advanced Higher';
+  if(nat==='N')return n<=10?'KS3':n<=12?'GCSE':'A-level';
+  return n<=9?'KS3':n<=11?'GCSE':'A-level';
+}
+function sugs(mode){
+  const L=level();
+  const S={
+    chat:[['Plan my week','Make me a realistic revision timetable for this week'],['Study tips','What are the best ways to revise so it actually sticks?'],['Fun fact','Tell me something surprising about space'],['Feeling stressed','I’m stressed about exams. Any tips?']],
+    homework:[['Maths',`Help me solve 3x + 7 = 22 step by step (${L} level)`],['Science',`How do I balance chemical equations? I’m doing ${L}`],['History','Help me answer: why did the First World War start?'],['Photo','I’ll send a photo of my homework question']],
+    quiz:[['Biology',`Quiz me on cells for ${L}`],['History',`Quiz me on the Cold War, ${L} level`],['Maths',`Quiz me on fractions and percentages`],['Geography',`Quiz me on rivers and flooding for ${L}`]],
+    cards:[['Chemistry',`Flashcards for the periodic table, ${L}`],['French','Flashcards for common French verbs'],['English',`Key terms for poetry analysis, ${L}`],['Physics',`Flashcards for forces and motion`]],
+    writing:[['Essay plan','Help me plan an essay on whether social media is good for teenagers'],['Feedback','I’ll paste a paragraph, tell me how to improve it'],['Story',`Give me ideas for a creative writing opening (${L})`],['PEEL','How do I write a good PEEL paragraph?']],
+    explain:[['Science','Explain how vaccines work simply'],['Maths','Explain what an equation actually is'],['Money','Explain how tax works simply'],['Tech','Explain how the internet works']],
+  };
+  return S[mode]||S.chat;
+}
+
+/* ---------- state ---------- */
+let inited=false,chats=[],cur=null,msgs=[],mode=A.store.get('locker:aiMode','chat'),status=null,busy=null,img=null,search='',speaking=null,phT=0,phI=0,stick=true,loadSeq=0;
+
+/* ---------- markdown ---------- */
+const safeUrl=u=>/^https?:\/\//i.test(u)?u:'#';
+function inline(s){
+  const codes=[];
+  s=s.replace(/`([^`\n]+)`/g,(_,c)=>{codes.push(c);return '\u0000'+(codes.length-1)+'\u0000'});
+  s=esc(s);
+  s=s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,(_,t,u)=>`<a href="${esc(safeUrl(u.replace(/&amp;/g,'&')))}" target="_blank" rel="noopener noreferrer">${t}</a>`)
+     .replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>')
+     .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g,'$1<em>$2</em>').replace(/(^|[^_\w])_([^_\n]+)_(?!\w)/g,'$1<em>$2</em>')
+     .replace(/~~([^~]+)~~/g,'<del>$1</del>');
+  return s.replace(/\u0000(\d+)\u0000/g,(_,i)=>`<code>${esc(codes[+i])}</code>`);
+}
+function blocks(src){
+  const L=src.split('\n');let h='',i=0;
+  const isTable=k=>/^\s*\|.*\|\s*$/.test(L[k]||'')&&/^\s*\|?\s*:?-{2,}/.test(L[k+1]||'');
+  while(i<L.length){
+    const l=L[i];
+    if(!l.trim()){i++;continue}
+    let m;
+    if((m=l.match(/^(#{1,4})\s+(.*)/))){h+=`<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`;i++;continue}
+    if(/^\s*([-*_])\s*\1\s*\1[\s\1]*$/.test(l)){h+='<hr>';i++;continue}
+    if(isTable(i)){
+      const row=r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+      const head=row(L[i]);i+=2;const body=[];while(i<L.length&&/^\s*\|/.test(L[i]))body.push(row(L[i++]));
+      h+=`<div class="tbl"><table><thead><tr>${head.map(c=>`<th>${inline(c)}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${r.map(c=>`<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;continue}
+    if(/^>\s?/.test(l)){const q=[];while(i<L.length&&/^>\s?/.test(L[i]))q.push(L[i++].replace(/^>\s?/,''));h+=`<blockquote>${blocks(q.join('\n'))}</blockquote>`;continue}
+    if(/^\s*([-*+]|\d+[.)])\s+/.test(l)){
+      const ordered=/^\s*\d+[.)]\s+/.test(l),start=ordered?parseInt(l,10):1;const items=[];
+      while(i<L.length&&(/^\s*([-*+]|\d+[.)])\s+/.test(L[i])||(/^\s{2,}\S/.test(L[i])&&items.length))){
+        const t=L[i];
+        if(/^\s{2,}/.test(t)&&items.length&&!/^\s{0,1}([-*+]|\d+[.)])\s+/.test(t))items[items.length-1].sub.push(t.replace(/^\s{2,4}/,''));
+        else items.push({t:t.replace(/^\s*([-*+]|\d+[.)])\s+/,''),sub:[]});
+        i++;
+      }
+      const tag=ordered?'ol':'ul';
+      h+=`<${tag}${ordered&&start>1?` start="${start}"`:''}>${items.map(it=>`<li>${inline(it.t)}${it.sub.length?blocks(it.sub.join('\n')):''}</li>`).join('')}</${tag}>`;continue}
+    const p=[];while(i<L.length&&L[i].trim()&&!/^(#{1,4}\s|>|\s*([-*+]|\d+[.)])\s+)/.test(L[i])&&!isTable(i))p.push(L[i++]);
+    if(!p.length){p.push(L[i++])}
+    h+=`<p>${p.map(inline).join('<br>')}</p>`;
+  }
+  return h;
+}
+let widgetSeq=0;
+// Split a reply into text, code, quiz, cards and follow-up parts. While streaming, an unclosed fence counts as "in progress".
+function parse(src){
+  const parts=[];const re=/```([\w-]*)[^\n]*\n([\s\S]*?)(```|$)/g;let last=0,m;
+  while((m=re.exec(src))){
+    if(m.index>last)parts.push({k:'md',s:src.slice(last,m.index)});
+    parts.push({k:'code',lang:m[1].toLowerCase(),s:m[2].replace(/\n$/,''),open:!m[3]});
+    last=re.lastIndex;if(!m[3])break;
+  }
+  if(last<src.length)parts.push({k:'md',s:src.slice(last)});
+  return parts;
+}
+function render(src,live){
+  let h='',next=null;
+  for(const p of parse(src)){
+    if(p.k==='md'){h+=blocks(p.s);continue}
+    if(['quiz','cards','next'].includes(p.lang)){
+      if(p.lang==='next'){if(!p.open)try{const a=JSON.parse(p.s);if(Array.isArray(a))next=a.filter(x=>typeof x==='string').slice(0,3)}catch(e){}continue}
+      if(p.open&&live){h+=`<div class="abuild"><div class="orb sm think"><i></i><b></b></div><span class="ashine">${p.lang==='quiz'?'Building your quiz…':'Making your flashcards…'}</span></div>`;continue}
+      let d=null;try{d=JSON.parse(p.s)}catch(e){}
+      if(p.lang==='quiz'&&d&&Array.isArray(d.questions)&&d.questions.length){h+=`<div class="aquiz" data-w="${++widgetSeq}" data-json="${esc(JSON.stringify(d))}"></div>`;continue}
+      if(p.lang==='cards'&&d&&Array.isArray(d.cards)&&d.cards.length){h+=`<div class="adeck" data-w="${++widgetSeq}" data-json="${esc(JSON.stringify(d))}"></div>`;continue}
+    }
+    h+=`<div class="acode"><header><span>${esc(p.lang||'code')}</span><button type="button" data-copycode>${ico('copy')}<span>Copy</span></button></header><pre><code>${esc(p.s)}</code></pre></div>`;
+  }
+  return {h,next};
+}
+const plain=src=>src.replace(/```next[\s\S]*?(```|$)/g,'').replace(/```(quiz|cards)[\s\S]*?(```|$)/g,'').replace(/```[\w-]*\n?/g,'').replace(/[*_#>`]/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/\n{3,}/g,'\n\n').trim();
+
+/* ---------- streaming text: words blur in ---------- */
+function wrapFresh(el,marks){
+  const now=performance.now(),recent=marks.filter(m=>now-m.t<550);if(!recent.length)return;
+  const first=recent[0].pos;let pos=0;
+  const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const nodes=[];while(walk.nextNode())nodes.push(walk.currentNode);
+  for(const n of nodes){
+    const len=n.data.length,end=pos+len;
+    if(end>first&&!n.parentElement.closest('.acode,.abuild')){
+      const frag=document.createDocumentFragment();let at=0;
+      for(let r=0;r<recent.length;r++){
+        const s=Math.max(recent[r].pos-pos,at,0),e=Math.min((r+1<recent.length?recent[r+1].pos:Infinity)-pos,len);
+        if(e<=s)continue;
+        if(s>at)frag.append(n.data.slice(at,s));
+        const sp=document.createElement('span');sp.className='fw';sp.style.animationDelay=-(now-recent[r].t)+'ms';sp.textContent=n.data.slice(s,e);frag.append(sp);at=e;
+      }
+      if(at<len)frag.append(n.data.slice(at));
+      n.replaceWith(frag);
+    }
+    pos=end;
+  }
+}
+
+/* ---------- DOM ---------- */
+const el={};
+function init(){
+  if(inited)return;inited=true;
+  ['ai','aiHist','aiList','aiUse','aiSearch','aiThread','aiScroll','aiModes','aiForm','aiText','aiPh','aiVan','aiSend','aiAttach','aiFile','aiPrev','aiMic','aiTitle','aiSub','aiDown','aiBack'].forEach(k=>el[k]=document.getElementById(k));
+  const drop=document.createElement('div');drop.className='aidrop';drop.textContent='Drop a photo to ask about it';el.ai.querySelector('.aimain').append(drop);
+  if(innerWidth>860&&A.store.get('locker:aiHist',true)===false)el.ai.classList.add('nohist');
+  $('#aiExit').onclick=()=>A.go('home');
+  $('#aiNew').onclick=$('#aiNewH').onclick=()=>{newChat();closeDrawer();el.aiText.focus()};
+  $('#aiHistBtn').onclick=()=>{if(innerWidth<=860){el.ai.classList.add('drawer')}else{const h=el.ai.classList.toggle('nohist');A.store.set('locker:aiHist',!h)}};
+  $('#aiHistX').onclick=closeDrawer;el.aiBack.onclick=closeDrawer;
+  el.aiSearch.oninput=()=>{search=el.aiSearch.value.trim().toLowerCase();drawList()};
+  el.aiList.onclick=onListClick;
+  // modes
+  el.aiModes.innerHTML='<div class="aimpill" id="aiPill"></div>'+MODES.map(m=>`<button type="button" class="aimode" role="tab" data-m="${m.k}">${ico(m.icon)}<span>${m.label}</span></button>`).join('');
+  el.aiModes.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;setMode(b.dataset.m);if(!msgs.length)drawThread();el.aiText.focus()};
+  addEventListener('resize',()=>placePill(false));
+  // composer
+  el.aiText.addEventListener('input',onType);
+  el.aiText.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(hover:none)').matches){e.preventDefault();el.aiForm.requestSubmit()}});
+  el.aiText.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>/^image\//.test(f.type));if(f){e.preventDefault();addImage(f)}});
+  el.aiForm.onsubmit=e=>{e.preventDefault();if(busy)return stop();send()};
+  el.aiAttach.onclick=()=>el.aiFile.click();
+  el.aiFile.onchange=()=>{const f=el.aiFile.files[0];el.aiFile.value='';if(f)addImage(f)};
+  const main=el.ai.querySelector('.aimain');let dragN=0;
+  main.addEventListener('dragenter',e=>{if([...e.dataTransfer.items].some(i=>i.kind==='file')){dragN++;el.ai.classList.add('dragging')}});
+  main.addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;el.ai.classList.remove('dragging')}});
+  main.addEventListener('dragover',e=>e.preventDefault());
+  main.addEventListener('drop',e=>{e.preventDefault();dragN=0;el.ai.classList.remove('dragging');const f=[...e.dataTransfer.files].find(f=>/^image\//.test(f.type));if(f)addImage(f)});
+  setupMic();
+  // thread
+  let lastTop=0;
+  el.aiScroll.addEventListener('scroll',()=>{const s=el.aiScroll,near=s.scrollHeight-s.scrollTop-s.clientHeight<80;if(near)stick=true;else if(s.scrollTop<lastTop-2)stick=false;lastTop=s.scrollTop;el.aiDown.classList.toggle('on',!stick&&msgs.length>0);el.ai.classList.toggle('scrolled',s.scrollTop>4)},{passive:true});
+  el.aiDown.onclick=()=>{stick=true;toBottom(true)};
+  el.aiThread.addEventListener('click',onThreadClick);
+  el.aiThread.addEventListener('pointermove',e=>{const c=e.target.closest('.aisug');if(c){const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px')}});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&busy&&$('#v-ai.on'))stop()});
+  new ResizeObserver(()=>el.ai.style.setProperty('--dockH',el.ai.querySelector('.aidock').offsetHeight+'px')).observe(el.ai.querySelector('.aidock'));
+}
+function closeDrawer(){el.ai.classList.remove('drawer')}
+function placePill(anim=true){
+  const b=el.aiModes.querySelector(`[data-m="${mode}"]`),p=$('#aiPill');if(!b||!p)return;
+  if(!anim)p.style.transition='none';p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`;
+  if(!anim){void p.offsetWidth;p.style.transition=''}
+}
+function setMode(k,quiet){
+  mode=modeOf(k).k;if(!quiet)A.store.set('locker:aiMode',mode);
+  el.aiModes.querySelectorAll('.aimode').forEach(b=>{const on=b.dataset.m===mode;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+  placePill(true);const b=el.aiModes.querySelector('.on');if(b&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'center',behavior:reduce?'auto':'smooth'});
+  phI=0;cyclePh(true);
+}
+
+/* rotating placeholders (Aceternity Placeholders and Vanish Input) */
+function cyclePh(now){
+  clearInterval(phT);const list=modeOf(mode).ph;
+  const show=()=>{const old=el.aiPh.firstElementChild;if(old){old.classList.add('out');setTimeout(()=>old.remove(),380)}
+    const s=document.createElement('span');s.textContent=list[phI++%list.length];el.aiPh.append(s)};
+  el.aiPh.innerHTML='';show();if(!reduce)phT=setInterval(()=>{if(!document.hidden&&$('#v-ai.on'))show()},3200);
+}
+function onType(){
+  const t=el.aiText;t.style.height='auto';t.style.height=Math.min(t.scrollHeight,200)+'px';
+  t.parentElement.classList.toggle('typed',!!t.value);syncSend();
+}
+function syncSend(){el.aiSend.disabled=!busy&&(!el.aiText.value.trim()&&!img||!canSend());el.aiSend.setAttribute('aria-label',busy?'Stop':'Send')}
+const canSend=()=>!!status&&status.ready&&status.on!==false&&!status.paused&&status.left!==0;
+
+function vanish(text){
+  if(reduce||!text)return;
+  const c=el.aiVan,ctx=c.getContext('2d'),dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;
+  c.width=W*dpr;c.height=H*dpr;ctx.scale(dpr,dpr);
+  const cs=getComputedStyle(el.aiText);ctx.font=`${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;ctx.fillStyle=cs.color;ctx.textBaseline='top';
+  const line=text.split('\n')[0].slice(0,80);ctx.fillText(line,6,10);
+  const data=ctx.getImageData(0,0,W*dpr,H*dpr).data,pts=[];
+  for(let y=0;y<H*dpr;y+=2)for(let x=0;x<W*dpr;x+=2){const i=(y*W*dpr+x)*4;if(data[i+3]>120)pts.push({x:x/dpr,y:y/dpr,r:1,a:1,c:`rgba(${data[i]},${data[i+1]},${data[i+2]},`})}
+  const maxX=Math.max(...pts.map(p=>p.x),1);let sweep=maxX;
+  const tick=()=>{ctx.clearRect(0,0,W,H);sweep-=9;let alive=0;
+    for(const p of pts){if(p.x>sweep){p.x+=Math.random()*2.2;p.y+=(Math.random()-.5)*2.4;p.r=Math.max(0,p.r-.03);p.a-=.035}
+      if(p.a>0&&p.r>0){alive++;ctx.fillStyle=p.c+p.a+')';ctx.fillRect(p.x,p.y,p.r*1.6,p.r*1.6)}}
+    if(alive)requestAnimationFrame(tick);else ctx.clearRect(0,0,W,H)};
+  requestAnimationFrame(tick);
+}
+
+/* ---------- photos ---------- */
+function addImage(f){
+  if(!/^image\//.test(f.type))return toast('That isn’t a photo.');
+  if(f.size>25e6)return toast('That photo is too big.');
+  const url=URL.createObjectURL(f),im=new Image();
+  im.onload=()=>{const max=1568,s=Math.min(1,max/Math.max(im.width,im.height)),w=Math.round(im.width*s),h=Math.round(im.height*s);
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);URL.revokeObjectURL(url);
+    const du=c.toDataURL('image/jpeg',.85);img={data:du.split(',')[1],type:'image/jpeg',url:du};drawPrev();syncSend();el.aiText.focus()};
+  im.onerror=()=>{URL.revokeObjectURL(url);toast('Couldn’t open that photo.')};im.src=url;
+}
+function drawPrev(){el.aiPrev.innerHTML=img?`<figure><img src="${img.url}" alt="Photo to send"><button type="button" aria-label="Remove photo">${ico('x')}</button></figure>`:'';const b=el.aiPrev.querySelector('button');if(b)b.onclick=()=>{img=null;drawPrev();syncSend()}}
+
+/* ---------- voice in (speech to text) and out (read aloud) ---------- */
+function setupMic(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+  el.aiMic.hidden=false;let rec=null,base='';
+  el.aiMic.onclick=()=>{
+    if(rec){rec.stop();return}
+    rec=new SR();rec.lang='en-GB';rec.interimResults=true;rec.continuous=false;base=el.aiText.value?el.aiText.value.replace(/\s*$/,' '):'';
+    rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;el.aiText.value=base+t;onType()};
+    rec.onend=()=>{rec=null;el.aiMic.classList.remove('rec');el.aiMic.setAttribute('aria-label','Speak your message')};
+    rec.onerror=e=>{if(e.error==='not-allowed')toast('Allow the microphone to talk to Locker AI.')};
+    rec.start();el.aiMic.classList.add('rec');el.aiMic.setAttribute('aria-label','Stop listening');
+  };
+}
+function speak(m,btn){
+  if(!('speechSynthesis' in window))return toast('Reading aloud isn’t supported on this device.');
+  speechSynthesis.cancel();
+  if(speaking===m){speaking=null;document.querySelectorAll('[data-act="speak"].on').forEach(b=>b.classList.remove('on'));return}
+  const u=new SpeechSynthesisUtterance(plain(m.content).slice(0,6000));u.lang='en-GB';
+  const v=speechSynthesis.getVoices().find(v=>/en-GB/i.test(v.lang));if(v)u.voice=v;u.rate=1.02;
+  u.onend=u.onerror=()=>{if(speaking===m){speaking=null;btn.classList.remove('on')}};
+  document.querySelectorAll('[data-act="speak"].on').forEach(b=>b.classList.remove('on'));speaking=m;btn.classList.add('on');speechSynthesis.speak(u);
+}
+
+/* ---------- server ---------- */
+async function token(){const {data:{session}}=await sb.auth.getSession();return session&&session.access_token}
+async function call(body,signal){
+  const t=await token();if(!t)throw Object.assign(new Error('Please log in again.'),{code:'auth'});
+  return fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t,apikey:CFG.key},body:JSON.stringify(body),signal});
+}
+async function loadStatus(){
+  try{const r=await call({action:'status'});status=await r.json();if(!r.ok)status={ready:false,error:status.error}}catch(e){status=status||{ready:false,offline:true}}
+  drawUse();syncSend();el.ai.classList.toggle('locked',!canSend()&&!!status);if(!msgs.length&&noteKey()!==shownNote)drawThread();
+}
+async function loadChats(){
+  const {data,error}=await sb.from('locker_ai_chats').select('id,title,mode,pinned,updated_at').order('updated_at',{ascending:false}).limit(200);
+  if(!error)chats=data||[];drawList();
+}
+function drawUse(){
+  const s=status;if(!s){el.aiUse.innerHTML='';return}
+  if(s.daily==null||s.admin){el.aiUse.innerHTML=s.ready?'<b>Admin</b> · no daily limit':'';el.aiUse.hidden=!s.ready;return}
+  el.aiUse.hidden=false;const left=Math.max(0,s.left??0),pct=s.daily?left/s.daily*100:0;
+  el.aiUse.innerHTML=`<b>${left}</b> of ${s.daily} messages left today<div class="bar"><i style="width:${pct}%"></i></div>`;
+}
+
+/* ---------- history list ---------- */
+function group(c){
+  if(c.pinned)return 'Pinned';
+  const d=new Date(c.updated_at),now=new Date(),day=86400e3,start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  if(d>=start)return 'Today';if(d>=start-day)return 'Yesterday';if(d>=start-6*day)return 'Previous 7 days';if(d>=start-29*day)return 'Previous 30 days';return 'Older';
+}
+function drawList(){
+  const list=chats.filter(c=>!search||c.title.toLowerCase().includes(search));
+  if(!list.length){el.aiList.innerHTML=`<div class="aihe">${search?'No chats match that.':'Your chats will appear here.'}</div>`;return}
+  const order=['Pinned','Today','Yesterday','Previous 7 days','Previous 30 days','Older'],g={};
+  list.forEach(c=>(g[group(c)]=g[group(c)]||[]).push(c));
+  el.aiList.innerHTML=order.filter(k=>g[k]).map(k=>`<div class="aihg">${k}</div>`+g[k].map(c=>`<button class="aihi${cur&&cur.id===c.id?' on':''}" data-id="${c.id}">${ico(modeOf(c.mode).icon).replace('class="i"','class="i mi"')}<span>${esc(c.title)}</span><span class="ha"><i role="button" tabindex="0" data-a="pin" class="${c.pinned?'pinned':''}" aria-label="${c.pinned?'Unpin':'Pin'}">${ico('pin')}</i><i role="button" tabindex="0" data-a="ren" aria-label="Rename">${ico('pen')}</i><i role="button" tabindex="0" data-a="del" aria-label="Delete">${ico('trash')}</i></span></button>`).join('')).join('');
+}
+async function onListClick(e){
+  const row=e.target.closest('.aihi');if(!row)return;const c=chats.find(x=>x.id===row.dataset.id);if(!c)return;
+  const a=e.target.closest('[data-a]');
+  if(!a){closeDrawer();return openChat(c)}
+  e.stopPropagation();
+  if(a.dataset.a==='pin'){c.pinned=!c.pinned;drawList();const {error}=await sb.from('locker_ai_chats').update({pinned:c.pinned}).eq('id',c.id);if(error){c.pinned=!c.pinned;drawList();toast('Couldn’t pin that.')}}
+  else if(a.dataset.a==='ren'){const t=await promptText('Rename chat','',c.title,'Save',80);if(!t||t===c.title)return;const old=c.title;c.title=t.slice(0,80);drawList();if(cur&&cur.id===c.id)drawHead();const {error}=await sb.from('locker_ai_chats').update({title:c.title}).eq('id',c.id);if(error){c.title=old;drawList();toast('Couldn’t rename that.')}}
+  else if(a.dataset.a==='del'){if(!await ask('Delete this chat?','It’s gone for good, including any photos in it.','Delete'))return;
+    chats=chats.filter(x=>x!==c);drawList();if(cur&&cur.id===c.id)newChat();
+    try{await call({action:'delete',chat_id:c.id})}catch(err){toast('Couldn’t delete that. Try again.');loadChats()}}
+}
+
+/* ---------- conversation ---------- */
+function newChat(){if(busy)stop();++loadSeq;cur=null;msgs=[];drawHead();drawList();drawThread()}
+async function openChat(c){
+  if(busy)stop();const seq=++loadSeq;cur=c;msgs=[];setMode(c.mode,true);drawHead();drawList();
+  el.aiThread.innerHTML='<div class="aihello" style="min-height:40vh"><div class="orb think" style="--s:44px"><i></i><b></b></div></div>';
+  const {data,error}=await sb.from('locker_ai_messages').select('id,role,content,image_path,meta').eq('chat_id',c.id).order('id',{ascending:true}).limit(400);
+  if(seq!==loadSeq)return;
+  if(error){el.aiThread.innerHTML='<div class="aihe">Couldn’t load this chat.</div>';return}
+  msgs=data||[];
+  const paths=msgs.filter(m=>m.image_path).map(m=>m.image_path);
+  if(paths.length){const {data:urls}=await sb.storage.from('locker-ai').createSignedUrls(paths,3600);(urls||[]).forEach(u=>{const m=msgs.find(x=>x.image_path===u.path);if(m)m.img=u.signedUrl})}
+  if(seq!==loadSeq)return;
+  drawThread();stick=true;toBottom(false);
+}
+function drawHead(){el.aiTitle.textContent=cur?cur.title:'Locker AI';el.aiSub.textContent=cur?modeOf(mode).label:'Your study buddy'}
+
+let shownNote='';
+const noteKey=()=>!status?'':status.offline?'offline':!status.ready?'ready':status.on===false?'off':status.paused?'paused':status.left===0?'limit':'';
+function hello(){shownNote=noteKey();
+  const first=((A.user&&A.user.name)||'').split(/\s+/)[0];
+  const words=(s,d=0)=>s.split(' ').map((w,i)=>`<span class="bw" style="animation-delay:${d+i*.07}s">${w}</span>`).join(' ');
+  let note='';
+  if(status&&!status.ready&&!status.offline)note=`<div class="ainote"><b>Locker AI is nearly ready.</b> It switches on as soon as an admin connects it. Check back soon.</div>`;
+  else if(status&&status.offline)note=`<div class="ainote"><b>Can’t reach Locker AI.</b> Check your connection and try again.</div>`;
+  else if(status&&status.on===false)note=`<div class="ainote"><b>Locker AI is switched off right now.</b> Check back later.</div>`;
+  else if(status&&status.paused)note=`<div class="ainote"><b>Locker is paused right now</b>, so Locker AI is too.</div>`;
+  else if(status&&status.left===0)note=`<div class="ainote"><b>You’ve used all of today’s messages.</b> They reset at midnight. You can still read your old chats.</div>`;
+  const m=modeOf(mode);
+  return `<div class="aihello"><div class="orb"><i></i><b></b></div>
+    <h1>${words(first?`Hey ${esc(first)},`:'Hey there,')}<br><span class="g">${words(mode==='chat'?'what are we working on?':m.k==='quiz'?'ready to be quizzed?':m.k==='cards'?'what shall we revise?':m.k==='homework'?'what are you stuck on?':m.k==='writing'?'what are you writing?':'what shall I explain?',.25)}</span></h1>
+    <p class="bw" style="animation-delay:.6s">${m.k==='chat'?'Ask about any subject, plan your revision, or snap a photo of a question.':m.k==='quiz'?'Pick a topic and I’ll make you an interactive quiz.':m.k==='cards'?'Name a topic and I’ll make a deck of flip cards.':m.k==='homework'?'I’ll help you work it out step by step, not just give the answer.':m.k==='writing'?'Plans, feedback and tips to make your writing better.':'Clear explanations with everyday examples.'}</p>
+    ${note||`<div class="aisugs">${sugs(mode).map((s,i)=>`<button class="aisug" data-sug="${esc(s[1])}" style="animation-delay:${.5+i*.07}s"><small>${ico(m.icon)}${esc(s[0])}</small>${esc(s[1])}</button>`).join('')}</div>`}</div>`;
+}
+function msgHtml(m,i){
+  if(m.role==='user')return `<div class="amsg u" data-i="${i}"><div class="uwrap">${m.img?`<img src="${esc(m.img)}" alt="Photo you sent" data-zoom>`:''}${m.content?`<div class="ubub">${esc(m.content)}</div>`:''}</div></div>`;
+  const last=i===msgs.length-1,meta=m.meta||{};
+  if(m.err)return `<div class="amsg a${last?' last':''}" data-i="${i}"><div class="orb sm"><i></i><b></b></div><div class="abody"><div class="aerr"><span style="flex:1">${esc(m.err)}</span>${m.retry?'<button class="btn sm ghost" data-act="retry">Try again</button>':''}</div></div></div>`;
+  const r=render(m.content||'',false);
+  const thought=meta.thought?`<div class="athought"><button type="button" data-act="thought">${meta.think_ms?`Thought for ${Math.max(1,Math.round(meta.think_ms/1000))}s`:'How I thought about it'}<svg class="i"><use href="#i-down"/></svg></button><div>${esc(meta.thought)}</div></div>`:'';
+  return `<div class="amsg a${last?' last':''}" data-i="${i}"><div class="orb sm"><i></i><b></b></div><div class="abody">${thought}<div class="atext">${r.h}</div>${meta.stopped?'<div class="astop">You stopped this reply.</div>':''}${meta.cut?'<div class="astop">This reply was cut short. Ask me to carry on.</div>':''}
+    <div class="aacts"><button type="button" data-act="copy" aria-label="Copy">${ico('copy')}</button><button type="button" data-act="speak" aria-label="Read aloud">${ico('speak')}</button>${last&&canSend()?`<button type="button" data-act="regen" aria-label="Try a different answer">${ico('reload')}</button>`:''}</div>
+    ${last&&r.next&&r.next.length&&canSend()?`<div class="anext">${r.next.map(n=>`<button type="button" data-sug="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}</div></div>`;
+}
+function drawThread(){
+  if(!el.aiThread)return;
+  el.ai.classList.toggle('talking',msgs.length>0);
+  el.aiThread.innerHTML=msgs.length?msgs.map(msgHtml).join(''):hello();
+  mountWidgets(el.aiThread);
+  el.aiDown.classList.remove('on');
+}
+function toBottom(smooth){const s=el.aiScroll;if(smooth&&!reduce)s.scrollTo({top:s.scrollHeight,behavior:'smooth'});else s.scrollTop=s.scrollHeight}
+
+async function onThreadClick(e){
+  const sg=e.target.closest('[data-sug]');if(sg&&!busy){if(!canSend())return;el.aiText.value=sg.dataset.sug;onType();if(/photo of my homework/i.test(sg.dataset.sug)){el.aiText.value='';onType();el.aiFile.click();return}send();return}
+  const cc=e.target.closest('[data-copycode]');if(cc){copy(cc.closest('.acode').querySelector('code').textContent,cc);return}
+  const z=e.target.closest('[data-zoom]');if(z){window.open(z.src,'_blank','noopener');return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const row=b.closest('[data-i]'),m=row&&msgs[+row.dataset.i];
+  const act=b.dataset.act;
+  if(act==='thought')b.parentElement.classList.toggle('open');
+  else if(act==='copy'&&m)copy(plain(m.content),b);
+  else if(act==='speak'&&m)speak(m,b);
+  else if(act==='regen'&&!busy)regen();
+  else if(act==='retry'&&!busy)retry(m);
+}
+async function copy(t,b){try{await navigator.clipboard.writeText(t);const o=b.innerHTML;b.innerHTML=ico('check')+(b.querySelector('span')?'<span>Copied</span>':'');setTimeout(()=>b.innerHTML=o,1400)}catch(e){toast('Couldn’t copy that.')}}
+
+/* ---------- sending and streaming ---------- */
+function send(){
+  const text=el.aiText.value.trim();if(!text&&!img)return;if(!canSend())return loadStatus();
+  vanish(el.aiText.value);el.aiText.parentElement.classList.add('typed');setTimeout(()=>{if(!el.aiText.value)el.aiText.parentElement.classList.remove('typed')},1300);
+  const um={role:'user',content:text,img:img&&img.url};msgs.push(um);
+  const payload={action:'send',chat_id:cur?cur.id:null,text,mode,nation:A.nation()};if(img)payload.image={data:img.data,type:img.type};
+  el.aiText.value='';el.aiText.style.height='auto';syncSend();img=null;drawPrev();
+  if(msgs.length===1)drawThread();else{retire();el.aiThread.insertAdjacentHTML('beforeend',msgHtml(um,msgs.length-1))}
+  stick=true;toBottom(true);
+  stream(payload,payload);
+}
+function retire(){const old=el.aiThread.querySelector('.amsg.last');if(!old)return;old.classList.remove('last');old.querySelector('[data-act="regen"]')?.remove();old.querySelector('.anext')?.remove()}
+function regen(){
+  if(!cur||!canSend())return;const last=msgs[msgs.length-1];if(!last||last.role!=='assistant')return;
+  if(speaking===last){speechSynthesis.cancel();speaking=null}
+  msgs.pop();el.aiThread.querySelector('.amsg.last')?.remove();
+  const p={action:'send',chat_id:cur.id,regen:true,mode,nation:A.nation()};stream(p,p);
+}
+function retry(m){
+  const i=msgs.indexOf(m);msgs.splice(i,1);el.aiThread.querySelector(`[data-i="${i}"]`)?.remove();
+  if(m.saved&&cur)stream({action:'send',chat_id:cur.id,regen:true,mode,nation:A.nation()},null);
+  else if(m.resend)stream({...m.resend,chat_id:cur?cur.id:m.resend.chat_id},m.resend);
+}
+function stop(){if(busy&&busy.ctrl)busy.ctrl.abort()}
+
+async function stream(payload,resend){
+  const ctrl=new AbortController(),seq=loadSeq,here=()=>seq===loadSeq;
+  const am={role:'assistant',content:'',meta:{}};msgs.push(am);const idx=msgs.length-1;
+  el.aiThread.insertAdjacentHTML('beforeend',`<div class="amsg a last" data-i="${idx}"><div class="orb sm think"><i></i><b></b></div><div class="abody"><div class="athink"><span class="ashine">Thinking<span class="secs"></span></span><div class="atick"></div></div><div class="atext live"></div></div></div>`);
+  const row=el.aiThread.lastElementChild,txt=row.querySelector('.atext'),thinkEl=row.querySelector('.athink'),secs=row.querySelector('.secs'),tick=row.querySelector('.atick');
+  busy={ctrl};el.ai.classList.add('busy');syncSend();el.ai.classList.add('talking');
+  const t0=performance.now(),marks=[];let thought='',lastLen=0,raf=0,gotText=false,saved=false,finished=false;
+  const secT=setInterval(()=>{const s=Math.round((performance.now()-t0)/1000);if(s>=2)secs.textContent=` · ${s}s`},500);
+  const paint=()=>{raf=0;const r=render(am.content,true);txt.innerHTML=r.h;const L=txt.textContent.length;if(L>lastLen){marks.push({pos:lastLen,t:performance.now()});lastLen=L}while(marks.length&&performance.now()-marks[0].t>600)marks.shift();if(!reduce)wrapFresh(txt,marks);if(stick)toBottom(false)};
+  const schedule=()=>{if(!raf)raf=requestAnimationFrame(paint)};
+  const fail=(msg,canRetry=true)=>{am.err=msg;am.retry=canRetry;am.saved=saved;am.resend=saved?null:resend};
+  try{
+    const res=await call(payload,ctrl.signal);
+    if(!res.ok){const j=await res.json().catch(()=>({}));if(j.code==='limit'||j.code==='not_ready'||j.code==='off'||j.code==='paused'){status=Object.assign(status||{},{left:j.code==='limit'?0:status?.left,ready:j.code!=='not_ready',on:j.code!=='off',paused:j.code==='paused'});drawUse()}
+      fail(j.error||'Locker AI couldn’t answer just now.',!['limit','not_ready','off','paused'].includes(j.code)&&res.status!==400);
+      if(res.status===404&&cur){chats=chats.filter(c=>c.id!==cur.id);cur=null;drawList()}
+    }else{
+      saved=true;const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
+      for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let n;
+        while((n=buf.indexOf('\n'))>=0){const line=buf.slice(0,n);buf=buf.slice(n+1);if(!line.trim())continue;let ev;try{ev=JSON.parse(line)}catch(e){continue}
+          if(!here()&&ev.t!=='meta'&&ev.t!=='done')continue;
+          if(ev.t==='meta'){if(!here()){if(ev.chat){chats.unshift({...ev.chat,pinned:false,updated_at:new Date().toISOString()});drawList()}}else if(ev.chat){cur={...ev.chat,pinned:false,updated_at:new Date().toISOString()};chats.unshift(cur);drawHead();drawList()}else if(cur){cur.updated_at=new Date().toISOString();chats=[cur,...chats.filter(c=>c.id!==cur.id)];drawList()}if(status&&ev.left!=null){status.left=ev.left;drawUse()}}
+          else if(ev.t==='think'){thought+=ev.d;const lines=thought.trim().split('\n').filter(Boolean);tick.textContent=(lines[lines.length-1]||'').slice(-140)}
+          else if(ev.t==='text'){if(!gotText){gotText=true;am.meta.think_ms=performance.now()-t0;thinkEl.remove();row.querySelector('.orb').classList.remove('think')}am.content+=ev.d;schedule()}
+          else if(ev.t==='replace'){am.content=ev.d;schedule()}
+          else if(ev.t==='error'){fail(ev.msg)}
+          else if(ev.t==='done'){finished=true;if(ev.id)am.id=ev.id;if(ev.stop==='max_tokens')am.meta.cut=true;if(status&&ev.left!=null){status.left=ev.left;drawUse()}}
+        }
+      }
+    }
+  }catch(e){
+    if(e.name==='AbortError'){am.meta.stopped=true;if(!am.content.trim())am.content='_Stopped._'}
+    else fail(e.code==='auth'?e.message:'Lost connection to Locker AI. Check your internet and try again.');
+  }
+  clearInterval(secT);if(raf)cancelAnimationFrame(raf);
+  if(!am.err&&!am.content.trim()&&!finished)fail('Locker AI didn’t answer. Try again.');
+  if(!am.err&&!am.content.trim())fail('Locker AI didn’t have an answer for that. Try asking another way.');
+  if(thought)am.meta.thought=thought;
+  busy=null;el.ai.classList.remove('busy');
+  if(!here()){syncSend();return}
+  // swap the live row for the finished one (actions, widgets, follow-ups)
+  const tmp=document.createElement('div');tmp.innerHTML=msgHtml(am,idx);const fin=tmp.firstElementChild;fin.style.animation='none';
+  row.replaceWith(fin);mountWidgets(fin);syncSend();
+  if(stick)toBottom(true);
+  if(status&&status.left===0&&status.daily!=null)drawThread();
+}
+
+/* ---------- quiz widget ---------- */
+function mountWidgets(root){
+  root.querySelectorAll('.aquiz:not([data-on])').forEach(quiz);
+  root.querySelectorAll('.adeck:not([data-on])').forEach(deck);
+}
+function quiz(w){
+  w.dataset.on=1;const d=JSON.parse(w.dataset.json);const qs=d.questions.filter(q=>q&&q.q&&Array.isArray(q.options)&&q.options.length>=2).slice(0,20);
+  let i=0,score=0,picked=null;const keys='ABCD';
+  const draw=()=>{
+    if(i>=qs.length){const pct=Math.round(score/qs.length*100);
+      const msg=pct===100?['Perfect score!','You absolutely smashed it.']:pct>=70?['Great work!','You really know this.']:pct>=40?['Good effort!','A bit more practice and you’ve got it.']:['Keep going!','Every mistake is something new learned.'];
+      w.innerHTML=`<div class="qhead"><b>${esc(d.title||'Quiz')}</b><small>Done</small></div><div class="qdone"><div class="qring" style="--p:0"><b>${score}/${qs.length}</b></div><h3>${msg[0]}</h3><p>${msg[1]}</p><div class="qfoot"><button class="btn ghost sm" data-q="again">Try again</button>${canSend()?`<button class="btn sm" data-q="harder">Harder round</button>${score<qs.length?'<button class="btn ghost sm" data-q="review">Go over my mistakes</button>':''}`:''}</div></div>`;
+      const ring=w.querySelector('.qring');let p=0;const tgt=pct;const step=()=>{p=Math.min(tgt,p+Math.max(1,(tgt-p)*.12));ring.style.setProperty('--p',p);if(p<tgt)requestAnimationFrame(step)};reduce?ring.style.setProperty('--p',tgt):requestAnimationFrame(step);
+      if(pct===100)confetti(w);return}
+    const q=qs[i];picked=null;
+    w.innerHTML=`<div class="qhead"><b>${esc(d.title||'Quiz')}</b><small>${i+1} / ${qs.length}</small></div><div class="qbar"><i style="width:${i/qs.length*100}%"></i></div>
+      <div class="qq">${inline(String(q.q))}</div><div class="qopts">${q.options.slice(0,4).map((o,k)=>`<button class="qopt" data-o="${k}"><kbd>${keys[k]}</kbd><span>${inline(String(o))}</span></button>`).join('')}</div><div class="qmore"></div>`;
+  };
+  w.wrong=[];
+  w.addEventListener('click',e=>{
+    const o=e.target.closest('[data-o]');
+    if(o&&picked==null){const q=qs[i],k=+o.dataset.o,right=+q.answer;picked=k;if(k===right)score++;else w.wrong.push(q.q);
+      w.querySelectorAll('.qopt').forEach((b,j)=>{b.disabled=true;if(j===right)b.classList.add('right');else if(j===k)b.classList.add('wrong');else b.classList.add('dim')});
+      w.querySelector('.qbar i').style.width=(i+1)/qs.length*100+'%';
+      w.querySelector('.qmore').innerHTML=`${q.why?`<div class="qwhy"><b>${k===right?'Correct!':'Not quite.'}</b>${inline(String(q.why))}</div>`:''}<div class="qfoot"><button class="btn sm" data-q="next">${i+1<qs.length?'Next question':'See my score'}</button></div>`;
+      w.querySelector('[data-q="next"]').focus({preventScroll:true});return}
+    const b=e.target.closest('[data-q]');if(!b)return;
+    if(b.dataset.q==='next'){i++;draw()}
+    else if(b.dataset.q==='again'){i=0;score=0;w.wrong=[];draw()}
+    else if(b.dataset.q==='harder'&&!busy){setMode('quiz');el.aiText.value=`That was fun. Give me a harder round on ${d.title||'the same topic'}.`;onType();send()}
+    else if(b.dataset.q==='review'&&!busy){setMode('homework');el.aiText.value=`I got these quiz questions wrong. Can you help me understand them?\n- ${w.wrong.join('\n- ')}`;onType();send()}
+  });
+  w.addEventListener('keydown',e=>{const k='abcd'.indexOf(e.key.toLowerCase());if(k>=0&&picked==null){const b=w.querySelector(`[data-o="${k}"]`);if(b)b.click()}});
+  w.tabIndex=0;draw();
+}
+function confetti(host){
+  if(reduce)return;const c=document.createElement('canvas');c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';host.append(c);
+  const r=host.getBoundingClientRect(),dpr=devicePixelRatio||1;c.width=r.width*dpr;c.height=r.height*dpr;const x=c.getContext('2d');x.scale(dpr,dpr);
+  const cs=getComputedStyle(document.documentElement),cols=['--ai1','--ai2','--ai3','--ai4'].map(v=>cs.getPropertyValue(v).trim()||'#3155f6');
+  const ps=Array.from({length:90},()=>({x:r.width/2,y:r.height*.35,vx:(Math.random()-.5)*9,vy:-Math.random()*9-3,s:Math.random()*6+4,a:Math.random()*6,va:(Math.random()-.5)*.3,c:cols[Math.random()*4|0]}));
+  let f=0;const t=()=>{x.clearRect(0,0,r.width,r.height);for(const p of ps){p.vy+=.28;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-f/110);x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()}if(++f<110)requestAnimationFrame(t);else c.remove()};requestAnimationFrame(t);
+}
+
+/* ---------- flashcards widget ---------- */
+function deck(w){
+  w.dataset.on=1;const d=JSON.parse(w.dataset.json);let cards=d.cards.filter(c=>c&&c.front&&c.back).slice(0,40),i=0;
+  w.innerHTML=`<div class="qhead"><b>${esc(d.title||'Flashcards')}</b><small class="dn"></small></div><div class="dstage"><div class="dcard" role="button" tabindex="0" aria-label="Flip card"><div class="f"></div><div class="b"></div></div></div>
+    <div class="dctl"><button class="ib" data-d="prev" aria-label="Previous card">${ico('left')}</button><div class="dots"></div><button class="ib" data-d="next" aria-label="Next card">${ico('right')}</button><button class="ib" data-d="shuf" aria-label="Shuffle">${ico('shuffle')}</button></div>`;
+  const card=w.querySelector('.dcard');
+  const draw=(dir)=>{const c=cards[i];card.classList.remove('flip');
+    card.querySelector('.f').innerHTML=`<small>Card ${i+1}</small>${inline(String(c.front))}<small style="margin-top:6px">Tap to flip</small>`;
+    card.querySelector('.b').innerHTML=`<small>Answer</small>${inline(String(c.back))}`;
+    w.querySelector('.dn').textContent=`${i+1} / ${cards.length}`;
+    const n=Math.min(cards.length,12);w.querySelector('.dots').innerHTML=Array.from({length:n},(_,k)=>`<i class="${Math.round(i/(cards.length-1||1)*(n-1))===k?'on':''}"></i>`).join('');
+    if(dir){card.classList.remove('swap','swapb');void card.offsetWidth;card.classList.add(dir>0?'swap':'swapb')}};
+  const go=s=>{i=(i+s+cards.length)%cards.length;draw(s)};
+  card.onclick=()=>card.classList.toggle('flip');
+  card.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();card.classList.toggle('flip')}else if(e.key==='ArrowRight')go(1);else if(e.key==='ArrowLeft')go(-1)};
+  let sx=null;card.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});card.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50){go(dx<0?1:-1)}},{passive:true});
+  w.querySelector('.dctl').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;if(b.dataset.d==='prev')go(-1);else if(b.dataset.d==='next')go(1);else{for(let k=cards.length-1;k>0;k--){const j=Math.random()*(k+1)|0;[cards[k],cards[j]]=[cards[j],cards[k]]}i=0;draw(1)}};
+  draw(0);
+}
+
+/* ---------- entry points ---------- */
+window.LockerAI={
+  render(){
+    init();setMode(mode,true);placePill(false);drawHead();
+    if(!el.aiThread.childElementCount)drawThread();
+    loadStatus();loadChats();
+    if(!matchMedia('(hover:none)').matches)setTimeout(()=>el.aiText.focus({preventScroll:true}),300);
+  },
+  leave(){if('speechSynthesis' in window&&speaking){speechSynthesis.cancel();speaking=null}closeDrawer()},
+};
+// app.js may have already opened #ai before this file loaded
+if(document.getElementById('v-ai')?.classList.contains('on'))window.LockerAI.render();
+})();

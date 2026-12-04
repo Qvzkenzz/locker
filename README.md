@@ -31,3 +31,16 @@ Existing users are asked to agree again the next time they open Locker.
 - Schools: Scotland is built in (`js/schools.js`). England, Wales and Northern Ireland load on demand from Supabase Storage (`locker-public/schools/uk.txt`, ~26,000 schools), built by the `locker-schools` edge function from the official lists (planning.data.gov.uk / GIAS for England, gov.wales, education-ni.gov.uk). Locker Control → Site controls → "Refresh from the government lists" rebuilds it.
 - Year names follow the school's nation: S1–S6, Year 7–13 (England, Wales), Year 8–14 (Northern Ireland). **Run `supabase/migrations/PENDING_uk_year_names.sql`** so the database accepts the new names.
 - `locker_settings` (one row): site-wide notice, maintenance mode, lockdown mode, pause sign-ups, auto sign-out (default 6 hours). Admin-only updates (RLS), readable by everyone, live over realtime. Maintenance and lockdown are enforced in the database by `zz_freeze_guard` triggers (messages, stories, friendships, groups, members, poll votes) and sign-ups by `locker-account`.
+
+## Locker AI (4 December 2026)
+
+A study buddy chatbot in its own **AI** tab, powered by Claude through the `locker-ai` edge function (`supabase/functions/locker-ai`). The key never reaches the browser.
+
+**To switch it on:** in Supabase, go to Edge Functions → Secrets and add `ANTHROPIC_API_KEY`. It connects by itself. Optional secret `AI_MODEL` picks a different Claude model (default `claude-opus-5-5`).
+
+- Six modes: Chat, Homework help (guides rather than giving answers), Quiz me (interactive quizzes with a score), Flashcards (flip cards), Writing coach and Explain simply.
+- Knows the pupil's year and country, so it uses S1–S6 / National 5 / Highers in Scotland, KS3 / GCSE / A-level elsewhere.
+- Streams answers live, shows a summary of its thinking, suggests follow-up questions, reads answers aloud, takes voice input and photos of homework.
+- Chats are saved (pin, rename, search, delete) in `locker_ai_chats` / `locker_ai_messages`; photos in the private `locker-ai` bucket.
+- Safety: age-appropriate system prompt, signposts Childline (0800 1111) and Shout (85258) for anything worrying, won't write coursework for them, respects bans, maintenance and lockdown.
+- Locker Control → Site controls → **Locker AI**: on/off switch, messages per pupil per day (default 50), connection status and today's usage.

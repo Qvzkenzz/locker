@@ -18,7 +18,7 @@ const COLORS = ['#3155f6', '#0f9d76', '#d9480f', '#7b3fe4', '#c2255c', '#1c7ed6'
 const colorFor = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length] };
 
 let me = null, view = 'overview';
-const S = { site: null, schools: null, warnings: new Map(), profiles: new Map(), log: new Map(), reports: new Map(), bans: new Map(), activity: new Map(), admins: new Set(), groups: {} };
+const S = { site: null, schools: null, ai: null, warnings: new Map(), profiles: new Map(), log: new Map(), reports: new Map(), bans: new Map(), activity: new Map(), admins: new Set(), groups: {} };
 const ui = { alertTab: 'lang', feedFilter: 'all', feedQ: '', feedLimit: 150, room: null, roomQ: '', peopleQ: '', showResolved: false, person: null, fresh: new Set() };
 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600) }
@@ -164,6 +164,11 @@ const VIEWS = {
         <label class="sw"><input type="checkbox" name="idle_on"${on('idle_on')}><i></i><span>Sign out inactive people</span></label>
         <div class="field"><label>After this many hours with no activity</label><input class="inp" type="number" name="idle_hours" min="0.25" max="72" step="0.25" value="${esc(st.idle_hours)}"></div>
         <button class="btn">Save</button></form>
+      <form class="panel sc" data-sc="ai"><h2>Locker AI</h2><p class="mut">The study buddy chatbot. Each pupil gets a daily number of messages, reset at midnight UK time. Admins have no limit.</p>
+        <div class="sstats" id="aiStats">${aiStatsHtml()}</div>
+        <label class="sw"><input type="checkbox" name="ai_on"${on('ai_on')}><i></i><span>Locker AI is on</span></label>
+        <div class="field"><label>Messages per pupil per day</label><input class="inp" type="number" name="ai_daily" min="0" max="1000" step="1" value="${esc(st.ai_daily ?? 50)}"></div>
+        <button class="btn">Save</button></form>
       <div class="panel sc"><h2>School list</h2><p class="mut">Every school in the UK, from the official government lists: Scotland (built in), England (Get Information About Schools), Wales and Northern Ireland (Department of Education).</p>
         <div class="sstats" id="schoolStats">${S.schools ? schoolStatsHtml() : '<span class="mut">Loading…</span>'}</div>
         <p class="mut" style="margin:10px 0">Year names follow the school: S1–S6 in Scotland, Year 7–13 in England and Wales, Year 8–14 in Northern Ireland.</p>
@@ -296,7 +301,21 @@ function redraw() { if (redrawT) return; redrawT = requestAnimationFrame(() => {
 
 /* ---------- media ---------- */
 /* ---------- site controls ---------- */
-const SC_FIELDS = { notice: ['notice_on', 'notice_text', 'notice_tone'], maintenance: ['maintenance_on', 'maintenance_text'], lockdown: ['lockdown_on', 'lockdown_text'], signups: ['signups_paused', 'signups_text'], idle: ['idle_on', 'idle_hours'] };
+const SC_FIELDS = { notice: ['notice_on', 'notice_text', 'notice_tone'], maintenance: ['maintenance_on', 'maintenance_text'], lockdown: ['lockdown_on', 'lockdown_text'], signups: ['signups_paused', 'signups_text'], idle: ['idle_on', 'idle_hours'], ai: ['ai_on', 'ai_daily'] };
+function aiStatsHtml() { const a = S.ai; if (!a) return '<span class="mut">Checking…</span>'; return `<div><small>Connection</small><b>${a.ready ? 'Connected' : 'Not connected'}</b></div><div><small>Messages today</small><b>${a.msgs.toLocaleString('en-GB')}</b></div><div><small>People today</small><b>${a.people.toLocaleString('en-GB')}</b></div>` + (a.ready ? '' : `<p class="mut" style="grid-column:1/-1;margin:4px 0 0">To connect it, add a secret named <b>ANTHROPIC_API_KEY</b> in Supabase under Edge Functions, then Secrets. It switches on by itself.</p>`) }
+async function loadAiStats() {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
+  const a = { ready: false, msgs: 0, people: 0 };
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    const [st, use] = await Promise.all([
+      fetch(URL_ + '/functions/v1/locker-ai', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.access_token, apikey: KEY }, body: JSON.stringify({ action: 'status' }) }).then(r => r.json()).catch(() => ({})),
+      sb.from('locker_ai_usage').select('messages').eq('day', day)
+    ]);
+    a.ready = !!st.ready; const rows = use.data || []; a.people = rows.length; a.msgs = rows.reduce((n, r) => n + (r.messages || 0), 0);
+  } catch (e) { }
+  S.ai = a; const el = $('#aiStats'); if (el) el.innerHTML = aiStatsHtml();
+}
 function schoolStatsHtml() { const c = S.schools; return ['England', 'Wales', 'Northern Ireland'].map((n, i) => `<div><small>${n}</small><b>${(c[['E', 'W', 'N'][i]] || 0).toLocaleString('en-GB')}</b></div>`).join('') + `<div><small>Scotland</small><b>Built in</b></div>` }
 async function loadSchoolStats() {
   try { const t = await (await fetch(URL_ + '/storage/v1/object/public/locker-public/schools/uk.txt', { cache: 'no-cache' })).text(); const c = { E: 0, W: 0, N: 0 }; for (const l of t.split('\n')) { const k = l.slice(l.lastIndexOf('|') + 1); if (k in c) c[k]++ } S.schools = c } catch (e) { S.schools = { E: 0, W: 0, N: 0 } }
@@ -306,6 +325,7 @@ document.addEventListener('submit', async e => {
   const f = e.target.closest('form[data-sc]'); if (!f) return; e.preventDefault();
   const sec = f.dataset.sc, patch = {};
   for (const k of SC_FIELDS[sec]) { const el = f.elements[k]; patch[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value.trim() }
+  if (sec === 'ai' && !(Number.isInteger(patch.ai_daily) && patch.ai_daily >= 0 && patch.ai_daily <= 1000)) return toast('Pick a whole number from 0 to 1000.');
   if (sec === 'idle' && !(patch.idle_hours >= 0.25 && patch.idle_hours <= 72)) return toast('Pick between 0.25 and 72 hours.');
   if (sec === 'lockdown' && patch.lockdown_on && !S.site.lockdown_on && !await ask('Turn on lockdown?', 'Nobody except admins will be able to post anything until you turn it off.', 'Lock down')) return;
   if (sec === 'maintenance' && patch.maintenance_on && !S.site.maintenance_on && !await ask('Turn on maintenance mode?', 'Locker closes for everyone except admins until you turn it off.', 'Close Locker')) return;
@@ -447,7 +467,7 @@ async function loadAll() {
   (ad.data || []).forEach(x => S.admins.add(x.user_id));
   (w.data || []).forEach(x => S.warnings.set(x.id, x));
   (rooms.rooms || []).forEach(x => { if (x.type === 'groupchat') S.groups[x.groupId] = { label: x.label, members: x.members } });
-  S.site = st.data || null; loadSchoolStats();
+  S.site = st.data || null; loadSchoolStats(); loadAiStats();
   if (l.error) toast('Couldn’t load the message log.');
 }
 function setLive(state) { const el = $('#live'); el.className = 'live ' + state; $('span', el).textContent = state === 'on' ? 'Live' : state === 'off' ? 'Reconnecting…' : 'Connecting'; }

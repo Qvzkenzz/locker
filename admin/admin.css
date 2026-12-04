@@ -200,3 +200,4 @@ audio.thumb{max-height:none;width:min(320px,100%)}
 .sstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .sstats>div{background:var(--soft);border-radius:12px;padding:10px 12px;display:grid}
 .sstats small{color:var(--mut);font-size:12px}.sstats b{font-size:18px;letter-spacing:-.02em}
+form.sc .sstats{margin:4px 0 14px}

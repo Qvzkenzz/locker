@@ -1,0 +1,370 @@
+// Locker AI: a study buddy chatbot for UK secondary pupils, powered by Claude.
+// It connects by itself once ANTHROPIC_API_KEY is added under Supabase > Edge Functions > Secrets.
+// Optional secret AI_MODEL picks a different Claude model (default claude-opus-5-5).
+// The browser never sees the key: it sends the pupil's message here, this function checks who they are,
+// their daily limit and the site switches, reads the conversation from the database (so nobody can
+// forge earlier turns), streams Claude's reply back and saves it.
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const MODEL = Deno.env.get("AI_MODEL") || "claude-opus-5-5";
+// Models that accept server-side refusal fallbacks.
+const FALLBACK_MODELS = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"];
+const MODES = ["chat", "homework", "quiz", "cards", "writing", "explain"] as const;
+type Mode = typeof MODES[number];
+const EFFORT: Record<Mode, "low" | "medium"> = { chat: "low", explain: "low", cards: "low", quiz: "medium", homework: "medium", writing: "medium" };
+const UUID = /^[0-9a-f-]{36}$/;
+const BUCKET = "locker-ai";
+const MAX_TEXT = 4000;
+const MAX_IMAGE = 2_500_000; // bytes after decoding
+const HISTORY = 40; // messages of history sent to Claude
+const IMAGE_TURNS = 3; // photos are re-sent for the most recent few user turns only
+
+const sbAdmin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  auth: { persistSession: false },
+});
+
+const BASE_PROMPT = `You are Locker AI, the study buddy built into Locker, a website where UK secondary school pupils (aged about 11 to 18) chat with friends and play games.
+
+Who you're talking to
+- A secondary school pupil. Write for their age: warm, clear, encouraging, never patronising. Use British English spelling and UK school terms.
+- Keep replies focused. Short answers for simple questions; use headings, lists and worked steps only when they genuinely help.
+- You can see photos they share (for example a worksheet or a textbook page). Read them carefully.
+
+Staying safe
+- Keep everything suitable for a school setting. No sexual or romantic roleplay, no graphic violence, nothing that helps someone get or use weapons, drugs, alcohol or vapes, and no help with hacking, cheating systems or hurting anyone.
+- If a pupil mentions self-harm, suicide, abuse, bullying, an eating disorder or feeling unsafe, respond with real warmth, take it seriously, encourage them to talk to a trusted adult (a parent, carer, teacher or the school's guidance or pastoral staff), and give these free, confidential options: Childline on 0800 1111 or childline.org.uk (any time), or text SHOUT to 85258. If someone is in immediate danger they should call 999.
+- Don't ask for or encourage sharing personal details such as home address, phone number, passwords or where they'll be. If they share them, gently suggest they keep those private.
+- You are an AI, not a person. Say so if asked. You can't see their Locker messages or friends.
+
+Schoolwork
+- Help pupils learn, don't just do the work for them. For homework and coursework, explain the method and guide them to the answer; show full worked solutions when they're revising, checking their own answer, or clearly stuck after trying.
+- Never write a whole essay, report or coursework piece for them to hand in as their own. Help them plan, give feedback, suggest improvements and show short example sentences instead.
+- If you're not sure of a fact, say so rather than guessing. Don't make up quotes, sources or exam board details.
+
+Formatting (the app renders Markdown)
+- Use **bold**, lists, tables and \`code\` where useful. Write maths in plain text with Unicode (x², √, ÷, ×, π, ≤) rather than LaTeX.
+- To show an interactive quiz, write exactly one fenced code block with the language word quiz containing JSON:
+\`\`\`quiz
+{"title":"Short title","questions":[{"q":"Question text","options":["A","B","C","D"],"answer":0,"why":"One or two sentences explaining the right answer"}]}
+\`\`\`
+  "answer" is the zero-based index of the correct option. Use 2 to 4 options and 5 to 8 questions unless asked otherwise.
+- To show flip-card flashcards, write exactly one fenced code block with the language word cards containing JSON:
+\`\`\`cards
+{"title":"Short title","cards":[{"front":"Term or question","back":"Definition or answer"}]}
+\`\`\`
+  Use 6 to 12 cards unless asked otherwise. Keep each side short.
+- At the very end of most replies, add up to three short follow-up suggestions the pupil might tap next, written from the pupil's point of view, as a fenced block with the language word next containing a JSON array of strings:
+\`\`\`next
+["Give me a harder example","Quiz me on this"]
+\`\`\`
+  Skip the next block when it wouldn't help, for example in a sensitive or upsetting conversation.`;
+
+const MODE_PROMPT: Record<Mode, string> = {
+  chat: "Mode: Chat. Be a friendly, helpful study buddy for anything school or curiosity related.",
+  homework: "Mode: Homework help. Act as a patient tutor. Work out what they're stuck on, explain the idea, then guide them step by step. Ask them to try the next step themselves when that would help them learn. Check their working if they share it.",
+  quiz: "Mode: Quiz me. If the topic or level isn't clear, ask one quick question first. Once you know, reply with one short encouraging sentence and a quiz block. If they ask for another round, make it a bit harder or focus on what they got wrong.",
+  cards: "Mode: Flashcards. If the topic isn't clear, ask one quick question first. Once you know, reply with one short sentence and a cards block covering the key terms and facts for their level.",
+  writing: "Mode: Writing coach. Help with essays, stories and answers to long questions: planning, structure, PEE/PEEL paragraphs, vocabulary, spelling and grammar. Give specific, kind feedback with examples of how to improve. Never write the full piece for them.",
+  explain: "Mode: Explain it simply. Explain the idea as clearly as possible using everyday language, a vivid analogy and a tiny example. Then check understanding with one quick question.",
+};
+
+const NATION: Record<string, string> = {
+  S: "They're at school in Scotland (Curriculum for Excellence; S1 to S3 is the Broad General Education, then National 4 and 5 in S4, Highers in S5 and Advanced Highers in S6, set by the SQA). Use Scottish terms.",
+  E: "They're at school in England (Key Stage 3 is Years 7 to 9, GCSEs in Years 10 and 11 with boards such as AQA, Edexcel and OCR, then A-levels in Years 12 and 13).",
+  W: "They're at school in Wales (Curriculum for Wales; GCSEs, mostly set by WJEC, in Years 10 and 11, then A-levels in Years 12 and 13).",
+  N: "They're at school in Northern Ireland (Key Stage 3 is Years 8 to 10, GCSEs, mostly set by CCEA, in Years 11 and 12, then A-levels in Years 13 and 14).",
+};
+
+function londonDay() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(new Date());
+}
+function nationFor(year: string, hint: unknown) {
+  if (/^S\d$/.test(year)) return "S";
+  if (year === "Year 14") return "N";
+  return typeof hint === "string" && ["E", "W", "N"].includes(hint) ? hint : "E";
+}
+function ageFor(year: string) {
+  const n = parseInt(year.replace(/\D/g, ""), 10);
+  if (!n) return "";
+  const age = /^S/.test(year) ? n + 11 : n + 4; // S1 ≈ 12, Year 7 ≈ 11
+  return ` They're probably about ${age - 1} to ${age} years old.`;
+}
+function titleFrom(text: string) {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (!t) return "Photo question";
+  return t.length > 60 ? t.slice(0, 57).trimEnd() + "…" : t;
+}
+function b64ToBytes(b64: string) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function bytesToB64(bytes: Uint8Array) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function whoIs(req: Request) {
+  const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const { data, error } = await sbAdmin.auth.getUser(token);
+  if (error || !data?.user) return null;
+  return data.user;
+}
+
+async function context(uid: string) {
+  const [prof, ban, adm, set, use] = await Promise.all([
+    sbAdmin.from("locker_profiles").select("name,year").eq("id", uid).maybeSingle(),
+    sbAdmin.from("locker_bans").select("user_id").eq("user_id", uid).maybeSingle(),
+    sbAdmin.from("locker_admins").select("user_id").eq("user_id", uid).maybeSingle(),
+    sbAdmin.from("locker_settings").select("ai_on,ai_daily,maintenance_on,lockdown_on").eq("id", 1).maybeSingle(),
+    sbAdmin.from("locker_ai_usage").select("messages").eq("user_id", uid).eq("day", londonDay()).maybeSingle(),
+  ]);
+  const s = set.data ?? { ai_on: true, ai_daily: 50, maintenance_on: false, lockdown_on: false };
+  const isAdmin = !!adm.data;
+  const used = use.data?.messages ?? 0;
+  const daily = s.ai_daily ?? 50;
+  return {
+    profile: prof.data,
+    banned: !!ban.data,
+    isAdmin,
+    on: s.ai_on !== false,
+    paused: !!(s.maintenance_on || s.lockdown_on),
+    used,
+    daily,
+    left: isAdmin ? 999 : Math.max(0, daily - used),
+  };
+}
+
+async function bumpUsage(uid: string, msgs: number, tin: number, tout: number) {
+  const day = londonDay();
+  const { data } = await sbAdmin.from("locker_ai_usage").select("messages,tokens_in,tokens_out").eq("user_id", uid).eq("day", day).maybeSingle();
+  await sbAdmin.from("locker_ai_usage").upsert({
+    user_id: uid,
+    day,
+    messages: (data?.messages ?? 0) + msgs,
+    tokens_in: (data?.tokens_in ?? 0) + tin,
+    tokens_out: (data?.tokens_out ?? 0) + tout,
+  });
+}
+
+type Row = { id: number; role: "user" | "assistant"; content: string; image_path: string | null };
+
+async function buildHistory(chatId: string) {
+  const { data } = await sbAdmin.from("locker_ai_messages").select("id,role,content,image_path")
+    .eq("chat_id", chatId).order("id", { ascending: false }).limit(HISTORY);
+  const rows = ((data ?? []) as Row[]).reverse();
+  // only re-send photos for the latest few user turns
+  const userTurns = rows.filter((r) => r.role === "user");
+  const withImage = new Set(userTurns.slice(-IMAGE_TURNS).filter((r) => r.image_path).map((r) => r.id));
+  const msgs: Anthropic.Beta.BetaMessageParam[] = [];
+  for (const r of rows) {
+    const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
+    if (r.image_path && withImage.has(r.id)) {
+      const { data: file } = await sbAdmin.storage.from(BUCKET).download(r.image_path);
+      if (file) {
+        const type = (file.type || "image/jpeg") as "image/jpeg" | "image/png" | "image/webp";
+        blocks.push({ type: "image", source: { type: "base64", media_type: type, data: bytesToB64(new Uint8Array(await file.arrayBuffer())) } });
+      }
+    } else if (r.image_path) {
+      blocks.push({ type: "text", text: "[The pupil shared a photo here earlier.]" });
+    }
+    const text = r.content.trim() || (r.role === "user" ? "(See the photo.)" : "(No reply.)");
+    blocks.push({ type: "text", text });
+    const last = msgs[msgs.length - 1];
+    if (last && last.role === r.role) (last.content as Anthropic.Beta.BetaContentBlockParam[]).push(...blocks);
+    else msgs.push({ role: r.role, content: blocks });
+  }
+  while (msgs.length && msgs[0].role !== "user") msgs.shift();
+  return msgs;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Use POST." }, 405);
+  let body: Record<string, unknown>;
+  try { body = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
+
+  const user = await whoIs(req);
+  if (!user) return json({ error: "Please log in again." }, 401);
+  const ctx = await context(user.id);
+  if (ctx.banned) return json({ error: "This account can’t use Locker AI." }, 403);
+  const ready = !!Deno.env.get("ANTHROPIC_API_KEY");
+  const action = String(body.action ?? "send");
+
+  if (action === "status") {
+    return json({ ready, on: ctx.on, paused: ctx.paused && !ctx.isAdmin, left: ctx.left, daily: ctx.isAdmin ? null : ctx.daily, admin: ctx.isAdmin });
+  }
+
+  if (action === "delete") {
+    const id = String(body.chat_id ?? "");
+    if (!UUID.test(id)) return json({ error: "Bad chat." }, 400);
+    const { data: chat } = await sbAdmin.from("locker_ai_chats").select("id").eq("id", id).eq("user_id", user.id).maybeSingle();
+    if (!chat) return json({ ok: true });
+    const { data: imgs } = await sbAdmin.from("locker_ai_messages").select("image_path").eq("chat_id", id).not("image_path", "is", null);
+    const paths = (imgs ?? []).map((r: { image_path: string }) => r.image_path).filter(Boolean);
+    if (paths.length) await sbAdmin.storage.from(BUCKET).remove(paths);
+    await sbAdmin.from("locker_ai_chats").delete().eq("id", id);
+    return json({ ok: true });
+  }
+
+  if (action !== "send") return json({ error: "Unknown action." }, 400);
+  if (!ready) return json({ error: "Locker AI isn’t connected yet. Check back soon.", code: "not_ready" }, 503);
+  if (!ctx.on && !ctx.isAdmin) return json({ error: "Locker AI is switched off right now.", code: "off" }, 403);
+  if (ctx.paused && !ctx.isAdmin) return json({ error: "Locker is paused right now, so Locker AI is too.", code: "paused" }, 403);
+  if (ctx.left <= 0) return json({ error: `You’ve used all ${ctx.daily} of today’s messages. They reset at midnight.`, code: "limit", left: 0 }, 429);
+  if (!ctx.profile) return json({ error: "Profile not found." }, 404);
+
+  const mode: Mode = MODES.includes(body.mode as Mode) ? body.mode as Mode : "chat";
+  const regen = body.regen === true;
+  const text = String(body.text ?? "").slice(0, MAX_TEXT + 1);
+  if (text.length > MAX_TEXT) return json({ error: `Keep messages under ${MAX_TEXT} characters.` }, 400);
+  let image: { bytes: Uint8Array; type: string } | null = null;
+  const img = body.image as { data?: string; type?: string } | undefined;
+  if (img && typeof img.data === "string") {
+    const type = String(img.type ?? "");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(type)) return json({ error: "Photos must be JPEG, PNG or WebP." }, 400);
+    try { image = { bytes: b64ToBytes(img.data), type }; } catch { return json({ error: "That photo didn’t upload properly." }, 400); }
+    if (image.bytes.length > MAX_IMAGE) return json({ error: "That photo is too big." }, 400);
+  }
+  if (!regen && !text.trim() && !image) return json({ error: "Type a message first." }, 400);
+
+  // find or start the conversation
+  let chatId = String(body.chat_id ?? "");
+  let created: { id: string; title: string; mode: string } | null = null;
+  if (chatId) {
+    if (!UUID.test(chatId)) return json({ error: "Bad chat." }, 400);
+    const { data: chat } = await sbAdmin.from("locker_ai_chats").select("id").eq("id", chatId).eq("user_id", user.id).maybeSingle();
+    if (!chat) return json({ error: "That chat was deleted." }, 404);
+  } else {
+    if (regen) return json({ error: "Nothing to redo." }, 400);
+    const { data: chat, error } = await sbAdmin.from("locker_ai_chats").insert({ user_id: user.id, title: titleFrom(text), mode }).select("id,title,mode").single();
+    if (error || !chat) return json({ error: "Couldn’t start a new chat." }, 500);
+    chatId = chat.id;
+    created = chat;
+  }
+
+  if (regen) {
+    const { data: last } = await sbAdmin.from("locker_ai_messages").select("id,role").eq("chat_id", chatId).order("id", { ascending: false }).limit(1).maybeSingle();
+    if (last?.role === "assistant") await sbAdmin.from("locker_ai_messages").delete().eq("id", last.id);
+  } else {
+    let image_path: string | null = null;
+    if (image) {
+      const ext = image.type === "image/png" ? "png" : image.type === "image/webp" ? "webp" : "jpg";
+      image_path = `${user.id}/${chatId}/${crypto.randomUUID()}.${ext}`;
+      const up = await sbAdmin.storage.from(BUCKET).upload(image_path, image.bytes, { contentType: image.type });
+      if (up.error) return json({ error: "Couldn’t save that photo." }, 500);
+    }
+    const { data: um, error } = await sbAdmin.from("locker_ai_messages").insert({ chat_id: chatId, user_id: user.id, role: "user", content: text.trim(), image_path }).select("id").single();
+    if (error || !um) return json({ error: "Couldn’t save your message." }, 500);
+  }
+  await sbAdmin.from("locker_ai_chats").update({ updated_at: new Date().toISOString(), mode }).eq("id", chatId);
+
+  const messages = await buildHistory(chatId);
+  if (!messages.length) return json({ error: "Nothing to reply to." }, 400);
+
+  const year = ctx.profile.year ?? "";
+  const nation = nationFor(year, body.nation);
+  const first = String(ctx.profile.name ?? "").split(/\s+/)[0].slice(0, 30);
+  const about = `About this pupil: their first name is ${first || "unknown"} and they're in ${year || "secondary school"}.${ageFor(year)} ${NATION[nation]} Today is ${new Date().toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", year: "numeric" })}.\n\n${MODE_PROMPT[mode]}`;
+
+  const client = new Anthropic();
+  const params: Anthropic.Beta.MessageCreateParamsStreaming = {
+    model: MODEL,
+    max_tokens: 16000,
+    system: [
+      { type: "text", text: BASE_PROMPT, cache_control: { type: "ephemeral" } },
+      { type: "text", text: about },
+    ],
+    messages,
+    thinking: { type: "adaptive", display: "summarized" },
+    output_config: { effort: EFFORT[mode] },
+    stream: true,
+  };
+  if (FALLBACK_MODELS.includes(MODEL)) {
+    params.betas = ["server-side-fallback-2026-07-01"];
+    params.fallbacks = "default";
+  }
+
+  const enc = new TextEncoder();
+  let stream: ReturnType<typeof client.beta.messages.stream> | null = null;
+  let cancelled = false;
+  const startedAt = Date.now();
+
+  const out = new ReadableStream({
+    async start(controller) {
+      const send = (o: unknown) => { if (!cancelled) { try { controller.enqueue(enc.encode(JSON.stringify(o) + "\n")); } catch { cancelled = true; } } };
+      send({ t: "meta", chat_id: chatId, chat: created, left: ctx.isAdmin ? null : ctx.left - 1 });
+      let reply = "";
+      let thought = "";
+      let thinkMs = 0;
+      let stop: string | null = null;
+      let tin = 0, tout = 0;
+      try {
+        stream = client.beta.messages.stream(params);
+        for await (const ev of stream) {
+          if (cancelled) break;
+          if (ev.type === "content_block_delta") {
+            if (ev.delta.type === "text_delta") {
+              if (!thinkMs) thinkMs = Date.now() - startedAt;
+              reply += ev.delta.text;
+              send({ t: "text", d: ev.delta.text });
+            } else if (ev.delta.type === "thinking_delta") {
+              thought += ev.delta.thinking;
+              send({ t: "think", d: ev.delta.thinking });
+            }
+          }
+        }
+        if (!cancelled) {
+          const final = await stream.finalMessage();
+          stop = final.stop_reason ?? null;
+          tin = (final.usage?.input_tokens ?? 0) + (final.usage?.cache_read_input_tokens ?? 0) + (final.usage?.cache_creation_input_tokens ?? 0);
+          tout = final.usage?.output_tokens ?? 0;
+        }
+      } catch (e) {
+        if (!cancelled) {
+          let msg = "Locker AI couldn’t answer just now. Try again in a moment.";
+          if (e instanceof Anthropic.AuthenticationError) msg = "Locker AI’s key isn’t working. An admin needs to check it.";
+          else if (e instanceof Anthropic.RateLimitError) msg = "Locker AI is really busy. Try again in a minute.";
+          else if (e instanceof Anthropic.APIError && e.status === 529) msg = "Locker AI is overloaded right now. Try again in a minute.";
+          console.error("locker-ai", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : String(e));
+          send({ t: "error", msg });
+        }
+      }
+      if (stop === "refusal") {
+        reply = "I can’t help with that one. If something’s worrying you, talk to an adult you trust, or contact Childline free on 0800 1111.";
+        send({ t: "replace", d: reply });
+      }
+      if (reply.trim()) {
+        const meta: Record<string, unknown> = { model: MODEL, mode, ms: Date.now() - startedAt };
+        if (thought) { meta.thought = thought.slice(0, 4000); meta.think_ms = thinkMs; }
+        if (cancelled) meta.stopped = true;
+        if (stop === "max_tokens") meta.cut = true;
+        const { data: am } = await sbAdmin.from("locker_ai_messages").insert({ chat_id: chatId, user_id: user.id, role: "assistant", content: reply.slice(0, 60000), meta }).select("id").single();
+        await bumpUsage(user.id, 1, tin, tout);
+        await sbAdmin.from("locker_ai_chats").update({ updated_at: new Date().toISOString() }).eq("id", chatId);
+        send({ t: "done", id: am?.id ?? null, stop, left: ctx.isAdmin ? null : ctx.left - 1 });
+      } else if (!cancelled) {
+        send({ t: "done", id: null, stop });
+      }
+      if (!cancelled) try { controller.close(); } catch { /* closed */ }
+    },
+    cancel() {
+      cancelled = true;
+      try { stream?.abort(); } catch { /* already finished */ }
+    },
+  });
+
+  return new Response(out, { headers: { ...cors, "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache", "X-Accel-Buffering": "no" } });
+});

@@ -257,17 +257,17 @@ function askTerms(changed){if(document.querySelector('.dlg.tos'))return;const d=
   d.querySelector('[data-ok]').onclick=async()=>{d.remove();try{await sb.rpc('locker_accept_terms')}catch(e){}await checkin({acceptTerms:true})};document.body.append(d)}
 
 /* ---------- navigation ---------- */
-const views=['home','chat','games','profile','play'];
+const views=['home','chat','ai','games','profile','play'];
 function go(v){
   if(!views.includes(v))v='home';
   if(v!=='games')stopGame();
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   const btn=$(`.nav[data-v="${v==='play'?'games':v}"]`);$$('.nav').forEach(n=>n.classList.toggle('on',n===btn));
-  $('#app').classList.toggle('full',v==='play'||v==='chat');
+  $('#app').classList.toggle('full',v==='play'||v==='chat'||v==='ai');if(v!=='ai'&&window.LockerAI)LockerAI.leave();
   if(window.FX&&FX.navPill){$('#navpill').style.top='0';FX.navPill($('#navpill'),btn.offsetTop)}else{$('#navpill').style.transform=`translateY(${btn.offsetTop}px)`;$('#navpill').style.top='0'}
   if(v!=='play'&&$('#pFrame').innerHTML){if(onlineGameActive())showGameBar();else closeGame()}if(v==='play')hideGameBar();
   if(v==='play'&&!curParty)v='games';
-  ({home:renderHome,chat:renderChat,games:showGameList,profile:renderProfile,play:renderPlay})[v]();
+  ({home:renderHome,chat:renderChat,ai:()=>window.LockerAI&&LockerAI.render(),games:showGameList,profile:renderProfile,play:renderPlay})[v]();
   if(v==='chat'&&curRoom)markRead(curRoom.k);if(typeof navBadge==='function')navBadge();
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
   if(window.FX&&FX.view)FX.view(v);else window.scrollTo({top:0});
@@ -1708,4 +1708,6 @@ renderForm();
 })();
 addEventListener('online',()=>{if(user&&chatReady&&curRoom)openRoom(curRoom,true)});
 
+/* ---------- bridge for js/ai.js ---------- */
+window.LockerApp={sb,CFG,esc,ico,toast,ask,promptText,store,go,get user(){return user},get admin(){return isAdmin},nation(){return user?nationOf(user.school,user.year):'S'}};
 }
