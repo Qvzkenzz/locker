@@ -180,13 +180,13 @@ async function loadMe(animate){
   if(!session)return false;
   const {data:p,error}=await sb.from('locker_profiles').select('*').eq('id',session.user.id).maybeSingle();
   if(error||!p){if(!error){await sb.auth.signOut()}fail(error?'Can’t reach Locker. Check your connection.':'That account no longer exists.');document.body.classList.remove('boot');return false}
-  const [adm,ban]=await Promise.all([sb.from('locker_admins').select('user_id').eq('user_id',p.id).maybeSingle(),sb.from('locker_bans').select('reason').eq('user_id',p.id).maybeSingle()]);
+  const [adm,ban]=await Promise.all([sb.from('locker_admins').select('user_id').eq('user_id',p.id).maybeSingle(),sb.from('locker_bans').select('reason,created_at').eq('user_id',p.id).maybeSingle()]);
   isAdmin=!!(adm&&adm.data);isBanned=!!(ban&&ban.data);
-  if(isBanned){await sb.auth.signOut();document.body.classList.remove('boot');fail('Your account has been suspended'+(ban.data.reason?': '+ban.data.reason:'.'));return false}
+  if(isBanned){await sb.auth.signOut();document.body.classList.remove('boot');banGate(ban.data);return false}
   me=p.id;user={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,created:Date.parse(p.created_at),avatar_path:p.avatar_path||null};
   profiles[me]={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,avatar_path:p.avatar_path||null};
   data=Object.assign(blank(),store.get('locker:data:'+me,{}));
-  enter(animate);startCheckins();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
+  enter(animate);startCheckins();checkWarnings();startGuard();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
 }
 function enter(animate){
   const swap=()=>{document.body.classList.remove('boot');$('#auth').style.display='none';$('#app').classList.add('show');window.__stopDots();fillMe();go(location.hash.slice(1)||'home');setTimeout(()=>chatInit(),200)};
@@ -208,7 +208,7 @@ function showPrivacy(){const d=document.createElement('div');d.className='dlg';
   d.innerHTML=`<div class="prose"><h3>How Locker uses your info</h3>
   <p><b>What we keep:</b> your name, username, school, year, the people you add as friends, and the messages, photos and voice notes you send. We also keep when you were last active and what kind of device you use (for example “Phone · iOS · Safari”).</p>
   <p><b>Stopping banned people coming back:</b> we keep a scrambled code made from your internet connection and your device, so we can tell if a banned person makes a new account. We never store your IP address, and nobody, including admins, can turn the code back into it or into your location.</p>
-  <p><b>Who sees it:</b> people signed in to Locker can find you by name or username and see your school and year. Year chat messages are seen by everyone in your year at your school. Friend and group messages are seen by the people in that chat.</p>
+  <p><b>Who sees it:</b> people signed in to Locker can find you by name or username and see your school and year. Friend and group messages are seen by the people in that chat.</p>
   <p><b>Admins and safety:</b> to keep everyone safe, Locker’s admins can read all messages, including friend messages and group chats, and including messages after they’ve been deleted. A copy of each message’s text is kept for safety checks even when it’s deleted. This only applies to messages sent after you agreed to the terms of 4 December 2026; private messages sent before that stay private.</p>
   <p><b>Staying safe:</b> don’t share your address, phone number or passwords. Tap a message to report it or block someone. Reports go to the people who run Locker.</p>
   <p><b>Your choices:</b> you can delete your own messages, and delete your whole account from your profile at any time. That removes them from chats and erases your profile and friends. Admins can still see the safety copy of messages you sent.</p>
@@ -253,11 +253,11 @@ function go(v){
 }
 $$('.nav').forEach(n=>n.onclick=()=>go(n.dataset.v));
 addEventListener('hashchange',()=>{if(user)go(location.hash.slice(1))});
-document.addEventListener('pointermove',e=>{const t=e.target.closest?.('.tile');if(t){const r=t.getBoundingClientRect();t.style.setProperty('--mx',e.clientX-r.left+'px');t.style.setProperty('--my',e.clientY-r.top+'px')}});
+if(!window.FX||!FX.view)document.addEventListener('pointermove',e=>{const t=e.target.closest?.('.tile');if(t){const r=t.getBoundingClientRect();t.style.setProperty('--mx',e.clientX-r.left+'px');t.style.setProperty('--my',e.clientY-r.top+'px')}});
 /* ---------- home (Midnight layout, white in light mode) ---------- */
 let clockT;
 const timeStr=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-function tickClocks(){$$('[data-clock]').forEach(e=>e.textContent=timeStr())}
+function tickClocks(){if(document.hidden)return;const t=timeStr();$$('[data-clock]').forEach(e=>{if(e.textContent!==t)e.textContent=t})}
 clockT=setInterval(tickClocks,1000);
 function renderHome(){
   const h=new Date().getHours(),hi=h<5?'Still up':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
@@ -286,7 +286,7 @@ function renderHome(){
     if(el=T.closest('[data-go]')){go(el.dataset.go);if(el.hasAttribute('data-notif'))setTimeout(()=>{const p=$('#pNotif');if(p)p.scrollIntoView({behavior:'smooth',block:'start'})},350)}};
   homeLive();
 }
-function roomName(k){return k===gKey()?user.year+' general':isC(k)?(groups[k.slice(2)]||{}).name||'Group':pname(k.slice(2).split(':').find(x=>x!==me))}
+function roomName(k){return isC(k)?(groups[k.slice(2)]||{}).name||'Group':pname(k.slice(2).split(':').find(x=>x!==me))}
 function homeLive(){
   if(!user||!$('#v-home').classList.contains('on')||!$('#hmUnread'))return;
   $('#hmStories').innerHTML=storyStrip();
@@ -297,7 +297,7 @@ function homeLive(){
     const un=myRooms().filter(k=>isUnread(k)&&!isMuted(k)).sort((a,b)=>(lastMsg[b]||{}).at-(lastMsg[a]||{}).at),rq=pendIn().length;
     if(un.length){const k=un[0];card=`<button class="hmun on" data-room="${esc(k)}"><span class="ic">${ico('chat')}<i>${un.length}</i></span><span class="tx"><b>${un.length} unread ${un.length===1?'chat':'chats'}</b><small>${esc(roomName(k))} · ${esc(preview(k)||'')}</small></span>${ico('arrow')}</button>`}
     else if(rq)card=`<button class="hmun on" data-go="chat"><span class="ic">${ico('useradd')}<i>${rq}</i></span><span class="tx"><b>${rq} friend ${rq===1?'request':'requests'}</b><small>Tap to see who wants to add you</small></span>${ico('arrow')}</button>`;
-    else card=`<button class="hmun" data-room="${esc(gKey())}"><span class="ic">${ico('check')}</span><span class="tx"><b>You’re all caught up</b><small>Say hi in ${esc(user.year)} general</small></span>${ico('arrow')}</button>`;
+    else card=`<button class="hmun" data-go="chat"><span class="ic">${ico('check')}</span><span class="tx"><b>You’re all caught up</b><small>Message a friend or a group</small></span>${ico('arrow')}</button>`;
   }
   $('#hmUnread').innerHTML=card;
   let on='';
@@ -548,22 +548,50 @@ const gKey=()=>'g:'+user.school+'|'+user.year;
 const dKey=o=>'d:'+[me,o].sort().join(':');
 const isG=k=>k.startsWith('g:');
 const cKey=id=>'c:'+id,isC=k=>k.startsWith('c:');
-const myRooms=()=>[gKey(),...friendList().map(dKey),...Object.keys(groups).map(cKey)];
+const myRooms=()=>[...allFriends().map(dKey),...Object.keys(groups).map(cKey)];
+function closeRoom(){curRoom=null;msgs=[];$('#chat').classList.remove('open');drawChat();drawNoRoom()}
+function drawNoRoom(){$('#chat').classList.add('noroom');$('#cHead').innerHTML='';$('#cMsgs').innerHTML=`<div class="mempty"><b>Pick a chat</b>Choose a friend or group to start talking.</div>`}
 const pr=id=>profiles[id]||{};
 const pname=id=>pr(id).name||'Someone';
 const norm=m=>({ca:m.created_at,id:m.id,room:m.room,by:m.sender,t:m.body||'',at:Date.parse(m.created_at),kind:m.kind||'text',path:m.media_path||null,meta:m.media_meta||null});
 async function ensureProfiles(ids){const need=[...new Set(ids)].filter(id=>id&&!profiles[id]);if(!need.length)return;
   const {data}=await sb.from('locker_profiles').select('id,username,name,school,year,avatar_path').in('id',need.slice(0,200));(data||[]).forEach(p=>profiles[p.id]=p)}
 const otherOf=f=>f.requester===me?f.addressee:f.requester;
-function friendList(){return friends.filter(f=>f.status==='accepted').map(otherOf).filter(id=>!blocks.has(id))}
+let staff=new Set();
+const isStaff=id=>staff.has(id);
+const staffTag=id=>isStaff(id)?' <span class="stafftag">Admin</span>':'';
+function allFriends(){return friends.filter(f=>f.status==='accepted').map(otherOf).filter(id=>!blocks.has(id))}
+// admin accounts are friends with everyone, but only show up once they've messaged you
+function friendList(){return allFriends().filter(id=>!isStaff(id)||isStaff(me)||!!lastMsg[dKey(id)])}
 const pendIn=()=>friends.filter(f=>f.status==='pending'&&f.addressee===me&&!blocks.has(f.requester));
 const pendOut=()=>friends.filter(f=>f.status==='pending'&&f.requester===me);
 function relation(id){if(blocks.has(id))return 'blocked';if(friendList().includes(id))return 'friend';if(pendOut().some(r=>r.addressee===id))return 'sent';if(pendIn().some(r=>r.requester===id))return 'got';return ''}
-async function checkBanned(){const {data}=await sb.from('locker_bans').select('reason').eq('user_id',me).maybeSingle();if(!data)return false;isBanned=true;
-  const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div><h3>Your account has been suspended</h3><p>${data.reason?esc(data.reason):'An admin has suspended your account.'} You’ll be logged out.</p><div class="ctr"><button class="btn sm" data-x>OK</button></div></div>`;
-  d.querySelector('[data-x]').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};document.body.append(d);return true}
+async function checkBanned(){const {data}=await sb.from('locker_bans').select('reason,created_at').eq('user_id',me).maybeSingle();if(!data)return false;isBanned=true;
+  try{await sb.auth.signOut()}catch(e){}banGate(data);return true}
+const fmtDay=t=>new Date(t).toLocaleDateString([],{day:'numeric',month:'long',year:'numeric'});
+// full-screen notice when an account is banned, with the reason an admin gave
+function banGate(b){$$('.gate').forEach(x=>x.remove());const d=document.createElement('div');d.className='gate ban';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
+  d.innerHTML=`<div><span class="gic">${ico('block')}</span><h2>You’ve been banned from Locker</h2><p class="gwhy"><b>Reason</b>${b&&b.reason?esc(b.reason):'An admin didn’t give a reason.'}</p>${b&&b.created_at?`<p class="gmut">Banned on ${esc(fmtDay(b.created_at))}</p>`:''}<p class="gmut">If you think this is a mistake, speak to the person who runs Locker.</p><button class="btn" data-x>OK</button></div>`;
+  d.querySelector('[data-x]').onclick=()=>location.replace(location.pathname);document.body.append(d);d.querySelector('[data-x]').focus()}
+// warnings: Locker stays locked until the person agrees not to do it again
+async function checkWarnings(){const {data}=await sb.from('locker_warnings').select('id,reason,created_at').eq('user_id',me).is('acknowledged_at',null).order('created_at');if(data&&data.length)warnGate(data)}
+function warnGate(ws){$$('.gate.warn').forEach(x=>x.remove());const d=document.createElement('div');d.className='gate warn';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
+  d.innerHTML=`<div><span class="gic">${ico('flag')}</span><h2>You’ve been given a warning</h2><p class="gmut">An admin has warned you about something you did on Locker.</p>${ws.map(w=>`<p class="gwhy"><b>Reason · ${esc(fmtDay(w.created_at))}</b>${esc(w.reason)}</p>`).join('')}
+    <label class="gchk"><input type="checkbox"><span>I understand, and I won’t do it again.</span></label><p class="gmut">If it happens again, your account could be banned.</p>
+    <div class="gbtns"><button class="btn ghost" data-out>Log out</button><button class="btn" data-ok disabled>I agree</button></div></div>`;
+  const cb=d.querySelector('input'),ok=d.querySelector('[data-ok]');cb.onchange=()=>ok.disabled=!cb.checked;
+  ok.onclick=async()=>{ok.disabled=true;const {error}=await sb.rpc('locker_ack_warnings');if(error){ok.disabled=false;return toast('That didn’t work. Check your connection and try again.')}d.remove();toast('Thanks. You can use Locker again.')};
+  d.querySelector('[data-out]').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
+  document.body.append(d)}
+// hears about bans and warnings straight away, even while someone is using Locker
+let guardChan=null;
+function startGuard(){if(guardChan)return;guardChan=sb.channel('locker-guard-'+me)
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'locker_bans',filter:'user_id=eq.'+me},()=>checkBanned())
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'locker_warnings',filter:'user_id=eq.'+me},()=>checkWarnings())
+  .subscribe();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&!isBanned){checkBanned().then(b=>{if(!b)checkWarnings()})}})}
 function dbFail(e,what){const m=(e&&e.message)||'';if(/inappropriate/i.test(m))toast('That name isn’t allowed. Please pick something else.');else if(/slow down/i.test(m))toast(/message|photo|video|voice|poll|invite|reply|picture/i.test(what||'')||!what?'You’re sending messages too fast. Wait a moment.':'You’re doing that too much. Try again later.');else if(e&&(e.code==='42501'||/row-level security/i.test(m))){checkBanned().then(b=>{if(!b)toast((what||'That')+' didn’t go through. Try again.')})}else if(!navigator.onLine)toast('You’re offline. Check your connection.');else toast((what||'That')+' didn’t go through. Try again.')}
-async function loadFriends(){const {data,error}=await sb.from('locker_friendships').select('*');if(error)throw error;friends=data||[];await ensureProfiles(friends.flatMap(f=>[f.requester,f.addressee]))}
+async function loadFriends(){sb.rpc('locker_staff_ids').then(r=>{if(r.data){staff=new Set(r.data.map(x=>typeof x==='string'?x:x.locker_staff_ids));drawChat()}});const {data,error}=await sb.from('locker_friendships').select('*');if(error)throw error;friends=data||[];await ensureProfiles(friends.flatMap(f=>[f.requester,f.addressee]))}
 async function loadBlocks(){const {data}=await sb.from('locker_blocks').select('blocked');blocks=new Set((data||[]).map(b=>b.blocked))}
 async function loadLast(){const rooms=myRooms();const {data}=await sb.rpc('locker_last_messages',{rooms});
   lastMsg={};(data||[]).forEach(m=>{if(!blocks.has(m.sender))lastMsg[m.room]=norm(m)});await ensureProfiles((data||[]).map(m=>m.sender))}
@@ -595,7 +623,7 @@ function chatInit(){
       .on('broadcast',{event:'typing'},({payload:p})=>{if(!p||p.u===me||typeof p.u!=='string')return;
         if(typeof p.r==='string')typingIn[p.u]={r:p.r,until:Date.now()+6000};else delete typingIn[p.u];drawTyping()})
       .subscribe(s=>{if(s==='SUBSCRIBED'&&showOnline)pres.track({on:1}).catch(()=>{})});
-    if($('#v-chat').classList.contains('on'))openRoom(curRoom||{k:gKey(),g:1},true);
+    if($('#v-chat').classList.contains('on')){if(curRoom)openRoom(curRoom,true);else closeRoom()}
     refreshChat();openPendingRoom();pushBoot();loadStories();
   })().catch(e=>{chatInitP=null;chatErr='err';drawChat()});
 }
@@ -612,10 +640,10 @@ function onDelMsg(old){if(!old)return;const i=msgs.findIndex(x=>x.id===old.id);i
   Object.keys(lastMsg).forEach(k=>{if(lastMsg[k]&&lastMsg[k].id===old.id)loadLast().then(drawChat)})}
 function renderChat(){
   if(!chatReady){chatInit();drawChat();return}
-  if(!curRoom||(curRoom.g&&curRoom.k!==gKey()))openRoom({k:gKey(),g:1},true);else{drawChat();drawMsgs()}
+  if(!curRoom||curRoom.g)closeRoom();else{drawChat();drawMsgs()}
 }
 async function openRoom(room,quiet){
-  curRoom=room;msgs=[];seen=new Set();loadingRoom=true;loadReads(room.k);const tok=++roomToken;markRead(room.k);navBadge();setTyping(false);drawTyping();
+  curRoom=room;$('#chat').classList.remove('noroom');msgs=[];seen=new Set();loadingRoom=true;loadReads(room.k);const tok=++roomToken;markRead(room.k);navBadge();setTyping(false);drawTyping();
   if(!quiet)$('#chat').classList.add('open');
   drawChat();drawMsgs();
   clearTimeout(roomTimer);roomTimer=setTimeout(()=>{if(loadingRoom&&tok===roomToken){loadingRoom=false;drawMsgs('slow')}},10000);
@@ -658,8 +686,7 @@ function drawChat(){homeLive();
   let h='';
   if(ctab==='chats'){
     h+=storyStrip()+pushBar()+onlineStrip();
-    const gk=gKey(),gl=lastMsg[gk],gOn=curRoom&&curRoom.g;
-    h+=`<div class="clab">Year group</div><button class="ci ${gOn?'on':''} ${!gOn&&isUnread(gk)?'unread':''}" data-room="g"><div class="avw"><div class="av g">${esc(user.year)}</div></div><div><b>${esc(user.year)} general</b><small>${gl?esc(preview(gk)):`${yrCount} ${yrCount===1?'person':'people'} from your school`}</small></div><div class="meta">${gl?ago(gl.at):''}${muteIco(gk)}<i class="un"></i></div></button>`;
+    h+=``;if(0)h+=`<div class="clab">Year group</div><button class="ci ${gOn?'on':''} ${!gOn&&isUnread(gk)?'unread':''}" data-room="g"><div class="avw"><div class="av g">${esc(user.year)}</div></div><div><b>${esc(user.year)} general</b><small>${gl?esc(preview(gk)):`${yrCount} ${yrCount===1?'person':'people'} from your school`}</small></div><div class="meta">${gl?ago(gl.at):''}${muteIco(gk)}<i class="un"></i></div></button>`;
     const gids=Object.keys(groups),lg=id=>(lastMsg[cKey(id)]||{}).at||Date.parse(groups[id].created_at)||0;
     h+=`<div class="clab row">Groups · ${gids.length}<button class="clnew" id="cNewGroup">${ico('plus')}New group</button></div>`;
     h+=gids.length?gids.sort((a,b)=>lg(b)-lg(a)).map((id,i)=>{const k=cKey(id),on=curRoom&&curRoom.grp===id,l=lastMsg[k],n=(gmembers[id]||[]).length;
@@ -668,7 +695,7 @@ function drawChat(){homeLive();
     h+=`<div class="clab">Friends · ${fr.length}</div>`;
     const la=id=>(lastMsg[dKey(id)]||{}).at||0;
     h+=fr.length?fr.sort((a,b)=>la(b)-la(a)||pname(a).localeCompare(pname(b))).map((id,i)=>{const k=dKey(id),on=curRoom&&curRoom.o===id,l=lastMsg[k];
-      return `<button class="ci ${on?'on':''} ${!on&&isUnread(k)?'unread':''}" style="animation-delay:${i*30}ms" data-f="${esc(id)}">${avatar(id)}<div><b>${esc(pname(id))}</b><small>${l?esc(preview(k)):online.has(id)?'Online now':'@'+esc(pr(id).username||'')+(pr(id).year?' · '+esc(pr(id).year):'')}</small></div><div class="meta">${l?ago(l.at):''}${muteIco(k)}<i class="un"></i></div></button>`}).join('')
+      return `<button class="ci ${on?'on':''} ${!on&&isUnread(k)?'unread':''}" style="animation-delay:${i*30}ms" data-f="${esc(id)}">${avatar(id)}<div><b>${esc(pname(id))}${staffTag(id)}</b><small>${l?esc(preview(k)):online.has(id)?'Online now':'@'+esc(pr(id).username||'')+(pr(id).year?' · '+esc(pr(id).year):'')}</small></div><div class="meta">${l?ago(l.at):''}${muteIco(k)}<i class="un"></i></div></button>`}).join('')
       :`<p class="cempty">No friends yet. Tap Add friend to find people.</p>`;
   }else{
     h+=`<div class="clab">Received · ${pi.length}</div>`+(pi.length?pi.map(r=>`<div class="rq">${avatar(r.requester)}<div><b>${esc(pname(r.requester))}</b><small>@${esc(pr(r.requester).username||'')} · ${esc(pr(r.requester).year||'')} · ${esc(pr(r.requester).school||'')}</small></div><button class="ib" data-no="${r.id}" aria-label="Decline">${ico('x')}</button><button class="ib ok" data-yes="${r.id}" aria-label="Accept">${ico('check')}</button></div>`).join(''):`<p class="cempty">No requests right now.</p>`);
@@ -677,11 +704,11 @@ function drawChat(){homeLive();
   $('#cList').innerHTML=h;
   if(!curRoom)return;
   const g=curRoom.g,o=curRoom.o,grp=curRoom.grp;
-  if((o&&!fr.includes(o))||(grp&&!groups[grp])){if(grp)toast('You’re not in that group any more');openRoom({k:gKey(),g:1},true);$('#chat').classList.remove('open');return}
+  if((o&&!fr.includes(o))||(grp&&!groups[grp])){if(grp)toast('You’re not in that group any more');closeRoom();return}
   let av,title,sub;
   if(g){const n=yearOnline().length+(online.has(me)?1:0);av=`<div class="avw"><div class="av g">${esc(user.year)}</div></div>`;title=esc(user.year)+' general';sub=`${esc(user.school)} · <button class="lnk" id="cOnline">${n} online</button>`}
   else if(grp){const mem=gmembers[grp]||[],n=mem.filter(m=>m.user_id!==me&&online.has(m.user_id)).length;av=grpAv(grp);title=esc(groups[grp].name);sub=`<button class="lnk" id="cGInfo">${mem.length} ${mem.length===1?'member':'members'}${n?' · '+n+' online':''}</button>`}
-  else{av=avatar(o);title=esc(pname(o));sub=online.has(o)?'Online':'@'+esc(pr(o).username||'')+(pr(o).school?' · '+esc(pr(o).school):'')}
+  else{av=avatar(o);title=esc(pname(o))+staffTag(o);sub=online.has(o)?'Online':'@'+esc(pr(o).username||'')+(pr(o).school?' · '+esc(pr(o).school):'')}
   $('#cHead').innerHTML=`<button class="ib back" id="cBack" aria-label="Back">${ico('left')}</button>${av}<div><b>${title}${isMuted(curRoom.k)?' '+ico('belloff','i hm'):''}</b><small>${sub}</small></div>${isAdmin?`<button class="ib" id="cClear" aria-label="Admin: clear this chat">${ico('shield')}</button>`:''}<button class="ib" id="cWho" aria-label="${g?'Chat options':grp?'Group info':'Friend options'}">${ico('dots')}</button>`;
   $('#cBack').onclick=()=>$('#chat').classList.remove('open');
   if($('#cWho'))$('#cWho').onclick=()=>g?yearSheet():grp?groupSheet(grp):personSheet(o);
@@ -733,7 +760,6 @@ $('#cList').onclick=async e=>{const g=e.target.closest('[data-room]'),f=e.target
   if(e.target.closest('#nbOn'))return enablePush().then(drawChat);
   if(e.target.closest('#nbX')){store.set('locker:pushask:'+me,1);return drawChat()}
   if(gr)openRoom({k:cKey(gr.dataset.grp),grp:gr.dataset.grp});
-  else if(g)openRoom({k:gKey(),g:1});
   else if(f)openRoom({k:dKey(f.dataset.f),o:f.dataset.f});
   else if(y){y.disabled=true;const {error}=await sb.from('locker_friendships').update({status:'accepted'}).eq('id',+y.dataset.yes);if(error){y.disabled=false;return dbFail(error,'Accepting')}toast('Friend added');await loadFriends();await loadLast();refreshChat()}
   else if(n){n.disabled=true;const {error}=await sb.from('locker_friendships').delete().eq('id',+n.dataset.no);if(error){n.disabled=false;return dbFail(error,'That')}await loadFriends();refreshChat()}};
@@ -765,12 +791,12 @@ async function sendReq(id,btn){const got=pendIn().find(r=>r.requester===id);
   toast(got?'Friend added':'Request sent');await loadFriends();await loadLast();refreshChat()}
 async function removeFriend(id){if(!await ask('Remove friend?',`You and ${pname(id)} won’t be able to message each other until one of you adds the other again.`,'Remove'))return;
   const rows=friends.filter(f=>otherOf(f)===id);for(const r of rows)await sb.from('locker_friendships').delete().eq('id',r.id);
-  await loadFriends();openRoom({k:gKey(),g:1},true);$('#chat').classList.remove('open');refreshChat();toast('Friend removed')}
+  await loadFriends();closeRoom();refreshChat();toast('Friend removed')}
 async function blockUser(id){if(!await ask(`Block ${pname(id)}?`,'You won’t see their messages, and they can’t send you friend requests. They aren’t told.','Block'))return;
   const {error}=await sb.from('locker_blocks').insert({blocked:id});if(error&&error.code!=='23505')return dbFail(error,'Blocking');
   for(const r of friends.filter(f=>otherOf(f)===id))await sb.from('locker_friendships').delete().eq('id',r.id);
   blocks.add(id);msgs=msgs.filter(m=>m.by!==id);await loadFriends();await loadLast();
-  if(curRoom&&curRoom.o===id){openRoom({k:gKey(),g:1},true);$('#chat').classList.remove('open')}else drawMsgs();refreshChat();toast('Blocked')}
+  if(curRoom&&curRoom.o===id)closeRoom();else drawMsgs();refreshChat();toast('Blocked')}
 function reportUser(id,m){const d=document.createElement('div');d.className='dlg';
   d.innerHTML=`<div><h3>Report ${esc(pname(id))}</h3><p>${m?'This message will be sent to the people who run Locker.':'Tell us what happened. Reports go to the people who run Locker.'}</p>${m?`<blockquote class="quote">${m.kind==='video'?'Video'+(m.t?': '+esc(m.t):''):m.kind==='image'?'Photo'+(m.t?': '+esc(m.t):''):m.kind==='voice'?'Voice note ('+fmtDur(m.meta&&m.meta.d)+')':esc(m.t)}</blockquote>`:''}<textarea class="inp ta" maxlength="500" placeholder="What’s wrong? (optional)"></textarea><div class="ctr" style="margin-top:14px"><button class="btn ghost sm" data-x>Cancel</button><button class="btn sm" data-go>Send report</button></div></div>`;
   d.onclick=async e=>{if(e.target===d||e.target.closest('[data-x]'))return d.remove();const g=e.target.closest('[data-go]');if(!g)return;g.disabled=true;
@@ -792,7 +818,7 @@ let addT,addQ='',addRes=[];
 async function searchPeople(q){addQ=q;let qb=sb.from('locker_profiles').select('id,username,name,school,year,avatar_path').neq('id',me).limit(30);
   const clean=q.replace(/[^\p{L}\p{N} _'-]/gu,'').trim();
   qb=clean?qb.or(`username.ilike.%${clean}%,name.ilike.%${clean}%`):qb.eq('school',user.school).eq('year',user.year).order('name');
-  const {data,error}=await qb;if(addQ!==q)return;addRes=error?null:(data||[]).filter(p=>!blocks.has(p.id));(data||[]).forEach(p=>profiles[p.id]=p);drawAdd()}
+  const {data,error}=await qb;if(addQ!==q)return;addRes=error?null:(data||[]).filter(p=>!blocks.has(p.id)&&!isStaff(p.id));(data||[]).forEach(p=>profiles[p.id]=p);drawAdd()}
 function drawAdd(){const d=$('.add');if(!d)return;const q=d.querySelector('input').value.trim();
   const list=(addRes||[]).slice().sort((a,b)=>((b.school===user.school)*2+(b.year===user.year))-((a.school===user.school)*2+(a.year===user.year)));
   d.querySelector('.alist').innerHTML=addRes===null?`<p class="cempty">Search isn’t working right now. Try again.</p>`:list.length?list.map(p=>{const r=relation(p.id);return `<div class="rq">${avatar(p.id)}<div><b>${esc(p.name)}</b><small>@${esc(p.username)} · ${esc(p.year)} · ${esc(p.school)}</small></div>${r==='friend'?'<span>Friends</span>':r==='sent'?'<span>Requested</span>':`<button class="btn" data-add="${esc(p.id)}">${r==='got'?'Accept':'Add'}</button>`}</div>`}).join(''):`<p class="cempty">${q?'Nobody found. Check the name or username.':'Nobody else from your year has joined yet. Search by name or username to find others.'}</p>`;
@@ -883,7 +909,7 @@ function drawGroupSheet(d){const gid=d.dataset.gid,g=groups[gid];if(!g)return d.
   <div class="acts"><button data-a="mute">${ico(isMuted(cKey(gid))?'bell':'belloff')}${isMuted(cKey(gid))?'Muted '+esc(muteLeft(cKey(gid))):'Mute group'}</button>${mem.length<30?`<button data-a="add">${ico('useradd')}Add friends</button>`:''}${owner?`<button data-a="rename">${ico('note')}Rename group</button>`:''}<button data-a="leave" class="danger">${ico('out')}Leave group</button>${owner||isAdmin?`<button data-a="del" class="danger">${ico('trash')}Delete group${owner?'':' (admin)'}</button>`:''}</div>
   <div class="clab">Members</div><div class="mlist">${mem.map(m=>`<div class="rq">${avatar(m.user_id)}<div><b>${m.user_id===me?'You':esc(pname(m.user_id))}${m.role==='owner'?' <span class="badge">Owner</span>':''}</b><small>${online.has(m.user_id)?'Online':'@'+esc(pr(m.user_id).username||'')}</small></div>${m.user_id!==me?`<button class="ib" data-who="${esc(m.user_id)}" aria-label="More about ${esc(pname(m.user_id))}">${ico('dots')}</button>`:''}${owner&&m.user_id!==me?`<button class="ib" data-kick="${esc(m.user_id)}" aria-label="Remove ${esc(pname(m.user_id))} from the group">${ico('x')}</button>`:''}</div>`).join('')}</div>
   <div class="ctr"><button class="btn ghost sm" data-x>Close</button></div></div>`}
-function leaveRoomIf(gid){if(curRoom&&curRoom.grp===gid){openRoom({k:gKey(),g:1},true);$('#chat').classList.remove('open')}}
+function leaveRoomIf(gid){if(curRoom&&curRoom.grp===gid)closeRoom()}
 async function leaveGroup(gid){const g=groups[gid];if(!g)return;const mem=gmembers[gid]||[],owner=mem.some(m=>m.user_id===me&&m.role==='owner');
   if(!await ask(`Leave ${g.name}?`,mem.length<=1?'You’re the last person here, so the group and its messages will be deleted.':owner?'You won’t get its messages any more. Someone else in the group will become the owner.':'You won’t get its messages any more. A friend in the group can add you back.','Leave'))return;
   const {error}=await sb.from('locker_group_members').delete().eq('group_id',gid).eq('user_id',me);if(error)return dbFail(error,'Leaving');
@@ -931,7 +957,7 @@ const muteIco=k=>isMuted(k)?ico('belloff','i mi'):'';
 function setUnreadCount(c){document.title=(c?`(${c>99?'99+':c}) `:'')+baseTitle;
   try{const p=c?navigator.setAppBadge&&navigator.setAppBadge(c):navigator.clearAppBadge&&navigator.clearAppBadge();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
 function inAppBanner(m){if(document.visibilityState!=='visible'||!user)return;const k=m.room;if(isMuted(k))return;
-  if(isG(k)&&(!myNotifyYear||k!==gKey()))return;if(isC(k)&&!groups[k.slice(2)])return;
+  if(isG(k))return;if(isC(k)&&!groups[k.slice(2)])return;
   const title=isC(k)?`${pname(m.by)} in ${groups[k.slice(2)].name}`:isG(k)?`${pname(m.by)} in ${user.year} general`:pname(m.by);
   const body=m.kind==='poll'?'Poll: '+m.t:m.kind==='invite'?'Wants to play '+gameOf(m.meta&&m.meta.g).n:m.kind==='image'?'Sent a photo':m.kind==='video'?'Sent a video':m.kind==='voice'?'Sent a voice note':m.t;
   let b=$('#nBanner');if(!b){b=document.createElement('button');b.id='nBanner';b.className='nban';b.setAttribute('aria-live','polite');document.body.append(b)}
@@ -939,7 +965,7 @@ function inAppBanner(m){if(document.visibilityState!=='visible'||!user)return;co
   b.classList.remove('on');void b.offsetWidth;b.classList.add('on');clearTimeout(banT);banT=setTimeout(()=>b.classList.remove('on'),4500);
   b.onclick=()=>{b.classList.remove('on');openRoomKey(k)}}
 function openRoomKey(k){if(!k||!user)return;let r=null;
-  if(k===gKey())r={k,g:1};else if(isC(k)&&groups[k.slice(2)])r={k,grp:k.slice(2)};
+  if(isC(k)&&groups[k.slice(2)])r={k,grp:k.slice(2)};
   else if(k.startsWith('d:')){const o=k.slice(2).split(':').find(x=>x!==me);if(o&&friendList().includes(o))r={k,o}}
   if(!$('#v-chat').classList.contains('on'))go('chat');if(r&&chatReady)openRoom(r)}
 function openPendingRoom(){if(pendingRoom){const k=pendingRoom;pendingRoom=null;openRoomKey(k)}}
@@ -987,12 +1013,11 @@ async function drawNotifPanel(){const box=$('#pNotif');if(!box)return;
   const sw=(id,on,label)=>`<button class="tgl" id="${id}" role="switch" aria-checked="${!!on}" aria-label="${label}"><i></i></button>`;
   box.innerHTML=themePicker()+`<h3>Notifications</h3>
     <div class="trow"><div><b>Message notifications</b><small id="nPushSub">Checking…</small></div>${sw('nPush',pushSt==='on','Message notifications')}</div>
-    <div class="trow"><div><b>${esc(user.year)} general</b><small>Also tell me about messages in my year chat</small></div>${sw('nYear',myNotifyYear,'Year chat notifications')}</div>
     <h3 style="margin-top:22px">Online status</h3>
     <div class="trow"><div><b>Show when I’m online</b><small>When this is off, nobody can see when you’re on Locker</small></div>${sw('nOnline',showOnline,'Show when I’m online')}</div>`;
   $('#pTheme').onclick=e=>{const b=e.target.closest('[data-th]');if(b)setTheme(b.dataset.th)};
   $('#nOnline').onclick=e=>{setShowOnline(!showOnline);e.currentTarget.setAttribute('aria-checked',showOnline);drawChat()};
-  $('#nYear').onclick=async e=>{const b=e.currentTarget,v=!myNotifyYear;b.setAttribute('aria-checked',v);b.disabled=true;
+  if($('#nYear'))$('#nYear').onclick=async e=>{const b=e.currentTarget,v=!myNotifyYear;b.setAttribute('aria-checked',v);b.disabled=true;
     const {error}=await sb.from('locker_profiles').update({notify_year:v}).eq('id',me);b.disabled=false;
     if(error){b.setAttribute('aria-checked',!v);return dbFail(error,'Saving')}myNotifyYear=v;toast(v?'You’ll be told about year chat messages':'Year chat notifications off')};
   const st=await getPushState(),btn=$('#nPush');if(!btn)return;

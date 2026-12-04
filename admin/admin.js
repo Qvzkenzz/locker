@@ -18,8 +18,8 @@ const COLORS = ['#3155f6', '#0f9d76', '#d9480f', '#7b3fe4', '#c2255c', '#1c7ed6'
 const colorFor = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length] };
 
 let me = null, view = 'overview';
-const S = { profiles: new Map(), log: new Map(), reports: new Map(), bans: new Map(), activity: new Map(), admins: new Set(), groups: {} };
-const ui = { feedFilter: 'all', feedQ: '', feedLimit: 150, room: null, roomQ: '', peopleQ: '', showResolved: false, person: null, fresh: new Set() };
+const S = { warnings: new Map(), profiles: new Map(), log: new Map(), reports: new Map(), bans: new Map(), activity: new Map(), admins: new Set(), groups: {} };
+const ui = { alertTab: 'lang', feedFilter: 'all', feedQ: '', feedLimit: 150, room: null, roomQ: '', peopleQ: '', showResolved: false, person: null, fresh: new Set() };
 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600) }
 function ask(title, text, ok = 'Confirm', danger = true) {
@@ -80,7 +80,7 @@ function msgHtml(m, o = {}) {
       ${del ? `<span class="tag del" title="Deleted ${esc(when(m.deleted_at))}">Deleted ${esc(deletedBy(m))}</span>` : ''}
       <span class="t" title="${esc(when(m.created_at))}">${esc(ago(Date.parse(m.created_at)))}</span></div>
       ${body ? `<div class="body">${body}</div>` : ''}${media}
-      ${o.acts && !del ? `<div class="acts"><button class="btn ghost sm danger" data-delmsg="${m.id}">Delete message</button></div>` : ''}</div></div>`
+      ${o.acts && !del ? `<div class="acts"><button class="btn ghost sm danger" data-delmsg="${m.id}">Delete message</button></div>` : ''}${o.extra || ''}</div></div>`
 }
 function sortedLog() { return [...S.log.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id) }
 
@@ -101,6 +101,7 @@ const VIEWS = {
       <div class="stat"><small>Deleted messages</small><b>${dels}</b></div>
       <div class="stat${open.length ? ' warn' : ''}"><small>Open reports</small><b>${open.length}</b></div>
       <div class="stat"><small>Banned</small><b>${S.bans.size}</b></div>
+      <div class="stat"><small>Waiting on warnings</small><b>${[...S.warnings.values()].filter(x => !x.acknowledged_at).length}</b></div>
     </div>
     <div class="grid2">
       <div class="panel"><h2>Latest messages <button class="lnk" data-go="feed">Open live feed →</button></h2><div class="msgs">${log.slice(0, 10).map(m => msgHtml(m, { click: true })).join('') || '<div class="empty">No messages yet.</div>'}</div></div>
@@ -112,7 +113,7 @@ const VIEWS = {
   },
   feed() {
     return `<div class="head"><div><h1>Live feed</h1><p>Every message as it’s sent, including ones that get deleted.</p></div></div>
-    <p class="note">Private messages sent before someone agreed to the 4 December 2026 terms stay private and don’t appear here. Year chats always do.</p>
+    <p class="note">Private messages sent before someone agreed to the 4 December 2026 terms stay private and don’t appear here. Year chats have been switched off; old year chat messages still show.</p>
     <div class="bar"><input class="inp" id="fQ" placeholder="Search messages, names or usernames" value="${esc(ui.feedQ)}" autocomplete="off" spellcheck="false">
       <div class="chips" id="fChips">${[['all', 'All'], ['year', 'Year chats'], ['dm', 'Friends'], ['group', 'Groups'], ['deleted', 'Deleted'], ['media', 'Photos & voice']].map(([k, l]) => `<button class="chip${ui.feedFilter === k ? ' on' : ''}" data-f="${k}">${l}</button>`).join('')}</div></div>
     <div class="panel"><div class="msgs" id="fList"></div><div class="more" id="fMore"></div></div>`
@@ -132,9 +133,8 @@ const VIEWS = {
     <div class="panel" id="repList"></div>`
   },
   alerts() {
-    return `<div class="head"><div><h1>Alerts</h1><p>Accounts that share a device or connection with a banned account.</p></div></div>
-    <p class="note">“Same device” is a strong sign it’s the same person. “Same network” can just mean the same school or home Wi-Fi, so check before acting.</p>
-    <div class="panel" id="alList"><div class="spin"></div></div>`
+    return `<div class="head"><div><h1>Alerts</h1><p>Things worth a look. Nothing here happens automatically: only an admin can take action.</p></div><div class="chips"><button class="chip${ui.alertTab === 'lang' ? ' on' : ''}" data-at="lang">Language</button><button class="chip${ui.alertTab === 'dodge' ? ' on' : ''}" data-at="dodge">Ban dodging</button></div></div>
+    <div id="alBody"></div>`
   }
 };
 
@@ -198,6 +198,17 @@ function fillReports() {
       ${m && m.deleted_at ? `<p class="mut" style="font-size:13px">Message deleted ${esc(deletedBy(m))}.</p>` : ''}
       <div class="acts" style="margin-top:10px">${r.message_id && !(m && m.deleted_at) ? `<button class="btn ghost sm danger" data-ra="delmsg">Delete message</button>` : ''}${r.message_id && m ? `<button class="btn ghost sm" data-ra="ctx">See in chat</button>` : ''}${r.reported ? (S.bans.has(r.reported) ? '<button class="btn ghost sm" data-ra="unban">Unban</button>' : '<button class="btn ghost sm danger" data-ra="ban">Ban</button>') : ''}<button class="btn ghost sm" data-ra="person">Profile</button>${r.status === 'open' ? '<button class="btn sm" data-ra="resolve">Resolve</button>' : '<button class="btn ghost sm" data-ra="reopen">Reopen</button>'}</div></div>` }).join('') || '<div class="empty"><b>All clear</b>No reports to look at.</div>';
 }
+function fillLang() {
+  const el = $('#alList'); if (!el) return;
+  const rows = sortedLog().filter(m => m.flagged);
+  el.innerHTML = rows.map(m => msgHtml(m, { click: true, extra: `<div class="acts"><button class="btn sm" data-warnmsg="${m.id}">Warn</button><button class="btn ghost sm" data-person="${esc(m.sender)}">Profile</button>${m.deleted_at ? '' : `<button class="btn ghost sm danger" data-delmsg="${m.id}">Delete message</button>`}</div>` })).join('') || '<div class="empty"><b>Nothing flagged</b>No bad language spotted in new messages.</div>';
+  loadAvatars([...new Set(rows.map(m => m.sender))]);
+}
+function fillAlertTab() {
+  const b = $('#alBody'); if (!b) return;
+  if (ui.alertTab === 'lang') { b.innerHTML = `<p class="note">Messages with words on the bad-language list. This is only a flag: nobody is warned or banned unless you choose to. The list is strict, so read the message before acting.</p><div class="panel" id="alList"></div>`; fillLang() }
+  else { b.innerHTML = `<p class="note">“Same device” is a strong sign it’s the same person. “Same network” can just mean the same school or home Wi-Fi, so check before acting.</p><div class="panel" id="alList"><div class="spin"></div></div>`; fillAlerts() }
+}
 async function fillAlerts() {
   const { data, error } = await sb.rpc('locker_admin_alerts'); const el = $('#alList'); if (!el) return;
   if (error) { el.innerHTML = '<div class="empty">Couldn’t load alerts.</div>'; return }
@@ -216,9 +227,10 @@ function fillPerson() {
     <dl class="kv"><dt>School</dt><dd>${esc(p.school)} · ${esc(p.year)}</dd><dt>Joined</dt><dd>${esc(when(p.created_at))}</dd>
       <dt>Last active</dt><dd>${a ? esc(when(a.last_active)) : 'Not seen yet'}</dd><dt>Device</dt><dd>${esc((a && a.device) || '—')}</dd>
       <dt>Terms</dt><dd>${p.terms_accepted_at ? (Date.parse(p.terms_accepted_at) >= Date.parse('2026-12-04T00:00:00Z') ? `Agreed to new terms ${esc(when(p.terms_accepted_at))}` : 'Hasn’t agreed to the new terms yet (private messages hidden)') : 'Not agreed'}</dd>
-      <dt>Messages</dt><dd>${st.n} visible to you · ${st.d} deleted</dd><dt>Reports</dt><dd>${reps.length} against them</dd>
+      <dt>Warnings</dt><dd>${[...S.warnings.values()].filter(x => x.user_id === id).length}</dd><dt>Messages</dt><dd>${st.n} visible to you · ${st.d} deleted</dd><dt>Reports</dt><dd>${reps.length} against them</dd>
       ${S.bans.has(id) ? `<dt>Ban reason</dt><dd>${esc(S.bans.get(id).reason || '—')}</dd>` : ''}</dl>
-    ${self || adm ? '<p class="note">You can’t take action on admin accounts here.</p>' : `<div class="acts" style="margin-bottom:18px">${S.bans.has(id) ? '<button class="btn sm" data-pa="unban">Unban</button>' : '<button class="btn sm danger" data-pa="ban">Ban</button>'}<button class="btn ghost sm" data-pa="pw">Reset password</button><button class="btn ghost sm" data-pa="avatar">Remove photo</button><button class="btn ghost sm danger" data-pa="msgs">Delete all messages</button><button class="btn ghost sm danger" data-pa="delete">Delete account</button></div>`}
+    ${self || adm ? '<p class="note">You can’t take action on admin accounts here.</p>' : `<div class="acts" style="margin-bottom:18px">${S.bans.has(id) ? '<button class="btn sm" data-pa="unban">Unban</button>' : '<button class="btn sm danger" data-pa="ban">Ban</button>'}<button class="btn sm" data-pa="warn">Warn</button><button class="btn ghost sm" data-pa="pw">Reset password</button><button class="btn ghost sm" data-pa="avatar">Remove photo</button><button class="btn ghost sm danger" data-pa="msgs">Delete all messages</button><button class="btn ghost sm danger" data-pa="delete">Delete account</button></div>`}
+    ${(() => { const ws = [...S.warnings.values()].filter(x => x.user_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at)); return ws.length ? `<div class="panel" style="margin-bottom:16px"><h2>Warnings · ${ws.length}</h2>${ws.map(x => `<div class="rcard"><div class="why">${esc(x.reason)}</div><small class="mut">${esc(when(x.created_at))} · ${x.acknowledged_at ? `<span class="tag ok">Agreed ${esc(ago(Date.parse(x.acknowledged_at)))}</span>` : '<span class="tag del">Waiting for them to agree</span>'}</small></div>`).join('')}</div>` : '' })()}
     <div class="panel"><h2>Their messages</h2><div class="msgs">${msgs.map(m => msgHtml(m, { click: true })).join('') || '<div class="empty">No messages you can see.</div>'}</div></div>`;
   loadAvatars([id]);
 }
@@ -230,14 +242,14 @@ function openPerson(id) {
 }
 function closePerson() { ui.person = null; $$('.scrim,.drawer').forEach(e => e.remove()) }
 
-function fillCurrent() { ({ feed: fillFeed, chats: fillRooms, people: fillPeople, reports: fillReports })[view]?.(); if (ui.person) fillPerson(); badge() }
+function fillCurrent() { if (view === 'alerts' && ui.alertTab === 'lang') fillLang(); ({ feed: fillFeed, chats: fillRooms, people: fillPeople, reports: fillReports })[view]?.(); if (ui.person) fillPerson(); badge() }
 function badge() { const n = [...S.reports.values()].filter(r => r.status === 'open').length, e = $('#nRep'); e.hidden = !n; e.textContent = n }
 
 function go(v) {
   view = v; $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   const main = $('#main'); main.innerHTML = VIEWS[v](); window.scrollTo(0, 0);
   if (v === 'overview') loadAvatars([...new Set(sortedLog().slice(0, 10).map(m => m.sender).concat([...S.activity.keys()].slice(0, 8)))]);
-  if (v === 'alerts') fillAlerts(); else fillCurrent();
+  if (v === 'alerts') fillAlertTab(); else fillCurrent();
   if (window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) gsap.from(main.children, { y: 14, opacity: 0, duration: .5, stagger: .05, ease: 'power3.out', clearProps: 'all' });
   history.replaceState(null, '', '#' + v);
 }
@@ -268,10 +280,25 @@ async function ban(id, preset) {
   if (error) return toast('Couldn’t ban them.');
   S.bans.set(id, { user_id: id, reason: why }); toast('Banned'); fillCurrent()
 }
+async function warn(id, preset) {
+  const why = await reasonBox(`Warn ${pname(id)}`, 'They’ll see this reason on their screen and can’t use Locker until they agree they won’t do it again.', 'Send warning', preset || '');
+  if (!why) return;
+  const { data, error } = await sb.from('locker_warnings').insert({ user_id: id, reason: why.slice(0, 500), created_by: me }).select().single();
+  if (error) return toast('Couldn’t send the warning.');
+  S.warnings.set(data.id, data); toast('Warning sent'); fillCurrent()
+}
+function reasonBox(title, text, ok, value) {
+  return new Promise(res => { const d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<div role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(text)}</p><textarea class="inp" rows="3" maxlength="500" style="padding:12px 14px;min-height:90px;resize:vertical" placeholder="What did they do? (required)">${esc(value)}</textarea><div class="row"><button class="btn ghost" data-n>Cancel</button><button class="btn" data-y disabled>${esc(ok)}</button></div></div>`;
+    const ta = $('textarea', d), y = $('[data-y]', d); const chk = () => y.disabled = !ta.value.trim(); ta.oninput = chk; chk();
+    d.onclick = e => { if (e.target === d || e.target.closest('[data-n]')) { d.remove(); res(null) } else if (e.target.closest('[data-y]')) { d.remove(); res(ta.value.trim()) } };
+    document.body.append(d); ta.focus() })
+}
 async function unban(id) { const { error } = await sb.from('locker_bans').delete().eq('user_id', id); if (error) return toast('Couldn’t unban them.'); S.bans.delete(id); toast('Unbanned'); fillCurrent() }
 async function personAction(a, id) {
   const n = pname(id);
   if (a === 'ban') return ban(id); if (a === 'unban') return unban(id);
+  if (a === 'warn') return warn(id);
   if (a === 'pw') { if (!await ask(`Reset ${n}’s password?`, 'Their old password stops working. You’ll get a temporary one to give them in person.', 'Reset')) return;
     const r = await account({ action: 'admin_reset_password', userId: id }); if (r.error) return toast(r.error);
     const d = document.createElement('div'); d.className = 'dlg'; d.innerHTML = `<div><h3>New password for ${esc(n)}</h3><p>Tell them in person. They log in as <b>@${esc(prof(id).username)}</b> and can change it on their profile.</p><div class="pw">${esc(r.password)}</div><div class="row"><button class="btn ghost" data-copy>Copy</button><button class="btn" data-x>Done</button></div></div>`;
@@ -289,6 +316,8 @@ document.addEventListener('click', async e => {
   const md = t.closest('[data-media]'); if (md) { e.stopPropagation(); return openMedia(md.dataset.media, md.dataset.kind) }
   const dm = t.closest('[data-delmsg]'); if (dm) { dm.disabled = true; await deleteMessage(dm.dataset.delmsg); dm.disabled = false; return }
   const cl = t.closest('[data-clear]'); if (cl) { if (!await ask('Clear this whole chat?', 'Every message in it is removed for everyone. Copies stay here, marked as deleted.', 'Clear chat')) return; const r = await account({ action: 'admin_clear_room', room: cl.dataset.clear }); toast(r.error || `Cleared ${r.removed} messages`); return }
+  const at = t.closest('[data-at]'); if (at) { ui.alertTab = at.dataset.at; $$('[data-at]').forEach(c => c.classList.toggle('on', c === at)); return fillAlertTab() }
+  const wm = t.closest('[data-warnmsg]'); if (wm) { const m = S.log.get(+wm.dataset.warnmsg); if (m) await warn(m.sender, `Inappropriate language: “${(m.body || '').slice(0, 200)}”`); return }
   const fc = t.closest('[data-f]'); if (fc) { ui.feedFilter = fc.dataset.f; ui.feedLimit = 150; $$('#fChips .chip').forEach(c => c.classList.toggle('on', c === fc)); return fillFeed() }
   if (t.closest('#fMoreBtn')) { ui.feedLimit += 150; return fillFeed() }
   const rs = t.closest('[data-rs]'); if (rs) { ui.showResolved = rs.dataset.rs === '1'; $$('[data-rs]').forEach(c => c.classList.toggle('on', c === rs)); return fillReports() }
@@ -313,20 +342,22 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const lb =
 
 /* ---------- data + realtime ---------- */
 async function loadAll() {
-  const [p, l, r, b, a, ad, rooms] = await Promise.all([
+  const [p, l, r, b, a, ad, rooms, w] = await Promise.all([
     sb.from('locker_profiles').select('id,username,name,school,year,avatar_path,created_at,terms_accepted_at').limit(5000),
     sb.from('locker_message_log').select('*').order('created_at', { ascending: false }).limit(5000),
     sb.from('locker_reports').select('*').order('created_at', { ascending: false }).limit(1000),
     sb.from('locker_bans').select('*'),
     sb.from('locker_activity').select('*'),
     sb.from('locker_admins').select('user_id'),
-    account({ action: 'admin_list_rooms' })]);
+    account({ action: 'admin_list_rooms' }),
+    sb.from('locker_warnings').select('*').order('created_at', { ascending: false }).limit(2000)]);
   (p.data || []).forEach(x => S.profiles.set(x.id, x));
   (l.data || []).forEach(x => S.log.set(x.id, x));
   (r.data || []).forEach(x => S.reports.set(x.id, x));
   (b.data || []).forEach(x => S.bans.set(x.user_id, x));
   (a.data || []).forEach(x => S.activity.set(x.user_id, x));
   (ad.data || []).forEach(x => S.admins.add(x.user_id));
+  (w.data || []).forEach(x => S.warnings.set(x.id, x));
   (rooms.rooms || []).forEach(x => { if (x.type === 'groupchat') S.groups[x.groupId] = { label: x.label, members: x.members } });
   if (l.error) toast('Couldn’t load the message log.');
 }
@@ -342,6 +373,7 @@ function subscribe() {
       redraw() })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'locker_reports' }, ({ eventType, new: n, old: o }) => { if (eventType === 'INSERT') toast('New report'); up(S.reports, 'id')({ eventType, new: n, old: o }) })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'locker_bans' }, up(S.bans, 'user_id'))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'locker_warnings' }, up(S.warnings, 'id'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'locker_activity' }, up(S.activity, 'user_id'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'locker_profiles' }, up(S.profiles, 'id'))
     .subscribe(s => setLive(s === 'SUBSCRIBED' ? 'on' : s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED' ? 'off' : ''));

@@ -14,10 +14,13 @@ G.registerPlugin(...[ST,Split].filter(Boolean));
 document.documentElement.classList.add('fx');
 if(reduce)document.documentElement.classList.add('fx-still');
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const lite=(navigator.hardwareConcurrency||8)<=2||(navigator.deviceMemory||8)<=2||!!(navigator.connection&&navigator.connection.saveData);
+if(lite)document.documentElement.classList.add('lite');
+FX.lite=lite;
 
 /* ---------------- Lenis smooth scroll, driven by GSAP's ticker ---------------- */
 let lenis=null;
-if(window.Lenis&&!reduce){
+if(window.Lenis&&!reduce&&!lite){
   lenis=new Lenis({lerp:.12,smoothWheel:true,syncTouch:false,allowNestedScroll:true,
     // dialogs, lightboxes, stories and scrollable lists keep their own native scrolling
     prevent:n=>!!(n.closest&&n.closest('.dlg,.lb,.sv,.clist,.msgs,.clist2,.terms,.alist,.mlist,.picks,.stories,.olstrip'))});
@@ -77,14 +80,14 @@ FX.dotGrid=(canvas,o={})=>{
     for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const i=(r*cols+c)*2;rest[i]=sx+c*cell;rest[i+1]=sy+r*cell}
     Object.assign(grid,{count:n,cols,rows,cell,cx:view.width/2,cy:view.height/2,reach:Math.hypot(view.width,view.height)/2});
     gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferData(gl.ARRAY_BUFFER,inst.byteLength,gl.DYNAMIC_DRAW)};
-  const resize=()=>{const r=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,2);view.width=Math.max(1,Math.round(r.width));view.height=Math.max(1,Math.round(r.height));
+  const resize=()=>{const r=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio||1,lite?1:1.5);view.width=Math.max(1,Math.round(r.width));view.height=Math.max(1,Math.round(r.height));
     canvas.width=Math.round(view.width*ratio);canvas.height=Math.round(view.height*ratio);rebuild();render(performance.now())};
   const step=(dt,now)=>{const motion=reduce?0:1,zeta=1-.85*Math.min(1,Math.max(0,S.bounce)),omega=4/(zeta*Math.max(.2,S.returnDuration)),k=omega*omega,damp=2*zeta*omega;
     const R=Math.max(1,S.proximity),speed=Math.hypot(ptr.vx,ptr.vy),drive=ptr.inside?6500*Math.tanh(speed/900)*S.strength*motion:0;
     const dx0=speed>.001?ptr.vx/speed:0,dy0=speed>.001?ptr.vy/speed:0,width=grid.cell*1.4,travel=650;
     const act=shocks.map(s=>{const front=(now-s.start)/1000*travel;return {...s,front,amp:smoother(1-front/Math.max(1,S.shockRadius))*S.shockStrength*grid.cell*.24*motion}});
     const coup=(Math.max(0,S.tension)*900)**2/(grid.cell*grid.cell),visc=Math.sqrt(coup)*.06,lim=Math.sqrt(k+8*coup)+damp+8*visc;
-    const steps=Math.min(24,Math.max(1,Math.ceil(dt/Math.min(1/120,1.2/lim)))),h=dt/steps;
+    const steps=Math.min(12,Math.max(1,Math.ceil(dt/(.9/lim)))),h=dt/steps;
     for(let i=0;i<grid.count;i++){const j=i*2,rx=rest[j],ry=rest[j+1];let ax=0,ay=0;
       if(drive>0){const ex=rx+off[j]-ptr.x,ey=ry+off[j+1]-ptr.y,d=Math.hypot(ex,ey);if(d<R){const w=smoother(1-d/R)*drive,nx=d>.001?ex/d:0,ny=d>.001?ey/d:0;ax+=w*(dx0+nx*.6);ay+=w*(dy0+ny*.6)}}
       let wx=0,wy=0,wvx=0,wvy=0;
@@ -233,9 +236,11 @@ if(fine&&!reduce){
   const MAG='.fcard .f>.btn,.hmbtn,.hmme,.themebtn,.pcard .btn.ghost,.gbar .btn',TILT='.hmg,.gcard';
   const mags=new Map();let tilted=null;
   const magOf=el=>{let m=mags.get(el);if(!m){m={x:G.quickTo(el,'x',{duration:.6,ease:'elastic.out(1,.45)'}),y:G.quickTo(el,'y',{duration:.6,ease:'elastic.out(1,.45)'}),on:false};mags.set(el,m)}return m};
-  addEventListener('pointermove',e=>{
-    // magnets: pull toward the pointer within a padding around the element
-    document.querySelectorAll(MAG).forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;const pad=Math.min(70,r.width*.6),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy;
+  let pe=null,pq=false;
+  addEventListener('pointermove',e=>{if(pq)return;pq=true;onMove(e);requestAnimationFrame(()=>{pq=false})},{passive:true});
+  const onMove=e=>{
+    // magnets: pull toward the pointer within a padding around the element (only ones on screen)
+    document.querySelectorAll(MAG).forEach(el=>{if(!el.offsetParent)return;const r=el.getBoundingClientRect();if(!r.width)return;const pad=Math.min(70,r.width*.6),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy;
       const inside=Math.abs(dx)<r.width/2+pad&&Math.abs(dy)<r.height/2+pad,m=magOf(el);
       if(inside){m.on=true;const k=el.offsetWidth>120?.12:.3;m.x(dx*k);m.y(dy*k)}else if(m.on){m.on=false;m.x(0);m.y(0)}});
     // tilt: the hovered game card leans toward the pointer
@@ -243,7 +248,7 @@ if(fine&&!reduce){
     if(tilted&&tilted!==c){G.to(tilted,{rotationX:0,rotationY:0,y:0,duration:.8,ease:'expo.out'});tilted=null}
     if(c){const r=c.getBoundingClientRect(),nx=(e.clientX-r.left)/r.width-.5,ny=(e.clientY-r.top)/r.height-.5;tilted=c;
       G.to(c,{rotationY:nx*9,rotationX:-ny*9,y:-6,transformPerspective:900,duration:.6,ease:'power3.out',overwrite:'auto'})}
-  },{passive:true});
+  };
 }
 
 /* ---------------- small press feedback on the nav pill ---------------- */

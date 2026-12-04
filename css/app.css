@@ -906,3 +906,27 @@ html.fx .lit::before,html.fx .lit::after{opacity:1}
 }
 
 .prose .tnew{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--brand) 12%,transparent);border:1px solid color-mix(in srgb,var(--brand) 35%,transparent);font-size:14px;line-height:1.5}
+
+/* performance: low-power devices skip the most expensive blur layers; everything else looks the same */
+html.lite .fcard{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--card)}
+html.lite .gblur i:nth-child(1),html.lite .gblur i:nth-child(3){display:none}
+.gblur{contain:strict;transform:translateZ(0)}
+#auth>#dots{contain:strict}
+
+/* chat with nothing open */
+#chat.noroom .cin,#chat.noroom .cvh{display:none}
+.stafftag{display:inline-flex;align-items:center;height:18px;padding:0 7px;margin-left:4px;border-radius:99px;font-size:10.5px;font-weight:600;letter-spacing:.02em;vertical-align:2px;background:var(--brand);color:var(--brandInk)}
+/* full-screen ban / warning notice */
+.gate{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;overflow:auto;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fade .3s both}
+.gate>div{width:min(440px,100%);background:var(--card);border:1px solid var(--line);border-radius:26px;padding:28px;box-shadow:var(--sh3);text-align:left}
+.gate .gic{display:grid;place-items:center;width:52px;height:52px;border-radius:16px;margin-bottom:16px;background:color-mix(in srgb,#e5484d 14%,transparent);color:#e5484d}
+.gate.warn .gic{background:color-mix(in srgb,#f5a524 18%,transparent);color:#c27c0e}
+.gate .gic svg{width:26px;height:26px}
+.gate h2{margin:0 0 8px;font-size:24px;letter-spacing:-.03em;line-height:1.15}
+.gate .gwhy{margin:14px 0;padding:14px 16px;border-radius:14px;background:var(--soft);white-space:pre-wrap;word-break:break-word}
+.gate .gwhy b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:4px}
+.gate .gmut{margin:8px 0;color:var(--mut);font-size:14px}
+.gate .gchk{display:flex;gap:10px;align-items:flex-start;margin:18px 0 6px;font-weight:500;cursor:pointer}
+.gate .gchk input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--brand);flex:none}
+.gate .gbtns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.gate.ban .btn{margin-top:14px;width:100%}
