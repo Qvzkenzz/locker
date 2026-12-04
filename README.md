@@ -12,3 +12,10 @@ Chat with your year, add friends and play party games. A static site (no build s
 - Vendored builds live in `js/vendor/`. `lenis.min.js` was built from the Lenis source with esbuild.
 
 The pre-redesign version is kept on the `backup/before-redesign` branch.
+
+## Admin site (Locker Control)
+
+`admin/` is a separate site, deployed as its own Vercel project (root directory `admin`), and blocked on the main site by a redirect in `vercel.json`.
+It reads `locker_message_log`, a copy of every message kept by database triggers, including messages that are later deleted.
+Only accounts in `locker_admins` can read it, and private messages only show up if the sender had agreed to the 4 December 2026 terms before sending them. This is disclosed in the Terms and the privacy notice.
+Existing users are asked to agree again the next time they open Locker.

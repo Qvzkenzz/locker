@@ -186,7 +186,7 @@ async function loadMe(animate){
   me=p.id;user={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,created:Date.parse(p.created_at),avatar_path:p.avatar_path||null};
   profiles[me]={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,avatar_path:p.avatar_path||null};
   data=Object.assign(blank(),store.get('locker:data:'+me,{}));
-  enter(animate);startCheckins();if(!p.terms_accepted_at)setTimeout(askTerms,1200);return true;
+  enter(animate);startCheckins();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
 }
 function enter(animate){
   const swap=()=>{document.body.classList.remove('boot');$('#auth').style.display='none';$('#app').classList.add('show');window.__stopDots();fillMe();go(location.hash.slice(1)||'home');setTimeout(()=>chatInit(),200)};
@@ -208,27 +208,32 @@ function showPrivacy(){const d=document.createElement('div');d.className='dlg';
   d.innerHTML=`<div class="prose"><h3>How Locker uses your info</h3>
   <p><b>What we keep:</b> your name, username, school, year, the people you add as friends, and the messages, photos and voice notes you send. We also keep when you were last active and what kind of device you use (for example “Phone · iOS · Safari”).</p>
   <p><b>Stopping banned people coming back:</b> we keep a scrambled code made from your internet connection and your device, so we can tell if a banned person makes a new account. We never store your IP address, and nobody, including admins, can turn the code back into it or into your location.</p>
-  <p><b>Who sees it:</b> people signed in to Locker can find you by name or username and see your school and year. Year chat messages are seen by everyone in your year at your school. Friend messages are only seen by you and that friend.</p>
+  <p><b>Who sees it:</b> people signed in to Locker can find you by name or username and see your school and year. Year chat messages are seen by everyone in your year at your school. Friend and group messages are seen by the people in that chat.</p>
+  <p><b>Admins and safety:</b> to keep everyone safe, Locker’s admins can read all messages, including friend messages and group chats, and including messages after they’ve been deleted. A copy of each message’s text is kept for safety checks even when it’s deleted. This only applies to messages sent after you agreed to the terms of 4 December 2026; private messages sent before that stay private.</p>
   <p><b>Staying safe:</b> don’t share your address, phone number or passwords. Tap a message to report it or block someone. Reports go to the people who run Locker.</p>
-  <p><b>Your choices:</b> you can delete your own messages, and delete your whole account from your profile at any time. That erases your profile, friends and messages.</p>
+  <p><b>Your choices:</b> you can delete your own messages, and delete your whole account from your profile at any time. That removes them from chats and erases your profile and friends. Admins can still see the safety copy of messages you sent.</p>
   <p class="mut">Game scores are saved on your own device only.</p>
   <div class="ctr"><button class="btn sm" data-x>Got it</button></div></div>`;
   d.onclick=e=>{if(e.target===d||e.target.closest('[data-x]'))d.remove()};document.body.append(d);d.querySelector('[data-x]').focus()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-privacy]'))showPrivacy();else if(e.target.closest('[data-terms]'))showTerms()});
-const TERMS=`<h3>Terms of Service</h3><p class="mut">Last updated 14 November 2026</p>
+const TERMS_DATE='2026-12-04T00:00:00Z';
+const TERMS=`<h3>Terms of Service</h3><p class="mut">Last updated 4 December 2026</p>
 <p>These terms are the rules for using Locker. By making an account, you agree to them.</p>
 <h4>1. Who can use Locker</h4><p>Locker is for secondary school pupils in Scotland (S1–S6). Use your real school and year, and only make one account. If you’re under 13, check with a parent or carer first.</p>
 <h4>2. Your account</h4><p>Keep your password to yourself. You’re responsible for what’s sent from your account. Don’t pretend to be someone else or use someone else’s account.</p>
 <h4>3. Be decent</h4><p>Don’t bully, threaten or harass anyone. No racism, homophobia, slurs or hate of any kind. Don’t share anyone’s personal info (address, phone number, photos of them without permission). Don’t send anything sexual, violent or illegal, and don’t spam.</p>
 <h4>4. Photos and voice notes</h4><p>Only share things you have the right to share. Never send photos of other people without their permission. If anything makes you uncomfortable, report it and tell an adult you trust.</p>
-<h4>5. Reports and bans</h4><p>Admins can see reported messages, photos and voice notes, delete them, and ban accounts that break these rules. Admins can also see when accounts were last active, their device type, and alerts when a banned person seems to have made a new account. Admins can’t read private chats unless something is reported.</p>
-<h4>6. Your info</h4><p>See <button type="button" class="link" data-privacy>how Locker uses your info</button>. You can delete your messages, and your whole account, at any time from your profile.</p>
-<h4>7. Games</h4><p>Games are for fun. Scores are saved on your own device and can be lost if you clear your browser.</p>
-<h4>8. Changes and availability</h4><p>Locker is run by a student and may change, go offline or close at any time. If these terms change, we’ll ask you to agree again.</p>`;
+<h4>5. Reports and bans</h4><p>Admins can see reported messages, photos and voice notes, delete them, and ban accounts that break these rules. Admins can also see when accounts were last active, their device type, and alerts when a banned person seems to have made a new account. </p><h4>6. Admins can read messages</h4><p>To keep people safe, admins can read every message on Locker, including friend messages, group chats, photos and voice notes, and including messages that have been deleted. A copy of each message’s text is kept for safety checks even after it’s deleted or the account is removed. This applies to messages sent after you agree to these terms; private messages sent before that stay private.</p>
+<h4>7. Your info</h4><p>See <button type="button" class="link" data-privacy>how Locker uses your info</button>. You can delete your messages, and your whole account, at any time from your profile.</p>
+<h4>8. Games</h4><p>Games are for fun. Scores are saved on your own device and can be lost if you clear your browser.</p>
+<h4>9. Changes and availability</h4><p>Locker is run by a student and may change, go offline or close at any time. If these terms change, we’ll ask you to agree again.</p>`;
 function showTerms(){const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div class="prose terms">${TERMS}<div class="ctr"><button class="btn sm" data-x>Close</button></div></div>`;
   d.onclick=e=>{if(e.target===d||e.target.closest('[data-x]'))d.remove()};document.body.append(d);d.querySelector('[data-x]').focus()}
-function askTerms(){if(document.querySelector('.dlg.tos'))return;const d=document.createElement('div');d.className='dlg tos';d.innerHTML=`<div class="prose terms">${TERMS}<div class="ctr"><button class="btn sm" data-ok>I agree</button></div></div>`;
-  d.querySelector('[data-ok]').onclick=async()=>{d.remove();await checkin({acceptTerms:true})};document.body.append(d)}
+function askTerms(changed){if(document.querySelector('.dlg.tos'))return;const d=document.createElement('div');d.className='dlg tos';
+  const note=changed?`<div class="tnew"><b>Our terms have changed.</b> Admins can now read all messages, including private and deleted ones, to keep people safe. This only covers messages you send after agreeing. If you don’t want this, sign out, or agree and then delete your account from your profile (anything you send before deleting will be kept).</div>`:'';
+  d.innerHTML=`<div class="prose terms">${note}${TERMS}<div class="ctr">${changed?'<button class="btn sm ghost" data-out>Sign out</button> ':''}<button class="btn sm" data-ok>I agree</button></div></div>`;
+  const out=d.querySelector('[data-out]');if(out)out.onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
+  d.querySelector('[data-ok]').onclick=async()=>{d.remove();try{await sb.rpc('locker_accept_terms')}catch(e){}await checkin({acceptTerms:true})};document.body.append(d)}
 
 /* ---------- navigation ---------- */
 const views=['home','chat','games','profile','play'];

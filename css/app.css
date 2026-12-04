@@ -904,3 +904,5 @@ html.fx .lit::before,html.fx .lit::after{opacity:1}
   .pcard p{font-size:14px;line-height:1.45;margin-top:4px}
   .pcard #pOut{grid-column:1/-1;width:100%}
 }
+
+.prose .tnew{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--brand) 12%,transparent);border:1px solid color-mix(in srgb,var(--brand) 35%,transparent);font-size:14px;line-height:1.5}

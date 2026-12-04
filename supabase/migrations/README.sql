@@ -1,0 +1,1 @@
+-- Applied to the live project on 4 December 2026 as migrations locker_admin_message_log and locker_accept_terms (see the Supabase migrations list).
