@@ -34,9 +34,9 @@ Existing users are asked to agree again the next time they open Locker.
 
 ## Locker AI (4 December 2026)
 
-A study buddy chatbot in its own **AI** tab, powered by Claude through the `locker-ai` edge function (`supabase/functions/locker-ai`). The key never reaches the browser.
+A study buddy chatbot in its own **AI** tab, powered by Google Gemini through the `locker-ai` edge function (`supabase/functions/locker-ai`). The key never reaches the browser.
 
-**To switch it on:** in Supabase, go to Edge Functions → Secrets and add `ANTHROPIC_API_KEY`. It connects by itself. Optional secret `AI_MODEL` picks a different Claude model (default `claude-opus-5-5`).
+**Connection:** it runs on Google Gemini. The key lives in the Supabase Vault as `gemini_api_key` (read only by the `locker-ai` function through `locker_ai_key()`); a `GEMINI_API_KEY` Edge Function secret, if added, takes priority. Optional secret `AI_MODEL` sets the models as a comma-separated list tried in order when one is busy (default `gemini-3.5-flash,gemini-3.5-flash-lite`).
 
 - Six modes: Chat, Homework help (guides rather than giving answers), Quiz me (interactive quizzes with a score), Flashcards (flip cards), Writing coach and Explain simply.
 - Knows the pupil's year and country, so it uses S1–S6 / National 5 / Highers in Scotland, KS3 / GCSE / A-level elsewhere.

@@ -302,7 +302,7 @@ function redraw() { if (redrawT) return; redrawT = requestAnimationFrame(() => {
 /* ---------- media ---------- */
 /* ---------- site controls ---------- */
 const SC_FIELDS = { notice: ['notice_on', 'notice_text', 'notice_tone'], maintenance: ['maintenance_on', 'maintenance_text'], lockdown: ['lockdown_on', 'lockdown_text'], signups: ['signups_paused', 'signups_text'], idle: ['idle_on', 'idle_hours'], ai: ['ai_on', 'ai_daily'] };
-function aiStatsHtml() { const a = S.ai; if (!a) return '<span class="mut">Checking…</span>'; return `<div><small>Connection</small><b>${a.ready ? 'Connected' : 'Not connected'}</b></div><div><small>Messages today</small><b>${a.msgs.toLocaleString('en-GB')}</b></div><div><small>People today</small><b>${a.people.toLocaleString('en-GB')}</b></div>` + (a.ready ? '' : `<p class="mut" style="grid-column:1/-1;margin:4px 0 0">To connect it, add a secret named <b>ANTHROPIC_API_KEY</b> in Supabase under Edge Functions, then Secrets. It switches on by itself.</p>`) }
+function aiStatsHtml() { const a = S.ai; if (!a) return '<span class="mut">Checking…</span>'; return `<div><small>Connection</small><b>${a.ready ? 'Connected' : 'Not connected'}</b></div><div><small>Messages today</small><b>${a.msgs.toLocaleString('en-GB')}</b></div><div><small>People today</small><b>${a.people.toLocaleString('en-GB')}</b></div>` + (a.ready ? '' : `<p class="mut" style="grid-column:1/-1;margin:4px 0 0">To connect it, add a secret named <b>GEMINI_API_KEY</b> in Supabase under Edge Functions, then Secrets. It switches on by itself.</p>`) }
 async function loadAiStats() {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
   const a = { ready: false, msgs: 0, people: 0 };

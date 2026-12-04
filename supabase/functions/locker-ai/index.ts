@@ -1,11 +1,11 @@
-// Locker AI: a study buddy chatbot for UK secondary pupils, powered by Claude.
-// It connects by itself once ANTHROPIC_API_KEY is added under Supabase > Edge Functions > Secrets.
-// Optional secret AI_MODEL picks a different Claude model (default claude-opus-5-5).
+// Locker AI: a study buddy chatbot for UK secondary pupils, powered by Google Gemini.
+// The key is read from the GEMINI_API_KEY secret (Supabase > Edge Functions > Secrets) or, failing that,
+// from the Supabase Vault secret named gemini_api_key. Optional secret AI_MODEL picks the model(s):
+// a comma-separated list, tried in order when one is busy (default gemini-3.5-flash, then gemini-3.5-flash-lite).
 // The browser never sees the key: it sends the pupil's message here, this function checks who they are,
 // their daily limit and the site switches, reads the conversation from the database (so nobody can
-// forge earlier turns), streams Claude's reply back and saves it.
+// forge earlier turns), streams Gemini's reply back and saves it.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
-import Anthropic from "npm:@anthropic-ai/sdk@1.17.0";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -15,17 +15,16 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const MODEL = Deno.env.get("AI_MODEL") || "claude-opus-5-5";
-// Models that accept server-side refusal fallbacks.
-const FALLBACK_MODELS = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"];
+const MODELS = (Deno.env.get("AI_MODEL") || "gemini-3.5-flash,gemini-3.5-flash-lite")
+  .split(",").map((m) => m.trim()).filter(Boolean);
+const GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/";
 const MODES = ["chat", "homework", "quiz", "cards", "writing", "explain"] as const;
 type Mode = typeof MODES[number];
-const EFFORT: Record<Mode, "low" | "medium"> = { chat: "low", explain: "low", cards: "low", quiz: "medium", homework: "medium", writing: "medium" };
 const UUID = /^[0-9a-f-]{36}$/;
 const BUCKET = "locker-ai";
 const MAX_TEXT = 4000;
 const MAX_IMAGE = 2_500_000; // bytes after decoding
-const HISTORY = 40; // messages of history sent to Claude
+const HISTORY = 40; // messages of history sent to the model
 const IMAGE_TURNS = 3; // photos are re-sent for the most recent few user turns only
 
 const sbAdmin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -115,6 +114,17 @@ function bytesToB64(bytes: Uint8Array) {
   return btoa(s);
 }
 
+// The key: the GEMINI_API_KEY secret first, then the Vault (cached for a few minutes).
+let vaultKey: { v: string; at: number } | null = null;
+async function apiKey() {
+  const env = Deno.env.get("GEMINI_API_KEY");
+  if (env) return env;
+  if (vaultKey && Date.now() - vaultKey.at < 300_000) return vaultKey.v;
+  const { data } = await sbAdmin.rpc("locker_ai_key");
+  vaultKey = { v: typeof data === "string" ? data : "", at: Date.now() };
+  return vaultKey.v;
+}
+
 async function whoIs(req: Request) {
   const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return null;
@@ -160,6 +170,8 @@ async function bumpUsage(uid: string, msgs: number, tin: number, tout: number) {
 }
 
 type Row = { id: number; role: "user" | "assistant"; content: string; image_path: string | null };
+type Part = { text: string } | { inlineData: { mimeType: string; data: string } };
+type Content = { role: "user" | "model"; parts: Part[] };
 
 async function buildHistory(chatId: string) {
   const { data } = await sbAdmin.from("locker_ai_messages").select("id,role,content,image_path")
@@ -168,27 +180,29 @@ async function buildHistory(chatId: string) {
   // only re-send photos for the latest few user turns
   const userTurns = rows.filter((r) => r.role === "user");
   const withImage = new Set(userTurns.slice(-IMAGE_TURNS).filter((r) => r.image_path).map((r) => r.id));
-  const msgs: Anthropic.Beta.BetaMessageParam[] = [];
+  const msgs: Content[] = [];
   for (const r of rows) {
-    const blocks: Anthropic.Beta.BetaContentBlockParam[] = [];
+    const parts: Part[] = [];
     if (r.image_path && withImage.has(r.id)) {
       const { data: file } = await sbAdmin.storage.from(BUCKET).download(r.image_path);
-      if (file) {
-        const type = (file.type || "image/jpeg") as "image/jpeg" | "image/png" | "image/webp";
-        blocks.push({ type: "image", source: { type: "base64", media_type: type, data: bytesToB64(new Uint8Array(await file.arrayBuffer())) } });
-      }
+      if (file) parts.push({ inlineData: { mimeType: file.type || "image/jpeg", data: bytesToB64(new Uint8Array(await file.arrayBuffer())) } });
     } else if (r.image_path) {
-      blocks.push({ type: "text", text: "[The pupil shared a photo here earlier.]" });
+      parts.push({ text: "[The pupil shared a photo here earlier.]" });
     }
-    const text = r.content.trim() || (r.role === "user" ? "(See the photo.)" : "(No reply.)");
-    blocks.push({ type: "text", text });
+    parts.push({ text: r.content.trim() || (r.role === "user" ? "(See the photo.)" : "(No reply.)") });
+    const role = r.role === "assistant" ? "model" : "user";
     const last = msgs[msgs.length - 1];
-    if (last && last.role === r.role) (last.content as Anthropic.Beta.BetaContentBlockParam[]).push(...blocks);
-    else msgs.push({ role: r.role, content: blocks });
+    if (last && last.role === role) last.parts.push(...parts);
+    else msgs.push({ role, parts });
   }
   while (msgs.length && msgs[0].role !== "user") msgs.shift();
   return msgs;
 }
+
+// Kept on for a school audience. Newer Gemini models default to no blocking.
+const SAFETY = ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"]
+  .map((category) => ({ category, threshold: "BLOCK_MEDIUM_AND_ABOVE" }));
+const BLOCKED = ["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "IMAGE_SAFETY"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -200,7 +214,8 @@ Deno.serve(async (req) => {
   if (!user) return json({ error: "Please log in again." }, 401);
   const ctx = await context(user.id);
   if (ctx.banned) return json({ error: "This account can’t use Locker AI." }, 403);
-  const ready = !!Deno.env.get("ANTHROPIC_API_KEY");
+  const key = await apiKey();
+  const ready = !!key;
   const action = String(body.action ?? "send");
 
   if (action === "status") {
@@ -279,26 +294,15 @@ Deno.serve(async (req) => {
   const first = String(ctx.profile.name ?? "").split(/\s+/)[0].slice(0, 30);
   const about = `About this pupil: their first name is ${first || "unknown"} and they're in ${year || "secondary school"}.${ageFor(year)} ${NATION[nation]} Today is ${new Date().toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", year: "numeric" })}.\n\n${MODE_PROMPT[mode]}`;
 
-  const client = new Anthropic();
-  const params: Anthropic.Beta.MessageCreateParamsStreaming = {
-    model: MODEL,
-    max_tokens: 16000,
-    system: [
-      { type: "text", text: BASE_PROMPT, cache_control: { type: "ephemeral" } },
-      { type: "text", text: about },
-    ],
-    messages,
-    thinking: { type: "adaptive", display: "summarized" },
-    output_config: { effort: EFFORT[mode] },
-    stream: true,
-  };
-  if (FALLBACK_MODELS.includes(MODEL)) {
-    params.betas = ["server-side-fallback-2026-07-01"];
-    params.fallbacks = "default";
-  }
+  const request = JSON.stringify({
+    systemInstruction: { parts: [{ text: BASE_PROMPT }, { text: about }] },
+    contents: messages,
+    safetySettings: SAFETY,
+    generationConfig: { maxOutputTokens: 16000, thinkingConfig: { includeThoughts: true } },
+  });
 
   const enc = new TextEncoder();
-  let stream: ReturnType<typeof client.beta.messages.stream> | null = null;
+  const abort = new AbortController();
   let cancelled = false;
   const startedAt = Date.now();
 
@@ -311,34 +315,81 @@ Deno.serve(async (req) => {
       let thinkMs = 0;
       let stop: string | null = null;
       let tin = 0, tout = 0;
+      let model = MODELS[0];
       try {
-        stream = client.beta.messages.stream(params);
-        for await (const ev of stream) {
-          if (cancelled) break;
-          if (ev.type === "content_block_delta") {
-            if (ev.delta.type === "text_delta") {
-              if (!thinkMs) thinkMs = Date.now() - startedAt;
-              reply += ev.delta.text;
-              send({ t: "text", d: ev.delta.text });
-            } else if (ev.delta.type === "thinking_delta") {
-              thought += ev.delta.thinking;
-              send({ t: "think", d: ev.delta.thinking });
+        // open the stream, moving to the next model if one is busy
+        let res: Response | null = null;
+        let detail = "";
+        for (const m of MODELS) {
+          model = m;
+          // give each model 15 seconds to start answering before trying the next one
+          const attempt = new AbortController();
+          const onStop = () => attempt.abort();
+          abort.signal.addEventListener("abort", onStop);
+          const timer = setTimeout(() => attempt.abort(), 15_000);
+          try {
+            res = await fetch(`${GEMINI}${encodeURIComponent(m)}:streamGenerateContent?alt=sse`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+              body: request,
+              signal: attempt.signal,
+            });
+          } catch (e) {
+            if (cancelled) throw e;
+            console.error("locker-ai", m, "no answer in time");
+            res = null;
+            continue;
+          } finally {
+            clearTimeout(timer);
+          }
+          if (res.ok) break;
+          detail = (await res.text()).slice(0, 300);
+          console.error("locker-ai", m, res.status, detail);
+          if (![429, 500, 503, 504, 404].includes(res.status)) break;
+        }
+        if (!res || !res.ok) {
+          const st = res?.status ?? 503;
+          throw Object.assign(new Error(detail), { status: st, keyBad: /API key|API_KEY|permission|PERMISSION_DENIED/i.test(detail) });
+        }
+        const rd = res.body!.getReader();
+        abort.signal.addEventListener("abort", () => { rd.cancel().catch(() => {}); });
+        const dec = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const { value, done } = await rd.read();
+          if (done || cancelled) break;
+          buf += dec.decode(value, { stream: true });
+          let n;
+          while ((n = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, n).trim();
+            buf = buf.slice(n + 1);
+            if (!line.startsWith("data:")) continue;
+            let ev: any;
+            try { ev = JSON.parse(line.slice(5)); } catch { continue; }
+            if (ev.promptFeedback?.blockReason) stop = "refusal";
+            const cand = ev.candidates?.[0];
+            for (const p of cand?.content?.parts ?? []) {
+              if (typeof p.text !== "string" || !p.text) continue;
+              if (p.thought) { thought += p.text; send({ t: "think", d: p.text }); }
+              else { if (!thinkMs) thinkMs = Date.now() - startedAt; reply += p.text; send({ t: "text", d: p.text }); }
+            }
+            const fr = cand?.finishReason;
+            if (fr === "MAX_TOKENS") stop = "max_tokens";
+            else if (BLOCKED.includes(fr)) stop = "refusal";
+            else if (fr && !stop) stop = "end_turn";
+            if (ev.usageMetadata) {
+              tin = ev.usageMetadata.promptTokenCount ?? tin;
+              tout = (ev.usageMetadata.candidatesTokenCount ?? 0) + (ev.usageMetadata.thoughtsTokenCount ?? 0) || tout;
             }
           }
         }
-        if (!cancelled) {
-          const final = await stream.finalMessage();
-          stop = final.stop_reason ?? null;
-          tin = (final.usage?.input_tokens ?? 0) + (final.usage?.cache_read_input_tokens ?? 0) + (final.usage?.cache_creation_input_tokens ?? 0);
-          tout = final.usage?.output_tokens ?? 0;
-        }
-      } catch (e) {
-        if (!cancelled) {
+      } catch (e: any) {
+        if (!cancelled && e?.name !== "AbortError") {
           let msg = "Locker AI couldn’t answer just now. Try again in a moment.";
-          if (e instanceof Anthropic.AuthenticationError) msg = "Locker AI’s key isn’t working. An admin needs to check it.";
-          else if (e instanceof Anthropic.RateLimitError) msg = "Locker AI is really busy. Try again in a minute.";
-          else if (e instanceof Anthropic.APIError && e.status === 529) msg = "Locker AI is overloaded right now. Try again in a minute.";
-          console.error("locker-ai", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : String(e));
+          if (e?.keyBad || e?.status === 401 || e?.status === 403) msg = "Locker AI’s key isn’t working. An admin needs to check it.";
+          else if (e?.status === 429) msg = "Locker AI is really busy. Try again in a minute.";
+          else if (e?.status === 503 || e?.status === 500) msg = "Locker AI is overloaded right now. Try again in a minute.";
+          if (!e?.status) console.error("locker-ai", String(e));
           send({ t: "error", msg });
         }
       }
@@ -347,7 +398,7 @@ Deno.serve(async (req) => {
         send({ t: "replace", d: reply });
       }
       if (reply.trim()) {
-        const meta: Record<string, unknown> = { model: MODEL, mode, ms: Date.now() - startedAt };
+        const meta: Record<string, unknown> = { model, mode, ms: Date.now() - startedAt };
         if (thought) { meta.thought = thought.slice(0, 4000); meta.think_ms = thinkMs; }
         if (cancelled) meta.stopped = true;
         if (stop === "max_tokens") meta.cut = true;
@@ -362,7 +413,7 @@ Deno.serve(async (req) => {
     },
     cancel() {
       cancelled = true;
-      try { stream?.abort(); } catch { /* already finished */ }
+      try { abort.abort(); } catch { /* already finished */ }
     },
   });
 

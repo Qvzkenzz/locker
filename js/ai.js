@@ -1,4 +1,4 @@
-/* Locker AI: the study buddy chat. Talks to the locker-ai edge function, which holds the Claude key. */
+/* Locker AI: the study buddy chat. Talks to the locker-ai edge function, which holds the Gemini key. */
 (()=>{
 const A=window.LockerApp;if(!A||!A.sb)return;
 const {sb,CFG,esc,toast,ask,promptText}=A;
