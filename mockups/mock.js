@@ -22,6 +22,10 @@
     ['.s1-tab', '.s1-tind', 'a'],
     ['.n-tabs', '.n-ind', 'a'],
     ['.b-nav', '.b-ind', 'a'],
+    ['.n-tab', '.n-tind', 'a'],
+    ['.b-tab', '.b-tind', 'a'],
+    ['.i-nav', '.i-ind', 'a'],
+    ['.i-tab', '.i-tind', 'a'],
   ];
   function place(wrap, instant) {
     const cfg = IND.find(c => wrap.matches(c[0]));
@@ -66,11 +70,10 @@
     tag.textContent = sec.dataset.tag || '';
     document.title = `Locker · ${sec.dataset.name} · home mockup`;
     $$('.rv', sec).forEach((el, i) => { el.classList.remove('in'); el.style.setProperty('--i', Math.min(i, 12)); });
-    const bg = getComputedStyle(sec).backgroundColor;
-    document.body.style.backgroundColor = bg;
-    meta.setAttribute('content', bg);
+    meta.setAttribute('content', '#0B0B0C');   // the switcher bar at the top
     if (location.hash !== '#' + n) history.replaceState(null, '', '#' + n);
-    if (changed && !first) window.scrollTo(0, 0);
+    if (window.LGX) LGX.show(sec, first);
+    else if (changed && !first) window.scrollTo(0, 0);
     requestAnimationFrame(() => {
       placeAll(true);
       place($('.mk-sw'), first);
@@ -99,6 +102,7 @@
     bar.classList.toggle('stuck', large.getBoundingClientRect().bottom <= limit + 2);
   }
   addEventListener('scroll', updateBar, { passive: true });
+  window.MK = { updateBar, placeAll };
 
   /* ---------- Night: typed suggestions in the AI box ---------- */
   const typer = $('.n-type');
@@ -141,7 +145,7 @@
   let raf = 0;
   addEventListener('resize', () => {
     cancelAnimationFrame(raf);
-    raf = requestAnimationFrame(() => { placeAll(true); updateBar(); });
+    raf = requestAnimationFrame(() => { placeAll(true); updateBar(); if (window.LGX) LGX.layout(); });
   });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => placeAll(true));
 
