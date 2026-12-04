@@ -1,6 +1,6 @@
 /* Locker motion layer.
    GSAP (+ ScrollTrigger, SplitText) for choreography, Lenis for smooth scrolling, and plain-JS ports of
-   React Bits effects: DotGrid (WebGL), SpotlightCard, Magnet, ClickSpark, RotatingText and TiltedCard.
+   React Bits effects: DotGrid (WebGL), SpotlightCard, Magnet, RotatingText and TiltedCard.
    Everything here is optional polish: if a library fails to load, or the person prefers reduced motion,
    app.js keeps working exactly as before. */
 (()=>{
@@ -163,7 +163,6 @@ FX.authIntro=()=>{
   tl.from('.hero .logo',{y:-16,opacity:0,duration:.9})
     .from('.hero h1 .w>i',{yPercent:115,rotate:4,duration:1.15,stagger:.07},.1)
     .from('.hero .lede',{y:16,opacity:0,filter:'blur(8px)',duration:1},.45)
-    .from('.hero .feats>*',{y:14,opacity:0,duration:.8,stagger:.07},.6)
     .from('.fcard',{y:30,opacity:0,scale:.98,filter:'blur(10px)',duration:1.1,clearProps:'filter,transform'},.2);
 };
 
@@ -245,21 +244,6 @@ if(fine&&!reduce){
     if(c){const r=c.getBoundingClientRect(),nx=(e.clientX-r.left)/r.width-.5,ny=(e.clientY-r.top)/r.height-.5;tilted=c;
       G.to(c,{rotationY:nx*9,rotationX:-ny*9,y:-6,transformPerspective:900,duration:.6,ease:'power3.out',overwrite:'auto'})}
   },{passive:true});
-}
-
-/* ---------------- React Bits · ClickSpark ---------------- */
-if(!reduce){
-  const cv=document.createElement('canvas');cv.className='sparks';cv.setAttribute('aria-hidden','true');document.body.append(cv);
-  const x=cv.getContext('2d');let bursts=[],raf=0,dpr=1;
-  const fit=()=>{dpr=Math.min(devicePixelRatio||1,2);cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;x.setTransform(dpr,0,0,dpr,0,0)};fit();addEventListener('resize',fit);
-  const SPARK='.btn,.send,.nav,.hmg,.gcard,.hmun,.cic,.hmbtn,.themebtn,.seg button,.ctabs button,.ptabs button,.chip,.tgl,.po';
-  const tick=now=>{x.clearRect(0,0,innerWidth,innerHeight);
-    bursts=bursts.filter(b=>{const p=(now-b.t)/420;if(p>=1)return false;const e=1-Math.pow(1-p,3);x.strokeStyle=b.c;x.lineWidth=2;x.lineCap='round';x.globalAlpha=1-p*.6;
-      for(let i=0;i<8;i++){const a=i/8*Math.PI*2+b.r,d=e*26+6,len=10*(1-e);x.beginPath();x.moveTo(b.x+Math.cos(a)*d,b.y+Math.sin(a)*d);x.lineTo(b.x+Math.cos(a)*(d+len),b.y+Math.sin(a)*(d+len));x.stroke()}
-      return true});
-    x.globalAlpha=1;raf=bursts.length?requestAnimationFrame(tick):0};
-  addEventListener('pointerdown',e=>{const t=e.target.closest&&e.target.closest(SPARK);if(!t||t.disabled)return;
-    bursts.push({x:e.clientX,y:e.clientY,t:performance.now(),r:Math.random()*.8,c:css('--spark')||'#3155f6'});if(bursts.length>12)bursts.shift();if(!raf)raf=requestAnimationFrame(tick)},{passive:true});
 }
 
 /* ---------------- small press feedback on the nav pill ---------------- */

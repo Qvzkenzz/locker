@@ -5,13 +5,13 @@
    COLOUR and TYPE: ink on paper greys, accent #3155f6 (Midnight: #8fb0ff); Geist + Geist Mono
    LAYOUT: split sign-in screen; floating sidebar app shell that becomes a floating pill bar on phones */
 :root{color-scheme:light;--bg:#f5f5f6;--ink:#0a0a0b;--mut:#6b6b73;--line:#e5e5e8;--soft:#efeff1;--card:#fff;--e:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);
-  --brand:#3155f6;--brandInk:#fff;--spot:#3155f6;--spark:#3155f6;--dot-base:#cfcfd6;--dot-active:#3155f6;
+  --brand:#3155f6;--brandInk:#fff;--spot:#3155f6;--dot-base:#cfcfd6;--dot-active:#3155f6;
   --sh1:0 1px 2px rgba(16,16,24,.04),0 1px 1px rgba(16,16,24,.02);--sh2:0 1px 2px rgba(16,16,24,.04),0 18px 40px -22px rgba(20,24,60,.22);--sh3:0 2px 4px rgba(16,16,24,.04),0 40px 80px -30px rgba(20,24,60,.32)}
 :root[data-theme]{color-scheme:light}
 :root{--ac:var(--ink);--acInk:var(--bg)}
 /* Midnight: the dark look */
 :root[data-theme="dark"]{color-scheme:dark;--bg:#09090b;--ink:#f4f4f5;--mut:#a1a1aa;--line:#24242a;--soft:#1a1a1f;--card:#121215;--ac:#8fb0ff;--acInk:#0b0b0d;
-  --brand:#8fb0ff;--brandInk:#0b0b0d;--spot:#a9c1ff;--spark:#8fb0ff;--dot-base:#2c2c34;--dot-active:#8fb0ff;
+  --brand:#8fb0ff;--brandInk:#0b0b0d;--spot:#a9c1ff;--dot-base:#2c2c34;--dot-active:#8fb0ff;
   --sh1:0 1px 0 rgba(255,255,255,.03) inset;--sh2:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -22px #000;--sh3:0 1px 0 rgba(255,255,255,.05) inset,0 40px 80px -30px #000}
 :root[data-theme="dark"] body{background:var(--bg)}
 html.theming,html.theming *,html.theming *::before,html.theming *::after{transition:background-color .45s var(--e),color .45s var(--e),border-color .45s var(--e)!important}
@@ -63,13 +63,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .rot .rc{display:inline-block;will-change:transform}
 .hero h1 .l2 i{background:linear-gradient(105deg,color-mix(in srgb,var(--ink) 34%,var(--bg)) 40%,var(--ink) 50%,color-mix(in srgb,var(--ink) 34%,var(--bg)) 60%) 0 0/260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 6s linear infinite}
 @keyframes shine{from{background-position:130% 0}to{background-position:-130% 0}}
-.eyebrow{display:inline-flex;align-items:center;gap:10px;margin:0 0 22px;padding:6px 14px 6px 10px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--card) 70%,transparent);backdrop-filter:blur(10px);font-size:13px;font-weight:500;color:var(--mut)}
-.pulse{width:8px;height:8px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 60%,transparent);animation:pulse2 2s infinite}
-@keyframes pulse2{70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
 .hero .lede{color:var(--mut);max-width:38ch;margin:22px 0 0;font-size:17px}
-.feats{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 0;padding:0}
-.feats li{display:inline-flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--card) 75%,transparent);backdrop-filter:blur(10px);font-size:14px;font-weight:500}
-.feats svg.i{width:18px;height:18px;color:var(--brand)}
 @keyframes rise{from{transform:translateY(105%)}}
 @keyframes fade{from{opacity:0}}
 .logo{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;letter-spacing:-.02em}
@@ -361,8 +355,6 @@ canvas.gc{width:100%;max-width:440px;aspect-ratio:1;border-radius:16px;border:1p
   .hero{gap:28px;padding:22px 20px 8px}
   .hero h1{font-size:clamp(46px,13vw,64px)}
   .hero .lede{font-size:16px;margin-top:16px}
-  .feats{margin-top:18px}.feats li{font-size:13px;padding:6px 12px 6px 8px}
-  .eyebrow{margin-bottom:16px;font-size:12px}
   .formside{place-items:start center;padding:8px 14px 28px}
   .fcard{border-radius:24px}
   #app{grid-template-columns:1fr}
@@ -884,8 +876,6 @@ html.fx .hmside{isolation:isolate}
 html.fx :is(.spot,.tile,.hmg,.hmun,.hmside,.panel,.pcard,.fcard,.attach button,.ginv button,.inv,.poll)::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .45s;background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--spot) 10%,transparent),transparent 70%)}
 html.fx :is(.spot,.tile,.hmg,.hmun,.hmside,.panel,.pcard,.fcard,.attach button,.ginv button,.inv,.poll)::after{content:"";position:absolute;inset:-1px;z-index:3;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .45s;padding:1px;background:radial-gradient(200px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--spot) 70%,transparent),transparent 70%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 html.fx .lit::before,html.fx .lit::after{opacity:1}
-/* React Bits · ClickSpark canvas */
-.sparks{position:fixed;inset:0;width:100vw;height:100vh;z-index:300;pointer-events:none}
 /* React Bits · GradualBlur under the phone pill bar */
 .gblur{display:none}
 @media(max-width:860px){
@@ -895,4 +885,22 @@ html.fx .lit::before,html.fx .lit::after{opacity:1}
   #app.full .gblur{display:none}
   .side{box-shadow:0 18px 40px -16px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.5) inset}
 }
-@media(prefers-reduced-motion:reduce){.hero h1 .l2 i,.pulse{animation:none}}
+@media(prefers-reduced-motion:reduce){.hero h1 .l2 i{animation:none}}
+
+/* ---------- admin people list: details get the full width, actions sit underneath ---------- */
+#aList .rq{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px 14px}
+#aList .rq small,#aList .rq b{white-space:normal;overflow-wrap:anywhere}
+#aList .uacts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+@media(max-width:900px){
+  #aList .rq{grid-template-columns:auto minmax(0,1fr);align-items:start;padding:14px 2px}
+  #aList .uacts{grid-column:2/-1;justify-content:flex-start}
+}
+/* ---------- profile header on phones ---------- */
+@media(max-width:600px){
+  .pcard{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;padding:20px;align-items:center}
+  .pcard .avbtn .av{width:64px;height:64px;font-size:22px}
+  .pcard h2{font-size:24px;line-height:1.15;overflow-wrap:anywhere}
+  .pcard h2 .badge{margin:4px 0 0 0}
+  .pcard p{font-size:14px;line-height:1.45;margin-top:4px}
+  .pcard #pOut{grid-column:1/-1;width:100%}
+}
