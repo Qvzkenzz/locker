@@ -56,9 +56,20 @@
       "permanent": false
     },
     {
+      "source": "/admin/",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/admin/index.html",
+      "destination": "/",
+      "permanent": false
+    },
+    {
       "source": "/admin/:path*",
       "destination": "/",
       "permanent": false
     }
-  ]
+  ],
+  "trailingSlash": false
 }
