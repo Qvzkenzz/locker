@@ -15,7 +15,7 @@ function ask(title,msg,ok='Confirm'){return new Promise(r=>{const d=document.cre
 const initials=n=>n.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()||'?';
 
 /* ---------- dot grid hero ---------- */
-(()=>{const c=$('#dots'),x=c.getContext('2d');let W,H,mx=-999,my=-999,t=0,run=true;
+(()=>{const c=$('#dots');if(window.FX&&FX.dotGrid&&FX.dotGrid(c))return;const x=c.getContext('2d');let W,H,mx=-999,my=-999,t=0,run=true;
   const fit=()=>{const r=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*r;c.height=H*r;x.setTransform(r,0,0,r,0,0)};
   new ResizeObserver(fit).observe(c);
   c.parentElement.addEventListener('pointermove',e=>{const b=c.getBoundingClientRect();mx=e.clientX-b.left;my=e.clientY-b.top});
@@ -191,6 +191,7 @@ async function loadMe(animate){
 function enter(animate){
   const swap=()=>{document.body.classList.remove('boot');$('#auth').style.display='none';$('#app').classList.add('show');window.__stopDots();fillMe();go(location.hash.slice(1)||'home');setTimeout(()=>chatInit(),200)};
   if(!animate)return swap();
+  if(window.FX&&FX.unlock){if(FX.stopRotate)FX.stopRotate();return FX.unlock(swap)}
   const w=$('#wipe');w.classList.remove('go');void w.offsetWidth;w.classList.add('go');setTimeout(swap,500);setTimeout(()=>w.classList.remove('go'),1150);
 }
 async function logOut(){
@@ -237,13 +238,13 @@ function go(v){
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   const btn=$(`.nav[data-v="${v==='play'?'games':v}"]`);$$('.nav').forEach(n=>n.classList.toggle('on',n===btn));
   $('#app').classList.toggle('full',v==='play'||v==='chat');
-  $('#navpill').style.transform=`translateY(${btn.offsetTop}px)`;$('#navpill').style.top='0';
+  if(window.FX&&FX.navPill){$('#navpill').style.top='0';FX.navPill($('#navpill'),btn.offsetTop)}else{$('#navpill').style.transform=`translateY(${btn.offsetTop}px)`;$('#navpill').style.top='0'}
   if(v!=='play'&&$('#pFrame').innerHTML){if(onlineGameActive())showGameBar();else closeGame()}if(v==='play')hideGameBar();
   if(v==='play'&&!curParty)v='games';
   ({home:renderHome,chat:renderChat,games:showGameList,profile:renderProfile,play:renderPlay})[v]();
   if(v==='chat'&&curRoom)markRead(curRoom.k);if(typeof navBadge==='function')navBadge();
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
-  window.scrollTo({top:0});
+  if(window.FX&&FX.view)FX.view(v);else window.scrollTo({top:0});
 }
 $$('.nav').forEach(n=>n.onclick=()=>go(n.dataset.v));
 addEventListener('hashchange',()=>{if(user)go(location.hash.slice(1))});
@@ -260,7 +261,7 @@ function renderHome(){
   $('#v-home').innerHTML=`
     <header class="hmtop"><span class="logo hmlogo"><b></b>Locker</span>
       <div class="hmacts"><button class="hmbtn" data-go="profile" data-notif aria-label="Notification settings">${ico('bell')}</button><button class="hmme" data-go="profile" aria-label="Your profile">${avatar(me)}</button></div></header>
-    <div class="hmhi"><p>${hi} · ${esc(user.year)} · ${esc(user.school)}</p><h1>Hey ${first}</h1></div>
+    <div class="hmhi"><p>${hi} · ${esc(user.year)} · ${esc(user.school)}</p><h1>Hey <span class="nm">${first}</span></h1></div>
     <div class="hmgrid">
       <div class="hmmain">
         <div id="hmStories" class="hmstories"></div>
@@ -1182,7 +1183,7 @@ let themePref=store.get('locker:theme','light');
 const darkMQ=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(animate){const d=themePref==='dark'||(themePref==='system'&&darkMQ.matches),root=document.documentElement;
   if(animate){root.classList.add('theming');clearTimeout(applyTheme.t);applyTheme.t=setTimeout(()=>root.classList.remove('theming'),650)}
-  root.dataset.theme=d?'dark':'light';window.__dotInk=d?'244,244,245':'0,0,0';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#0b0b0d':'#ffffff';
+  root.dataset.theme=d?'dark':'light';window.__dotInk=d?'244,244,245':'0,0,0';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#09090b':'#f5f5f6';
   const q=$('#themeQuick');if(q){q.innerHTML=ico(d?'sun':'moon');q.setAttribute('aria-label',d?'Switch to light mode':'Switch to dark mode')}
   $$('#pTheme [data-th]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.th===themePref))}
 function setTheme(p){themePref=p;store.set('locker:theme',p);applyTheme(true)}

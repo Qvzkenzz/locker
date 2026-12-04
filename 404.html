@@ -1,4 +1,13 @@
 <!DOCTYPE html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found – Locker</title><link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;background:#fff;color:#000;text-align:center;padding:24px}h1{font-size:40px;letter-spacing:-.03em;margin:0 0 8px}p{color:#6b6b6b;margin:0 0 24px}a{display:inline-flex;align-items:center;min-height:46px;padding:0 22px;border-radius:12px;background:#000;color:#fff;text-decoration:none;font-weight:500}</style></head>
-<body><div><h1>Nothing in this locker</h1><p>That page doesn’t exist.</p><a href="/">Go to Locker</a></div></body></html>
+<style>
+:root{--bg:#f5f5f6;--ink:#0a0a0b;--mut:#6b6b73;--brand:#3155f6;--dot:#cfcfd6}
+@media(prefers-color-scheme:dark){:root{--bg:#09090b;--ink:#f4f4f5;--mut:#a1a1aa;--brand:#8fb0ff;--dot:#2c2c34}}
+body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 system-ui,sans-serif;color:var(--ink);text-align:center;padding:24px;box-sizing:border-box;
+  background:radial-gradient(var(--dot) 1.4px,transparent 1.8px) 0 0/22px 22px,radial-gradient(50% 45% at 50% 100%,color-mix(in srgb,var(--brand) 16%,transparent),transparent 70%),var(--bg)}
+svg{width:64px;height:64px;fill:none;stroke:var(--brand);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;margin-bottom:18px}
+h1{font-size:clamp(36px,7vw,56px);letter-spacing:-.05em;line-height:1;margin:0 0 10px}p{color:var(--mut);margin:0 0 26px}
+a{display:inline-flex;align-items:center;min-height:50px;padding:0 24px;border-radius:14px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:500;box-shadow:0 10px 24px -12px rgba(0,0,0,.55);transition:transform .3s}
+a:hover{transform:translateY(-2px)}
+</style></head>
+<body><div><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M20 30v-8a12 12 0 0 1 24 0v8"/><rect x="12" y="30" width="40" height="26" rx="8"/><circle cx="32" cy="43" r="3.5" fill="currentColor" stroke="none" style="color:var(--brand)"/></svg><h1>Nothing in this locker</h1><p>That page doesn’t exist.</p><a href="/">Go to Locker</a></div></body></html>
