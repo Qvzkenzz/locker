@@ -30,19 +30,34 @@ const initials=n=>n.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpper
 })();
 
 /* ---------- school search ---------- */
-const SCHOOLS=(window.SCHOOLS_RAW||'').split('\n').map(l=>{const [n,p,s]=l.split('|');return {n,p,s:s==='1',k:n.toLowerCase()}});
-const schoolSet=new Set(SCHOOLS.map(x=>x.n));
-function findSchools(q){q=q.toLowerCase().trim();if(!q)return [];const w=q.split(/\s+/);
-  return SCHOOLS.filter(x=>w.every(t=>x.k.includes(t)||x.p.toLowerCase().includes(t))).map(x=>({x,r:(x.k.startsWith(q)?0:x.k.includes(q)?1:2)+(x.s?0:3)})).sort((a,b)=>a.r-b.r||a.x.k.localeCompare(b.x.k)).slice(0,8).map(o=>o.x)}
+const NATIONS={S:'Scotland',E:'England',W:'Wales',N:'Northern Ireland'};
+const YEARS_BY={S:['S1','S2','S3','S4','S5','S6'],E:['Year 7','Year 8','Year 9','Year 10','Year 11','Year 12','Year 13'],N:['Year 8','Year 9','Year 10','Year 11','Year 12','Year 13','Year 14']};YEARS_BY.W=YEARS_BY.E;
+const mkSchool=l=>{const [n,p,s,c]=l.split('|');return {n,p:p||'',s:s==='1'?1:s==='2'?2:0,c:NATIONS[c]?c:'S',k:n.toLowerCase(),pk:(p||'').toLowerCase()}};
+const SCHOOLS=(window.SCHOOLS_RAW||'').split('\n').filter(Boolean).map(mkSchool);
+const schoolSet=new Set(),schoolNat=new Map();
+const indexSchools=list=>list.forEach(x=>{schoolSet.add(x.n);(schoolNat.get(x.n)||schoolNat.set(x.n,new Set()).get(x.n)).add(x.c)});indexSchools(SCHOOLS);
+// the rest of the UK (England, Wales, Northern Ireland) loads on demand from the official lists Locker keeps in storage
+let ukSchools=null;
+function loadUK(){if(ukSchools)return ukSchools;const C=window.LOCKER_CONFIG||{};if(!C.url)return Promise.resolve();
+  ukSchools=fetch(C.url+'/storage/v1/object/public/locker-public/schools/uk.txt').then(r=>r.ok?r.text():Promise.reject()).then(t=>{const add=t.split('\n').filter(Boolean).map(mkSchool);SCHOOLS.push(...add);indexSchools(add);document.dispatchEvent(new Event('schools'))}).catch(()=>{ukSchools=null});return ukSchools}
+// which nation a school is in; the year helps tell apart two schools with the same name
+function nationOf(name,year){const set=schoolNat.get(name);if(!set||!set.size)return /^S\d$/.test(year||'')?'S':year?'E':'S';if(set.size===1)return [...set][0];
+  if(/^S\d$/.test(year||'')&&set.has('S'))return 'S';if(year==='Year 14'&&set.has('N'))return 'N';return set.has('E')?'E':[...set].find(c=>c!=='S')||'S'}
+const yearsFor=c=>YEARS_BY[c]||YEARS_BY.S;
+const yearOpts=(c,sel)=>yearsFor(c).map(y=>`<option${y===sel?' selected':''}>${y}</option>`).join('');
+function findSchools(q){q=q.toLowerCase().trim();if(!q)return [];const w=q.split(/\s+/),out=[];
+  for(const x of SCHOOLS){if(w.every(t=>x.k.includes(t)||x.pk.includes(t)))out.push(x)}
+  return out.map(x=>({x,r:(x.k.startsWith(q)?0:x.k.includes(q)?1:2)+(x.s===1?0:x.s===2?1:3)})).sort((a,b)=>a.r-b.r||a.x.k.localeCompare(b.x.k)).slice(0,8).map(o=>o.x)}
 function combo(inp){const l=inp.nextElementSibling;let res=[],hi=-1;
   const hl=(t,q)=>{const i=t.toLowerCase().indexOf(q.toLowerCase().trim());return i<0||!q.trim()?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.trim().length))+'</mark>'+esc(t.slice(i+q.trim().length))};
   const open=o=>{l.classList.toggle('on',o);inp.setAttribute('aria-expanded',o)};
   const draw=()=>{const q=inp.value;res=findSchools(q);hi=res.length?0:-1;
-    l.innerHTML=res.length?res.map((x,i)=>`<button type="button" role="option" class="${i===hi?'hi':''}" data-i="${i}"><b>${hl(x.n,q)}</b><small>${esc(x.p)}${x.s?'':' · Primary'}</small></button>`).join(''):(q.trim()?'<p>No school found. Check the spelling.</p>':'');
+    l.innerHTML=res.length?res.map((x,i)=>`<button type="button" role="option" class="${i===hi?'hi':''}" data-i="${i}"><b>${hl(x.n,q)}</b><small>${esc(x.p)}${x.p?' · ':''}${NATIONS[x.c]}${x.s===0?' · Primary':''}</small></button>`).join(''):(q.trim()?'<p>No school found. Check the spelling.</p>':'');
     open(!!q.trim())};
   const mark=()=>l.querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('hi',i===hi);if(i===hi)b.scrollIntoView({block:'nearest'})});
-  const pick=i=>{if(!res[i])return;inp.value=res[i].n;open(false);inp.dispatchEvent(new Event('picked'))};
-  inp.addEventListener('input',draw);
+  const pick=i=>{if(!res[i])return;inp.value=res[i].n;inp.dataset.nation=res[i].c;open(false);inp.dispatchEvent(new Event('picked'))};
+  inp.addEventListener('input',()=>{delete inp.dataset.nation;draw();inp.dispatchEvent(new Event('picked'))});
+  loadUK();document.addEventListener('schools',()=>{if(document.activeElement===inp&&inp.value.trim())draw()});
   inp.addEventListener('focus',()=>{if(inp.value&&!schoolSet.has(inp.value))draw()});
   inp.addEventListener('keydown',e=>{if(!l.classList.contains('on'))return;if(e.key==='ArrowDown'){e.preventDefault();hi=Math.min(res.length-1,hi+1);mark()}else if(e.key==='ArrowUp'){e.preventDefault();hi=Math.max(0,hi-1);mark()}else if(e.key==='Enter'&&hi>-1){e.preventDefault();pick(hi)}else if(e.key==='Escape')open(false)});
   l.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b){e.preventDefault();pick(+b.dataset.i)}});
@@ -107,7 +122,11 @@ function busy(btn,on,label){if(!btn)return;btn.disabled=on;if(on){btn.dataset.l=
 
 /* ---------- auth forms ---------- */
 let mode='up';
-const years=['S1','S2','S3','S4','S5','S6'];
+// the year list follows the school's nation: S1–S6, Year 7–13 or Year 8–14
+function linkYear(schoolInp,sel,keep){const upd=()=>{const v=schoolInp.value.trim(),c=schoolInp.dataset.nation||(schoolSet.has(v)?nationOf(v,keep&&keep()):null),cur=sel.value;
+    if(!c){sel.disabled=true;sel.innerHTML='<option value="">Pick your school first</option>';return}
+    sel.disabled=false;const ys=yearsFor(c);sel.innerHTML=`<option value="">${ys[0]}–${ys[ys.length-1].replace('Year ','')}</option>`+yearOpts(c,ys.includes(cur)?cur:'')};
+  schoolInp.addEventListener('picked',upd);document.addEventListener('schools',upd);upd()}
 function renderForm(){
   const w=$('#fwrap');
   w.innerHTML=mode==='up'?`
@@ -116,7 +135,7 @@ function renderForm(){
     <div class="field"><label for="uName">Full name</label><input class="inp" id="uName" autocomplete="name" placeholder="Alex Morgan" maxlength="60"></div>
     <div class="row2">
       <div class="field"><label for="uSchool">School</label><div class="combo"><input class="inp" id="uSchool" autocomplete="off" placeholder="Start typing your school" role="combobox" aria-expanded="false" aria-controls="uSchoolL" spellcheck="false"><div class="clist" id="uSchoolL" role="listbox"></div></div></div>
-      <div class="field"><label for="uYear">Year</label><select class="inp" id="uYear"><option value="">S1–S6</option>${years.map(y=>`<option>${y}</option>`).join('')}</select></div>
+      <div class="field"><label for="uYear">Year</label><select class="inp" id="uYear" disabled><option value="">Pick your school first</option></select></div>
     </div>
     <div class="field"><label for="uUser">Username</label><input class="inp" id="uUser" autocomplete="username" placeholder="alexm" spellcheck="false" autocapitalize="off" maxlength="16"></div>
     <div class="field"><label for="uPass">Password</label><div class="pw"><input class="inp" id="uPass" type="password" autocomplete="new-password" placeholder="At least 6 characters" maxlength="72"><button type="button" class="eye" aria-label="Show password">${ico('eye')}</button></div><div class="meter" id="meter"><i></i><i></i><i></i><i></i></div></div>
@@ -137,7 +156,8 @@ function renderForm(){
   const p=$('#uPass');
   if(p)p.oninput=()=>{const v=p.value;let s=0;if(v.length>=6)s++;if(v.length>=10)s++;if(/[A-Z]/.test(v)&&/[a-z]/.test(v))s++;if(/\d|[^\w]/.test(v))s++;$$('#meter i').forEach((e,i)=>e.classList.toggle('on',i<s))};
   const f=w.querySelector('form');f.onsubmit=e=>{e.preventDefault();mode==='up'?signUp():logIn()};if(mode==='up')startPow().catch(()=>{});
-  if($('#uSchool'))combo($('#uSchool'));
+  if($('#uSchool')){combo($('#uSchool'));linkYear($('#uSchool'),$('#uYear'))}
+  if(mode==='up')drawSignupPause();
   if(!sb)fail('Locker can’t connect right now. Please try again later.');
   if(matchMedia('(min-width:861px)').matches)w.querySelector('input').focus({preventScroll:true});
 }
@@ -146,8 +166,9 @@ async function signUp(){
   const name=$('#uName').value.trim(),school=$('#uSchool').value.trim(),year=$('#uYear').value,u=$('#uUser').value.trim().toLowerCase(),p=$('#uPass').value;
   if(!name)return fail('Please enter your name.');
   if(!school)return fail('Please choose your school.');
-  if(!schoolSet.has(school))return fail('Pick your school from the list.');
-  if(!year)return fail('Please choose your year.');
+  if(!schoolSet.has(school)){await loadUK();if(!schoolSet.has(school))return fail('Pick your school from the list.')}
+  if(!year)return fail($('#uYear').disabled?'Pick your school from the list first.':'Please choose your year.');
+  if(site.signups_paused||site.lockdown_on||site.maintenance_on)return fail(signupPauseText());
   if(!/^[a-z0-9_]{3,16}$/.test(u))return fail('Username: 3–16 letters, numbers or _.');
   if(p.length<6)return fail('Password needs at least 6 characters.');
   if(!$('#uTerms').checked)return fail('Please agree to the Terms of Service.');
@@ -186,7 +207,7 @@ async function loadMe(animate){
   me=p.id;user={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,created:Date.parse(p.created_at),avatar_path:p.avatar_path||null};
   profiles[me]={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,avatar_path:p.avatar_path||null};
   data=Object.assign(blank(),store.get('locker:data:'+me,{}));
-  enter(animate);startCheckins();checkWarnings();startGuard();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
+  bumpIdle();maintGate();enter(animate);startCheckins();checkWarnings();startGuard();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
 }
 function enter(animate){
   const swap=()=>{document.body.classList.remove('boot');$('#auth').style.display='none';$('#app').classList.add('show');window.__stopDots();fillMe();go(location.hash.slice(1)||'home');setTimeout(()=>chatInit(),200)};
@@ -219,7 +240,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-privacy]'))show
 const TERMS_DATE='2026-12-04T00:00:00Z';
 const TERMS=`<h3>Terms of Service</h3><p class="mut">Last updated 4 December 2026</p>
 <p>These terms are the rules for using Locker. By making an account, you agree to them.</p>
-<h4>1. Who can use Locker</h4><p>Locker is for secondary school pupils in Scotland (S1–S6). Use your real school and year, and only make one account. If you’re under 13, check with a parent or carer first.</p>
+<h4>1. Who can use Locker</h4><p>Locker is for secondary school pupils in the UK (S1–S6 in Scotland, Years 7–13 in England and Wales, and Years 8–14 in Northern Ireland). Use your real school and year, and only make one account. If you’re under 13, check with a parent or carer first.</p>
 <h4>2. Your account</h4><p>Keep your password to yourself. You’re responsible for what’s sent from your account. Don’t pretend to be someone else or use someone else’s account.</p>
 <h4>3. Be decent</h4><p>Don’t bully, threaten or harass anyone. No racism, homophobia, slurs or hate of any kind. Don’t share anyone’s personal info (address, phone number, photos of them without permission). Don’t send anything sexual, violent or illegal, and don’t spam.</p>
 <h4>4. Photos and voice notes</h4><p>Only share things you have the right to share. Never send photos of other people without their permission. If anything makes you uncomfortable, report it and tell an adult you trust.</p>
@@ -590,7 +611,7 @@ function startGuard(){if(guardChan)return;guardChan=sb.channel('locker-guard-'+m
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'locker_warnings',filter:'user_id=eq.'+me},()=>checkWarnings())
   .subscribe();
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&!isBanned){checkBanned().then(b=>{if(!b)checkWarnings()})}})}
-function dbFail(e,what){const m=(e&&e.message)||'';if(/inappropriate/i.test(m))toast('That name isn’t allowed. Please pick something else.');else if(/slow down/i.test(m))toast(/message|photo|video|voice|poll|invite|reply|picture/i.test(what||'')||!what?'You’re sending messages too fast. Wait a moment.':'You’re doing that too much. Try again later.');else if(e&&(e.code==='42501'||/row-level security/i.test(m))){checkBanned().then(b=>{if(!b)toast((what||'That')+' didn’t go through. Try again.')})}else if(!navigator.onLine)toast('You’re offline. Check your connection.');else toast((what||'That')+' didn’t go through. Try again.')}
+function dbFail(e,what){const m=(e&&e.message)||'';if(/paused right now/i.test(m))toast(site.lockdown_on?'Locker is in lockdown, so nothing new can be posted right now.':'Locker is paused right now. Try again later.');else if(/inappropriate/i.test(m))toast('That name isn’t allowed. Please pick something else.');else if(/slow down/i.test(m))toast(/message|photo|video|voice|poll|invite|reply|picture/i.test(what||'')||!what?'You’re sending messages too fast. Wait a moment.':'You’re doing that too much. Try again later.');else if(e&&(e.code==='42501'||/row-level security/i.test(m))){checkBanned().then(b=>{if(!b)toast((what||'That')+' didn’t go through. Try again.')})}else if(!navigator.onLine)toast('You’re offline. Check your connection.');else toast((what||'That')+' didn’t go through. Try again.')}
 async function loadFriends(){sb.rpc('locker_staff_ids').then(r=>{if(r.data){staff=new Set(r.data.map(x=>typeof x==='string'?x:x.locker_staff_ids));drawChat()}});const {data,error}=await sb.from('locker_friendships').select('*');if(error)throw error;friends=data||[];await ensureProfiles(friends.flatMap(f=>[f.requester,f.addressee]))}
 async function loadBlocks(){const {data}=await sb.from('locker_blocks').select('blocked');blocks=new Set((data||[]).map(b=>b.blocked))}
 async function loadLast(){const rooms=myRooms();const {data}=await sb.rpc('locker_last_messages',{rooms});
@@ -1572,14 +1593,14 @@ function renderProfile(){
   <div id="pAdmin"${profTab==='admin'?'':' hidden'}></div>
   <div class="pgrid"${profTab==='account'?'':' hidden'}>
     <div class="panel"><h3>Profile picture</h3><div class="avrow"><div class="av big${user.avatar_path?' pic':''}">${avInner(me)}</div><div class="row-btns"><button class="btn" id="pAvUp">${ico('image')}${user.avatar_path?'Change':'Upload'} picture</button>${user.avatar_path?'<button class="btn ghost" id="pAvRm">Remove</button>':''}</div></div><p class="mut" style="margin:10px 0 22px;font-size:13px">Everyone on Locker can see it. Keep it appropriate. Admins can remove pictures that break the rules.</p>
-      <h3>Your details</h3><form id="pD"><div class="field"><label for="pN">Full name</label><input class="inp" id="pN" maxlength="60" value="${esc(user.name)}"></div><div class="field"><label for="pS">School</label><div class="combo"><input class="inp" id="pS" value="${esc(user.school)}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pSL" spellcheck="false"><div class="clist" id="pSL" role="listbox"></div></div></div><div class="field"><label for="pY">Year</label><select class="inp" id="pY">${years.map(y=>`<option ${y===user.year?'selected':''}>${y}</option>`).join('')}</select></div><button class="btn" id="pDGo">Save changes</button></form></div>
+      <h3>Your details</h3><form id="pD"><div class="field"><label for="pN">Full name</label><input class="inp" id="pN" maxlength="60" value="${esc(user.name)}"></div><div class="field"><label for="pS">School</label><div class="combo"><input class="inp" id="pS" value="${esc(user.school)}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pSL" spellcheck="false"><div class="clist" id="pSL" role="listbox"></div></div></div><div class="field"><label for="pY">Year</label><select class="inp" id="pY">${yearOpts(nationOf(user.school,user.year),user.year)}</select></div><button class="btn" id="pDGo">Save changes</button></form></div>
     <div class="panel"><h3>Change password</h3><form id="pP"><div class="field"><label for="pO">Current password</label><input class="inp" id="pO" type="password" autocomplete="current-password"></div><div class="field"><label for="pW">New password</label><input class="inp" id="pW" type="password" autocomplete="new-password" placeholder="At least 6 characters" maxlength="72"></div><div class="err" id="pE" role="alert"></div><button class="btn" id="pPGo">Update password</button></form></div>
     <div class="panel" id="pNotif"></div>
     <div class="panel"><h3>Blocked people</h3><div id="pB"><p class="cempty" style="padding:0">Loading…</p></div>
       <h3 style="margin-top:26px">Privacy</h3><p class="mut" style="margin:0 0 12px">See what Locker keeps and who can see it.</p><div class="row-btns"><button class="btn ghost" data-privacy>How Locker uses your info</button><button class="btn ghost" data-terms>Terms of Service</button></div>
       <h3 style="margin-top:26px">Danger zone</h3><button class="btn ghost" id="pDel">${ico('trash')} Delete account</button></div>
   </div>`;
-  $('#pOut').onclick=logOut;combo($('#pS'));drawBlocked();drawNotifPanel();
+  $('#pOut').onclick=logOut;combo($('#pS'));if(schoolNat.has(user.school))$('#pS').dataset.nation=nationOf(user.school,user.year);linkYear($('#pS'),$('#pY'),()=>user.year);drawBlocked();drawNotifPanel();
   const pick=()=>{$('#pAvFile').value='';$('#pAvFile').click()};$('#pAvBtn').onclick=pick;$('#pAvUp').onclick=pick;
   $('#pAvFile').onchange=()=>{const f=$('#pAvFile').files[0];if(f)setAvatar(f)};
   if($('#pAvRm'))$('#pAvRm').onclick=async()=>{if(!await ask('Remove your profile picture?','Your initials will show instead.','Remove'))return;
@@ -1588,7 +1609,7 @@ function renderProfile(){
   if($('#pTabs'))$('#pTabs').onclick=e=>{const b=e.target.closest('[data-pt]');if(!b||b.dataset.pt===profTab)return;profTab=b.dataset.pt;renderProfile()};
   if(profTab==='admin')renderAdmin($('#pAdmin'));
   $('#pD').onsubmit=async e=>{e.preventDefault();const n=$('#pN').value.trim(),s=$('#pS').value.trim(),y=$('#pY').value;
-    if(!n||!s)return toast('Name and school can’t be empty');if(!schoolSet.has(s))return toast('Pick your school from the list');
+    if(!n||!s)return toast('Name and school can’t be empty');if(!schoolSet.has(s)){await loadUK();if(!schoolSet.has(s))return toast('Pick your school from the list')}if(!y)return toast('Pick your year');
     const b=$('#pDGo');busy(b,true,'Saving…');
     const {error}=await sb.from('locker_profiles').update({name:n,school:s,year:y}).eq('id',me);
     busy(b,false);if(error)return dbFail(error,'Saving');
@@ -1641,10 +1662,46 @@ function hydrateAvatars(){clearTimeout(avT);avT=setTimeout(async()=>{
 },40)}
 new MutationObserver(hydrateAvatars).observe(document.body,{childList:true,subtree:true});
 
+/* ---------- site controls (set from Locker Control) ---------- */
+let site={},siteChan=null,maintBypass=false;
+const TONE_ICO={info:'bell',good:'check',warn:'flag',alert:'shield'};
+function signupPauseText(){return site.maintenance_on?(site.maintenance_text||'Locker is down for maintenance. Try again later.'):((site.signups_paused?site.signups_text:site.lockdown_text)||'New accounts are paused right now. Try again later.')}
+function drawSignupPause(){const f=$('#fUp');if(!f)return;let n=$('#upPause');const on=!!(site.signups_paused||site.lockdown_on||site.maintenance_on),b=$('#fGo');
+  if(!on){if(n)n.remove();if(b&&!b.querySelector('.bspin'))b.disabled=false;return}
+  if(!n){n=document.createElement('p');n.id='upPause';n.className='uppause';n.setAttribute('role','status');f.prepend(n)}n.textContent=signupPauseText();if(b)b.disabled=true}
+const noteKey=t=>'locker:note:'+[...t].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36);
+function drawSiteBar(){let bar=$('#siteBar');const items=[];
+  if(site.lockdown_on)items.push({tone:'alert',lock:true,txt:site.lockdown_text||'Posting is paused for now. You can still read your messages.'});
+  if(site.notice_on&&site.notice_text&&!store.get(noteKey(site.notice_text),false))items.push({tone:site.notice_tone||'info',txt:site.notice_text});
+  if(!items.length){if(bar)bar.remove();return}
+  if(!bar){bar=document.createElement('div');bar.id='siteBar';bar.setAttribute('role','status');bar.setAttribute('aria-live','polite');document.body.append(bar)
+    bar.onclick=e=>{const x=e.target.closest('[data-nx]');if(x){store.set(noteKey(site.notice_text||''),true);drawSiteBar();return}const m=e.target.closest('[data-min]');if(m){bar.classList.toggle('min');return}}}
+  bar.innerHTML=items.map(i=>`<div class="sbar tone-${esc(i.tone)}${i.lock?' lock':''}"><span class="sbi">${ico(i.lock?'shield':TONE_ICO[i.tone]||'bell')}</span><p>${i.lock?'<b>Lockdown</b> ':''}${esc(i.txt)}</p>${i.lock?`<button class="sbx" data-min aria-label="Make smaller">${ico('down')}</button>`:`<button class="sbx" data-nx aria-label="Hide this notice">${ico('x')}</button>`}</div>`).join('')}
+function maintGate(){const on=!!site.maintenance_on&&!(user&&isAdmin)&&!(maintBypass&&!user);let g=$('.gate.maint');
+  if(!on){if(g)g.remove();return}
+  if(!g){g=document.createElement('div');g.className='gate maint';g.setAttribute('role','alertdialog');g.setAttribute('aria-modal','true');document.body.append(g);
+    g.onclick=async e=>{if(e.target.closest('[data-adm]')){maintBypass=true;maintGate();return}if(e.target.closest('[data-out]')){try{await sb.auth.signOut()}catch(_){}location.replace(location.pathname)}}}
+  g.innerHTML=`<div><span class="gic">${ico('tool')}</span><h2>Locker is down for maintenance</h2>${site.maintenance_text?`<p class="gwhy"><b>Message</b>${esc(site.maintenance_text)}</p>`:''}<p class="gmut">This page opens again by itself as soon as Locker is back. Your messages and friends are safe.</p><div class="gbtns">${user?'<button class="btn ghost" data-out>Log out</button>':'<button class="btn ghost" data-adm>Admin log in</button>'}</div></div>`}
+function applySite(s){const was=!!site.maintenance_on;site=s||{};drawSiteBar();maintGate();drawSignupPause();document.body.classList.toggle('lockdown',!!site.lockdown_on);
+  if(was&&!site.maintenance_on&&user&&!chatReady)location.reload();idleCheck()}
+async function loadSite(){if(!sb)return;try{const {data}=await sb.from('locker_settings').select('*').eq('id',1).maybeSingle();if(data)applySite(data)}catch(e){}
+  if(!siteChan)siteChan=sb.channel('locker-site').on('postgres_changes',{event:'UPDATE',schema:'public',table:'locker_settings'},p=>applySite(p.new)).subscribe()}
+/* auto sign-out after a stretch with no activity on this device (6 hours unless changed in Locker Control) */
+const IDLE_KEY='locker:lastActive';let idleW=0;
+function bumpIdle(){const n=Date.now();if(n-idleW>30e3){idleW=n;store.set(IDLE_KEY,n)}}
+['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,bumpIdle,{passive:true}));
+function idleLimit(){if(site.idle_on===false)return 0;return (+site.idle_hours>0?+site.idle_hours:6)*36e5}
+function idleExpired(){const lim=idleLimit(),last=+store.get(IDLE_KEY,0)||0;return !!lim&&!!last&&Date.now()-last>lim}
+async function idleCheck(){if(!user||!idleExpired())return;store.set('locker:idleOut',1);try{await pushLogout()}catch(e){}try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)}
+setInterval(idleCheck,60e3);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')idleCheck()});
+
 /* ---------- boot ---------- */
 renderForm();
 (async()=>{
   if(!sb){document.body.classList.remove('boot');return}
+  await loadSite();
+  if(store.get('locker:idleOut',0)){store.set('locker:idleOut',0);setTimeout(()=>{if(!user)fail('You were logged out because you weren’t active for a while. Log in again to carry on.')},400)}
+  {const {data:{session}}=await sb.auth.getSession();if(session&&idleExpired()){store.set(IDLE_KEY,0);try{await sb.auth.signOut()}catch(e){}if(mode!=='in'){mode='in';$$('#seg button').forEach(x=>x.classList.toggle('on',x.dataset.m==='in'));$('#seg').classList.toggle('r',true);renderForm()}fail('You were logged out because you weren’t active for a while. Log in again to carry on.')}}
   let ok=false;try{ok=await loadMe(false)}catch(e){}
   if(!ok)document.body.classList.remove('boot');
   sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&user)location.replace(location.pathname)});

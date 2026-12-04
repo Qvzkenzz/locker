@@ -26,3 +26,8 @@ Existing users are asked to agree again the next time they open Locker.
 - Year group chats are switched off (`room_ok` no longer allows `g:` rooms).
 - Admin accounts are friends with everyone (triggers `befriend_staff`); the app hides that friend until the admin sends a message, and labels admin messages.
 - New messages with words from the bad-language list are flagged in the log for the Alerts → Language tab. Nothing happens automatically.
+
+### Whole-UK schools and site controls (4 December 2026)
+- Schools: Scotland is built in (`js/schools.js`). England, Wales and Northern Ireland load on demand from Supabase Storage (`locker-public/schools/uk.txt`, ~26,000 schools), built by the `locker-schools` edge function from the official lists (planning.data.gov.uk / GIAS for England, gov.wales, education-ni.gov.uk). Locker Control → Site controls → "Refresh from the government lists" rebuilds it.
+- Year names follow the school's nation: S1–S6, Year 7–13 (England, Wales), Year 8–14 (Northern Ireland). **Run `supabase/migrations/PENDING_uk_year_names.sql`** so the database accepts the new names.
+- `locker_settings` (one row): site-wide notice, maintenance mode, lockdown mode, pause sign-ups, auto sign-out (default 6 hours). Admin-only updates (RLS), readable by everyone, live over realtime. Maintenance and lockdown are enforced in the database by `zz_freeze_guard` triggers (messages, stories, friendships, groups, members, poll votes) and sign-ups by `locker-account`.

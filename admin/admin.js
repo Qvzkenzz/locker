@@ -18,7 +18,7 @@ const COLORS = ['#3155f6', '#0f9d76', '#d9480f', '#7b3fe4', '#c2255c', '#1c7ed6'
 const colorFor = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length] };
 
 let me = null, view = 'overview';
-const S = { warnings: new Map(), profiles: new Map(), log: new Map(), reports: new Map(), bans: new Map(), activity: new Map(), admins: new Set(), groups: {} };
+const S = { site: null, schools: null, warnings: new Map(), profiles: new Map(), log: new Map(), reports: new Map(), bans: new Map(), activity: new Map(), admins: new Set(), groups: {} };
 const ui = { alertTab: 'lang', feedFilter: 'all', feedQ: '', feedLimit: 150, room: null, roomQ: '', peopleQ: '', showResolved: false, person: null, fresh: new Set() };
 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600) }
@@ -131,6 +131,44 @@ const VIEWS = {
   reports() {
     return `<div class="head"><div><h1>Reports</h1><p>What people have flagged.</p></div><div class="chips"><button class="chip${ui.showResolved ? '' : ' on'}" data-rs="0">Open</button><button class="chip${ui.showResolved ? ' on' : ''}" data-rs="1">All</button></div></div>
     <div class="panel" id="repList"></div>`
+  },
+
+  site() {
+    const st = S.site;
+    if (!st) return `<div class="head"><div><h1>Site controls</h1><p>Couldn’t load the site settings. Check your connection and reload.</p></div></div>`;
+    const on = (k) => st[k] ? ' checked' : '';
+    const tones = [['info', 'Info (blue)'], ['good', 'Good news (green)'], ['warn', 'Heads up (amber)'], ['alert', 'Urgent (red)']];
+    const live = [st.lockdown_on && '<span class="tag ban">Lockdown on</span>', st.maintenance_on && '<span class="tag warn">Maintenance on</span>', st.signups_paused && '<span class="tag warn">Sign-ups paused</span>', st.notice_on && '<span class="tag ok">Notice showing</span>'].filter(Boolean).join(' ') || '<span class="tag ok"><span class="dot"></span>Everything normal</span>';
+    return `<div class="head"><div><h1>Site controls</h1><p>Changes reach everyone on Locker straight away.</p></div><div>${live}</div></div>
+    ${st.updated_at ? `<p class="note">Last changed ${esc(when(Date.parse(st.updated_at)))}${st.updated_by ? ' by ' + esc(uname(st.updated_by)) : ''}.</p>` : ''}
+    <div class="sitegrid">
+      <form class="panel sc" data-sc="notice"><h2>Site-wide notice</h2><p class="mut">A banner across the top of Locker for everyone, including the log-in page.</p>
+        <label class="sw"><input type="checkbox" name="notice_on"${on('notice_on')}><i></i><span>Show the notice</span></label>
+        <div class="field"><label>Message</label><textarea class="inp" name="notice_text" maxlength="400" rows="3" placeholder="e.g. Locker will be down for 10 minutes at 8pm tonight.">${esc(st.notice_text)}</textarea></div>
+        <div class="field"><label>Style</label><select class="inp" name="notice_tone">${tones.map(([v, l]) => `<option value="${v}"${st.notice_tone === v ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="snprev tone-${esc(st.notice_tone)}" data-prev>${esc(st.notice_text || 'Your message will look like this.')}</div>
+        <button class="btn">Save notice</button></form>
+      <form class="panel sc" data-sc="maintenance"><h2>Maintenance mode</h2><p class="mut">Closes Locker for everyone except admins. People see your message on a full screen until you switch it off. New sign-ups are blocked too.</p>
+        <label class="sw"><input type="checkbox" name="maintenance_on"${on('maintenance_on')}><i></i><span>Maintenance mode</span></label>
+        <div class="field"><label>Message people see</label><textarea class="inp" name="maintenance_text" maxlength="400" rows="3" placeholder="Locker is having some upgrades. Back soon!">${esc(st.maintenance_text)}</textarea></div>
+        <button class="btn">Save</button></form>
+      <form class="panel sc" data-sc="lockdown"><h2>Lockdown mode</h2><p class="mut">An emergency freeze. People can still log in and read, but nobody except admins can send messages, post stories, add friends, make groups or vote in polls. Sign-ups stop too. A red banner explains why.</p>
+        <label class="sw danger"><input type="checkbox" name="lockdown_on"${on('lockdown_on')}><i></i><span>Lockdown</span></label>
+        <div class="field"><label>Reason shown to everyone</label><textarea class="inp" name="lockdown_text" maxlength="400" rows="3" placeholder="We’re dealing with a problem. Messaging is paused for now.">${esc(st.lockdown_text)}</textarea></div>
+        <button class="btn">Save</button></form>
+      <form class="panel sc" data-sc="signups"><h2>Pause sign-ups</h2><p class="mut">Stops new accounts being made. Everyone who already has an account carries on as normal.</p>
+        <label class="sw"><input type="checkbox" name="signups_paused"${on('signups_paused')}><i></i><span>Pause sign-ups</span></label>
+        <div class="field"><label>Message on the sign-up form</label><textarea class="inp" name="signups_text" maxlength="400" rows="2" placeholder="New accounts are paused for now. Check back soon.">${esc(st.signups_text)}</textarea></div>
+        <button class="btn">Save</button></form>
+      <form class="panel sc" data-sc="idle"><h2>Auto sign-out</h2><p class="mut">Signs people out of Locker and Locker Control after a stretch with no activity on that device (no taps, clicks, typing or scrolling).</p>
+        <label class="sw"><input type="checkbox" name="idle_on"${on('idle_on')}><i></i><span>Sign out inactive people</span></label>
+        <div class="field"><label>After this many hours with no activity</label><input class="inp" type="number" name="idle_hours" min="0.25" max="72" step="0.25" value="${esc(st.idle_hours)}"></div>
+        <button class="btn">Save</button></form>
+      <div class="panel sc"><h2>School list</h2><p class="mut">Every school in the UK, from the official government lists: Scotland (built in), England (Get Information About Schools), Wales and Northern Ireland (Department of Education).</p>
+        <div class="sstats" id="schoolStats">${S.schools ? schoolStatsHtml() : '<span class="mut">Loading…</span>'}</div>
+        <p class="mut" style="margin:10px 0">Year names follow the school: S1–S6 in Scotland, Year 7–13 in England and Wales, Year 8–14 in Northern Ireland.</p>
+        <button class="btn ghost" id="schoolRefresh">Refresh from the government lists</button></div>
+    </div>`
   },
   alerts() {
     return `<div class="head"><div><h1>Alerts</h1><p>Things worth a look. Nothing here happens automatically: only an admin can take action.</p></div><div class="chips"><button class="chip${ui.alertTab === 'lang' ? ' on' : ''}" data-at="lang">Language</button><button class="chip${ui.alertTab === 'dodge' ? ' on' : ''}" data-at="dodge">Ban dodging</button></div></div>
@@ -257,6 +295,55 @@ let redrawT = 0;
 function redraw() { if (redrawT) return; redrawT = requestAnimationFrame(() => { redrawT = 0; if (view === 'overview') { const y = scrollY; $('#main').innerHTML = VIEWS.overview(); scrollTo(0, y); badge(); loadAvatars([...new Set(sortedLog().slice(0, 10).map(m => m.sender))]) } else fillCurrent() }) }
 
 /* ---------- media ---------- */
+/* ---------- site controls ---------- */
+const SC_FIELDS = { notice: ['notice_on', 'notice_text', 'notice_tone'], maintenance: ['maintenance_on', 'maintenance_text'], lockdown: ['lockdown_on', 'lockdown_text'], signups: ['signups_paused', 'signups_text'], idle: ['idle_on', 'idle_hours'] };
+function schoolStatsHtml() { const c = S.schools; return ['England', 'Wales', 'Northern Ireland'].map((n, i) => `<div><small>${n}</small><b>${(c[['E', 'W', 'N'][i]] || 0).toLocaleString('en-GB')}</b></div>`).join('') + `<div><small>Scotland</small><b>Built in</b></div>` }
+async function loadSchoolStats() {
+  try { const t = await (await fetch(URL_ + '/storage/v1/object/public/locker-public/schools/uk.txt', { cache: 'no-cache' })).text(); const c = { E: 0, W: 0, N: 0 }; for (const l of t.split('\n')) { const k = l.slice(l.lastIndexOf('|') + 1); if (k in c) c[k]++ } S.schools = c } catch (e) { S.schools = { E: 0, W: 0, N: 0 } }
+  const el = $('#schoolStats'); if (el) el.innerHTML = schoolStatsHtml();
+}
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('form[data-sc]'); if (!f) return; e.preventDefault();
+  const sec = f.dataset.sc, patch = {};
+  for (const k of SC_FIELDS[sec]) { const el = f.elements[k]; patch[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value.trim() }
+  if (sec === 'idle' && !(patch.idle_hours >= 0.25 && patch.idle_hours <= 72)) return toast('Pick between 0.25 and 72 hours.');
+  if (sec === 'lockdown' && patch.lockdown_on && !S.site.lockdown_on && !await ask('Turn on lockdown?', 'Nobody except admins will be able to post anything until you turn it off.', 'Lock down')) return;
+  if (sec === 'maintenance' && patch.maintenance_on && !S.site.maintenance_on && !await ask('Turn on maintenance mode?', 'Locker closes for everyone except admins until you turn it off.', 'Close Locker')) return;
+  const b = f.querySelector('button.btn'); b.disabled = true;
+  const { data, error } = await sb.from('locker_settings').update(patch).eq('id', 1).select().maybeSingle();
+  b.disabled = false;
+  if (error || !data) return toast('Couldn’t save that. Try again.');
+  S.site = data; toast('Saved. Everyone sees it now.'); go('site');
+});
+document.addEventListener('input', e => {
+  const f = e.target.closest('form[data-sc="notice"]'); if (!f) return; const p = $('[data-prev]', f);
+  p.className = 'snprev tone-' + f.elements.notice_tone.value; p.textContent = f.elements.notice_text.value.trim() || 'Your message will look like this.';
+});
+document.addEventListener('change', e => { if (e.target.name === 'notice_tone') e.target.dispatchEvent(new Event('input', { bubbles: true })) });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#schoolRefresh'); if (!b) return;
+  if (!await ask('Refresh the school list?', 'Downloads the latest lists from the UK government. Takes about a minute.', 'Refresh', false)) return;
+  b.disabled = true; const { data: { session } } = await sb.auth.getSession();
+  try {
+    for (const [n, label] of [['W', 'Wales'], ['N', 'Northern Ireland'], ['E', 'England'], ['ALL', 'the combined list']]) {
+      b.textContent = 'Updating ' + label + '…';
+      const r = await fetch(URL_ + '/functions/v1/locker-schools', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.access_token, apikey: KEY }, body: JSON.stringify({ action: 'build', nation: n }) });
+      const j = await r.json().catch(() => ({})); if (!j.ok) throw new Error(j.err || j.error || 'failed');
+    }
+    toast('School list updated'); await loadSchoolStats();
+  } catch (err) { toast('Couldn’t update the school list: ' + String(err.message || err).slice(0, 80)) }
+  b.disabled = false; b.textContent = 'Refresh from the government lists';
+});
+
+/* ---------- auto sign-out after no activity ---------- */
+const IDLE_KEY = 'lc:lastActive'; let idleW = 0;
+const bumpIdle = () => { const n = Date.now(); if (n - idleW > 30e3) { idleW = n; try { localStorage.setItem(IDLE_KEY, String(n)) } catch (e) { } } };
+['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, bumpIdle, { passive: true }));
+function idleLimit() { const s = S.site; if (s && s.idle_on === false) return 0; return (s && +s.idle_hours > 0 ? +s.idle_hours : 6) * 36e5 }
+function idleExpired() { const lim = idleLimit(); if (!lim) return false; const last = +(localStorage.getItem(IDLE_KEY) || 0); return !!last && Date.now() - last > lim }
+async function idleCheck() { if (!me || !idleExpired()) return; try { localStorage.setItem('lc:idleOut', '1') } catch (e) { } if (chan) sb.removeChannel(chan); await sb.auth.signOut(); location.replace(location.pathname) }
+setInterval(idleCheck, 60e3); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') idleCheck() });
+
 async function openMedia(path, kind) {
   const { data, error } = await sb.storage.from(MEDIA).createSignedUrl(path, 600);
   if (error || !data) return toast('That file has been removed, or you can’t open it.');
@@ -342,7 +429,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const lb =
 
 /* ---------- data + realtime ---------- */
 async function loadAll() {
-  const [p, l, r, b, a, ad, rooms, w] = await Promise.all([
+  const [p, l, r, b, a, ad, rooms, w, st] = await Promise.all([
     sb.from('locker_profiles').select('id,username,name,school,year,avatar_path,created_at,terms_accepted_at').limit(5000),
     sb.from('locker_message_log').select('*').order('created_at', { ascending: false }).limit(5000),
     sb.from('locker_reports').select('*').order('created_at', { ascending: false }).limit(1000),
@@ -350,7 +437,8 @@ async function loadAll() {
     sb.from('locker_activity').select('*'),
     sb.from('locker_admins').select('user_id'),
     account({ action: 'admin_list_rooms' }),
-    sb.from('locker_warnings').select('*').order('created_at', { ascending: false }).limit(2000)]);
+    sb.from('locker_warnings').select('*').order('created_at', { ascending: false }).limit(2000),
+    sb.from('locker_settings').select('*').eq('id', 1).maybeSingle()]);
   (p.data || []).forEach(x => S.profiles.set(x.id, x));
   (l.data || []).forEach(x => S.log.set(x.id, x));
   (r.data || []).forEach(x => S.reports.set(x.id, x));
@@ -359,6 +447,7 @@ async function loadAll() {
   (ad.data || []).forEach(x => S.admins.add(x.user_id));
   (w.data || []).forEach(x => S.warnings.set(x.id, x));
   (rooms.rooms || []).forEach(x => { if (x.type === 'groupchat') S.groups[x.groupId] = { label: x.label, members: x.members } });
+  S.site = st.data || null; loadSchoolStats();
   if (l.error) toast('Couldn’t load the message log.');
 }
 function setLive(state) { const el = $('#live'); el.className = 'live ' + state; $('span', el).textContent = state === 'on' ? 'Live' : state === 'off' ? 'Reconnecting…' : 'Connecting'; }
@@ -376,6 +465,7 @@ function subscribe() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'locker_warnings' }, up(S.warnings, 'id'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'locker_activity' }, up(S.activity, 'user_id'))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'locker_profiles' }, up(S.profiles, 'id'))
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'locker_settings' }, ({ new: n }) => { S.site = n; if (view === 'site' && !document.activeElement?.closest('form[data-sc]')) go('site') })
     .subscribe(s => setLive(s === 'SUBSCRIBED' ? 'on' : s === 'CHANNEL_ERROR' || s === 'TIMED_OUT' || s === 'CLOSED' ? 'off' : ''));
 }
 // keep relative times ("5m") fresh and pick up anything missed while a tab slept
@@ -388,6 +478,9 @@ async function start(session) {
   const { data: adm, error } = await sb.from('locker_admins').select('user_id').eq('user_id', uid).maybeSingle();
   if (error || !adm) { await sb.auth.signOut(); showLogin(error ? 'Can’t reach Locker. Try again.' : 'This account isn’t an admin.'); return }
   me = uid;
+  { const { data: st } = await sb.from('locker_settings').select('*').eq('id', 1).maybeSingle(); S.site = st || null }
+  if (idleExpired()) { try { localStorage.setItem('lc:idleOut', '1') } catch (e) { } await sb.auth.signOut(); showLogin('You were signed out because you weren’t active for a while.'); return }
+  bumpIdle();
   $('#login').hidden = true; $('#app').hidden = false; document.body.classList.remove('boot');
   $('#main').innerHTML = '<div class="spin"></div>';
   await loadAll();
@@ -403,10 +496,10 @@ $('#lgForm').onsubmit = async e => {
   const { data, error } = await sb.auth.signInWithPassword({ email: emailFor(u), password: pw });
   b.disabled = false;
   if (error || !data.session) { $('#lgErr').textContent = 'Wrong username or password.'; $('.lgbox').animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], { duration: 300 }); return }
-  $('#lgPass').value = ''; start(data.session)
+  $('#lgPass').value = ''; try { localStorage.setItem(IDLE_KEY, String(Date.now())) } catch (e) { } start(data.session)
 };
 $('#out').onclick = async () => { if (chan) sb.removeChannel(chan); await sb.auth.signOut(); location.replace(location.pathname) };
 $('#theme').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('lc:theme', t) } catch (e) { } };
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT' && me) location.replace(location.pathname) });
-(async () => { const { data: { session } } = await sb.auth.getSession(); if (session) start(session); else showLogin() })();
+(async () => { const { data: { session } } = await sb.auth.getSession(); let msg = ''; try { if (localStorage.getItem('lc:idleOut')) { msg = 'You were signed out because you weren’t active for a while.'; localStorage.removeItem('lc:idleOut') } } catch (e) { } if (session) start(session); else showLogin(msg) })();
 })();

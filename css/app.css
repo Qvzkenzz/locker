@@ -930,3 +930,23 @@ html.lite .gblur i:nth-child(1),html.lite .gblur i:nth-child(3){display:none}
 .gate .gchk input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--brand);flex:none}
 .gate .gbtns{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .gate.ban .btn{margin-top:14px;width:100%}
+
+/* site controls: notice / lockdown bar, maintenance screen, paused sign-ups */
+#siteBar{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);z-index:150;width:min(640px,calc(100% - 20px));display:grid;gap:8px;pointer-events:none;animation:fade .35s both}
+.sbar{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh3);font-size:14px;line-height:1.4}
+.sbar p{margin:0;flex:1;white-space:pre-wrap;word-break:break-word}
+.sbar .sbi{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;flex:none}
+.sbar .sbi svg{width:17px;height:17px}
+.sbar .sbx{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:10px;border:0;background:transparent;color:var(--mut);cursor:pointer}
+.sbar .sbx:hover{background:var(--soft);color:var(--ink)}.sbar .sbx svg{width:16px;height:16px}
+.sbar.tone-info .sbi{background:color-mix(in srgb,#3155f6 14%,transparent);color:#3155f6}
+.sbar.tone-good .sbi{background:color-mix(in srgb,#12a150 16%,transparent);color:#12a150}
+.sbar.tone-warn{border-color:color-mix(in srgb,#f5a524 45%,var(--line))}.sbar.tone-warn .sbi{background:color-mix(in srgb,#f5a524 18%,transparent);color:#c27c0e}
+.sbar.tone-alert{border-color:color-mix(in srgb,#e5484d 45%,var(--line))}.sbar.tone-alert .sbi{background:color-mix(in srgb,#e5484d 14%,transparent);color:#e5484d}
+.sbar.lock b{color:#e5484d}
+#siteBar.min .sbar.lock{width:max-content;margin-left:auto;padding:6px 8px 6px 6px}
+#siteBar.min .sbar.lock p{flex:none;max-width:0;overflow:hidden;white-space:nowrap}
+#siteBar.min .sbar.lock .sbx svg{transform:rotate(180deg)}
+.gate.maint .gic{background:color-mix(in srgb,#3155f6 14%,transparent);color:#3155f6}
+.uppause{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,#f5a524 14%,var(--card));border:1px solid color-mix(in srgb,#f5a524 40%,var(--line));font-size:14px;line-height:1.45}
+@media(prefers-reduced-motion:reduce){#siteBar{animation:none}}
