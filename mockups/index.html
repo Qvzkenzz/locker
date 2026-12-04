@@ -3,607 +3,200 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Locker home page mockups</title>
-<meta name="robots" content="noindex, nofollow">
+<title>Locker · Home page mockups</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F7F7F5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-<style>
-@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%}
-body{font:15px/1.5 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;background:#07080c;color:#f5f5f7;overflow-x:hidden}
-button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-a{color:inherit;text-decoration:none}
-svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.mono{font-family:"Geist Mono",monospace}
-.av{display:grid;place-items:center;border-radius:50%;font-weight:600;font-size:13px;flex:none;color:#fff}
-.c1{background:#3d4fd6}.c2{background:#0f8a87}.c3{background:#a33a8c}.c4{background:#b8661a}.c5{background:#4d7a1f}
-/* ---------- design switcher ---------- */
-.bar{position:fixed;z-index:100;left:0;right:0;top:0;height:56px;display:flex;align-items:center;gap:14px;padding:0 14px;background:#0c0c10;border-bottom:1px solid rgba(255,255,255,.1)}
-.bar .t{flex:1;font-size:12px;color:#a9a9b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar .t b{color:#fff;margin-right:6px}
-.bar .h{font:600 13px Geist;color:#fff;white-space:nowrap}
-.d{margin-top:56px}
-.sw{position:relative;flex:none;display:flex;gap:4px;padding:5px;border-radius:999px;background:rgba(20,20,26,.82);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 20px 40px -16px rgba(0,0,0,.6)}
-.sw button{position:relative;z-index:1;height:34px;padding:0 14px;border-radius:999px;color:#c8c8d0;font-size:13px;font-weight:550;white-space:nowrap;transition:color .3s}
-.sw button.on{color:#0a0a0c}
-.sw .pl{position:absolute;top:5px;left:0;height:34px;border-radius:999px;background:#fff;transition:transform .5s cubic-bezier(.3,1.3,.5,1),width .5s cubic-bezier(.3,1.3,.5,1)}
-.sw b{display:none}
-@media(max-width:1100px){.bar .t{display:none}}@media(max-width:760px){.bar .h{display:none}.bar{justify-content:center}.sw button{padding:0 13px}.sw span{display:none}.sw b{display:inline}}
-.d{display:none;min-height:calc(100vh - 56px);position:relative;isolation:isolate;overflow:hidden}
-.d.on{display:block;animation:din .7s cubic-bezier(.2,.8,.2,1)}
-@keyframes din{from{opacity:0;filter:blur(10px)}}
-/* reveal on show */
-.rv{opacity:0;transform:translateY(18px);filter:blur(6px)}
-.d.on .rv{animation:rv .8s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i,0)*70ms + 150ms)}
-@keyframes rv{to{opacity:1;transform:none;filter:none}}
-.d.on .rv.done{animation:none;opacity:1;transform:none;filter:none}
-
-/* =============== 1 AURORA BENTO =============== */
-#d1{background:#07080c}
-#d1 .aur{position:absolute;inset:-20%;z-index:-2;filter:blur(70px);opacity:.75}
-#d1 .aur i{position:absolute;border-radius:50%;mix-blend-mode:screen;animation:drift 18s ease-in-out infinite alternate}
-#d1 .aur i:nth-child(1){left:25%;top:0;width:55vw;height:40vw;background:#3b5bff;opacity:.55}
-#d1 .aur i:nth-child(2){left:55%;top:20%;width:40vw;height:40vw;background:#8b5cf6;opacity:.45;animation-duration:22s}
-#d1 .aur i:nth-child(3){left:10%;top:55%;width:45vw;height:35vw;background:#06b6d4;opacity:.25;animation-duration:26s}
-@keyframes drift{50%{transform:translate(8vw,6vh) scale(1.15)}100%{transform:translate(-6vw,3vh) scale(.95)}}
-#d1 .dots{position:absolute;inset:0;z-index:-1;background-image:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.2px);background-size:24px 24px;mask-image:radial-gradient(ellipse at 50% 30%,#000 30%,transparent 80%)}
-#d1 .wrap{display:grid;grid-template-columns:240px 1fr;gap:20px;padding:20px;min-height:calc(100vh - 56px)}
-#d1 .side{position:sticky;top:76px;height:calc(100vh - 96px);display:flex;flex-direction:column;gap:4px;padding:18px 12px;border-radius:24px;background:rgba(16,17,24,.7);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(20px)}
-#d1 .logo{display:flex;align-items:center;gap:10px;padding:2px 10px 22px;font-weight:650;font-size:19px;letter-spacing:-.02em}
-.lg{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#6d8bff,#9b7bff);display:grid;place-items:center;box-shadow:0 8px 20px -6px rgba(109,139,255,.8)}
-.lg::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
-#d1 .nv{position:relative;z-index:1;display:flex;align-items:center;gap:12px;height:46px;padding:0 14px;border-radius:14px;color:#b4b4c0;font-weight:500;transition:color .25s}
-#d1 .nv:hover,#d1 .nv.on{color:#fff}
-#d1 .nv em{margin-left:auto;font-style:normal;min-width:22px;height:22px;padding:0 7px;border-radius:11px;background:#ff6fb1;color:#1a0610;font-size:12px;font-weight:700;display:grid;place-items:center}
-#d1 .npill{position:absolute;left:12px;right:12px;height:46px;border-radius:14px;background:linear-gradient(135deg,rgba(109,139,255,.3),rgba(155,123,255,.18));border:1px solid rgba(143,166,255,.45);box-shadow:0 12px 30px -12px rgba(109,139,255,.9);transition:transform .45s cubic-bezier(.3,1.2,.5,1)}
-#d1 .me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);font-size:14px}
-#d1 .me small{display:block;color:#9a9aa6;font-size:12px}
-#d1 main{padding:10px 6px}
-#d1 .top{display:flex;align-items:flex-end;gap:16px;margin-bottom:22px}
-#d1 .eye{font-family:"Geist Mono",monospace;font-size:12px;letter-spacing:.1em;color:#9a9aa6}
-#d1 h1{margin:8px 0 0;font-size:clamp(44px,5.5vw,72px);line-height:1;letter-spacing:-.045em;font-weight:650}
-.bw{display:inline-block;opacity:0;filter:blur(12px);transform:translateY(12px)}
-.d.on .bw{animation:rv .9s cubic-bezier(.2,.8,.2,1) forwards;animation-delay:calc(var(--i)*90ms + 120ms)}
-.grad{background:linear-gradient(90deg,#8fb0ff,#b79bff,#ff8fc8,#8fb0ff);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gshift 6s linear infinite}
-.d.on .bw.grad{animation:rv .9s cubic-bezier(.2,.8,.2,1) forwards,gshift 6s linear infinite;animation-delay:calc(var(--i)*90ms + 120ms),0s}
-@keyframes gshift{to{background-position:-200% 0}}
-#d1 .search{margin-left:auto;display:flex;align-items:center;gap:10px;width:300px;height:46px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:#9a9aa6;font-size:14px}
-#d1 .search kbd{margin-left:auto;font:11px "Geist Mono";padding:3px 6px;border-radius:6px;border:1px solid rgba(255,255,255,.14)}
-#d1 .bento{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
-.spot{position:relative;border-radius:24px;padding:22px;background:rgba(17,18,26,.72);border:1px solid rgba(255,255,255,.08);overflow:hidden;transition:transform .4s cubic-bezier(.2,.8,.2,1),border-color .3s}
-.spot::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(400px circle at var(--x,50%) var(--y,50%),rgba(143,166,255,.16),transparent 45%)}
-.spot:hover::before{opacity:1}.spot:hover{border-color:rgba(255,255,255,.16)}
-#d1 h2{margin:0;font-size:17px;font-weight:600;display:flex;align-items:center;gap:10px}
-#d1 h2 a{margin-left:auto;font-size:13px;font-weight:500;color:#c9d4ff}
-#d1 .ai{grid-column:span 5;display:flex;flex-direction:column;gap:14px;background:radial-gradient(120% 90% at 100% 0%,rgba(155,123,255,.28),transparent 60%),rgba(17,18,26,.75)}
-.beam{position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from var(--a),transparent 0 70%,#9b7bff 80%,#ff6fb1 88%,#3dd6f5 95%,transparent);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin 4s linear infinite}
-@keyframes spin{to{--a:360deg}}
-.orb{position:relative;width:46px;height:46px;border-radius:50%;flex:none;background:conic-gradient(from var(--a),#6d8bff,#9b7bff,#ff6fb1,#3dd6f5,#6d8bff);box-shadow:0 0 30px rgba(155,123,255,.6),inset 0 0 14px rgba(255,255,255,.55);animation:spin 6s linear infinite}
-.orb::after{content:"";position:absolute;inset:22%;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.9),transparent 60%);filter:blur(2px)}
-#d1 .ask{position:relative;display:flex;align-items:center;height:52px;padding:0 8px 0 16px;border-radius:16px;background:#0f1017;border:1px solid rgba(255,255,255,.1);color:#9a9aa6;overflow:hidden}
-.ph{position:relative;flex:1;height:22px;overflow:hidden}
-.ph span{position:absolute;inset:0;white-space:nowrap;animation:phin .5s cubic-bezier(.2,.8,.2,1)}
-.ph span.out{animation:phout .45s forwards}
-@keyframes phin{from{opacity:0;transform:translateY(14px)}}
-@keyframes phout{to{opacity:0;transform:translateY(-14px)}}
-.go{width:38px;height:38px;border-radius:12px;background:#f5f5f7;color:#07080c;display:grid;place-items:center}
-#d1 .chips{display:flex;flex-wrap:wrap;gap:8px}
-#d1 .chips a{padding:8px 12px;border-radius:999px;font-size:13px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);transition:background .25s,transform .25s}
-#d1 .chips a:hover{background:rgba(255,255,255,.14);transform:translateY(-2px)}
-#d1 .chat{grid-column:span 7}
-.row{display:flex;align-items:center;gap:12px;padding:11px;border-radius:16px;transition:background .25s,transform .25s}
-.row:hover{background:rgba(255,255,255,.06);transform:translateX(4px)}
-.row .t{flex:1;line-height:1.35}.row .t small{display:block;font-size:13px;color:#b4b4c0}
-.row .m{font-size:12px;color:#9a9aa6;text-align:right}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#ff6fb1;box-shadow:0 0 0 0 rgba(255,111,177,.6);animation:ping 2s infinite}
-@keyframes ping{70%{box-shadow:0 0 0 8px rgba(255,111,177,0)}100%{box-shadow:0 0 0 0 rgba(255,111,177,0)}}
-.on-d{position:relative}.on-d::after{content:"";position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:#4ade80;border:2.5px solid #12131b}
-#d1 .games{grid-column:span 8}
-#d1 .gg{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
-.gt{display:block;border-radius:18px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);transition:transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s}
-.gt:hover{transform:translateY(-6px) rotate(-1deg);box-shadow:0 24px 40px -20px var(--gc)}
-.gt .art{height:104px;display:grid;place-items:center;color:#fff;background:var(--gb);position:relative;overflow:hidden}
-.gt .art svg{width:52px;height:52px;transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
-.gt:hover .art svg{transform:scale(1.15) rotate(-6deg)}
-.gt .art::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%);transform:translateX(-100%);transition:transform .8s}
-.gt:hover .art::after{transform:translateX(100%)}
-.gt p{margin:0;padding:11px 13px;line-height:1.35;font-weight:600;font-size:14px}.gt p small{display:block;font-weight:400;color:#b4b4c0;font-size:12px}
-.gb1{--gb:radial-gradient(circle at 30% 20%,#8fb0ff,#3155f6 55%,#1b2a8a);--gc:#3155f6}
-.gb2{--gb:radial-gradient(circle at 30% 20%,#ff9ccb,#e23d8a 55%,#6d1240);--gc:#e23d8a}
-.gb3{--gb:radial-gradient(circle at 30% 20%,#ffd58a,#f08a1c 55%,#7a3a05);--gc:#f08a1c}
-.gb4{--gb:radial-gradient(circle at 30% 20%,#9ff3ff,#13b3d1 55%,#08505f);--gc:#13b3d1}
-#d1 .friends{grid-column:span 4;display:flex;flex-direction:column;gap:12px}
-#d1 .big{font-size:56px;font-weight:650;letter-spacing:-.04em;line-height:1}
-#d1 .stack{display:flex}#d1 .stack .av{width:38px;height:38px;border:3px solid #12131b;margin-left:-10px;transition:transform .3s}#d1 .stack .av:first-child{margin-left:0}
-#d1 .stack:hover .av{transform:translateY(-4px)}
-#d1 .stories{grid-column:span 12;display:flex;gap:18px;align-items:center}
-.ring{width:62px;height:62px;border-radius:50%;padding:3px;background:conic-gradient(from var(--a),#6d8bff,#9b7bff,#ff6fb1,#ffb547,#6d8bff);animation:spin 5s linear infinite;flex:none}
-.ring .av{width:100%;height:100%;border:3px solid #07080c;font-size:15px}
-.st{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#d4d4dc}
-@media(max-width:900px){#d1 .wrap{grid-template-columns:1fr}#d1 .side{display:none}#d1 .bento>*{grid-column:span 12!important}#d1 .search{display:none}#d1 .gg{grid-template-columns:repeat(2,1fr)}}
-
-/* =============== 2 COMMAND HUB (light) =============== */
-#d2{background:#fafafa;color:#0b0b0f}
-#d2 .grid{position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#ececf0 1px,transparent 1px),linear-gradient(90deg,#ececf0 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse 70% 55% at 50% 30%,#000 30%,transparent 75%)}
-#d2 .glow{position:absolute;z-index:-1;left:50%;top:-180px;width:900px;height:500px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(49,85,246,.18),transparent);filter:blur(20px)}
-#d2 header{display:flex;align-items:center;gap:12px;padding:22px 32px;max-width:1200px;margin:0 auto}
-#d2 header b{font-size:19px;letter-spacing:-.02em}
-#d2 .hl{margin-left:auto;display:flex;gap:8px}
-#d2 .ib{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:#fff;border:1px solid #e6e6ea;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-#d2 .hero{max-width:880px;margin:40px auto 0;padding:0 24px;text-align:center}
-#d2 .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:#fff;border:1px solid #e6e6ea;font-size:13px;color:#55555f;box-shadow:0 1px 2px rgba(0,0,0,.04)}
-#d2 .pill i{font-style:normal;padding:2px 8px;border-radius:999px;background:#0b0b0f;color:#fff;font-size:12px;font-weight:600}
-#d2 h1{margin:22px 0 10px;font-size:clamp(44px,6.4vw,84px);line-height:.98;letter-spacing:-.05em;font-weight:650}
-#d2 h1 em{font-family:"Instrument Serif",serif;font-weight:400;letter-spacing:-.02em;color:#3155f6}
-#d2 .sub{color:#6b6b75;font-size:17px;margin:0}
-#d2 .cmd{position:relative;margin:34px auto 0;max-width:680px;border-radius:20px;padding:1.5px;background:conic-gradient(from var(--a),#e6e6ea 0 60%,#3155f6 75%,#8b5cf6 85%,#e6e6ea);animation:spin 5s linear infinite;box-shadow:0 30px 60px -30px rgba(49,85,246,.45)}
-#d2 .cmd>div{display:flex;align-items:center;gap:12px;height:64px;padding:0 10px 0 20px;border-radius:19px;background:#fff;color:#8a8a94;font-size:17px;text-align:left}
-#d2 .cmd .go{background:#0b0b0f;color:#fff;width:44px;height:44px;border-radius:14px}
-#d2 .cmd kbd{font:12px "Geist Mono";padding:4px 7px;border-radius:7px;border:1px solid #e6e6ea;color:#6b6b75}
-#d2 .feats{max-width:1100px;margin:44px auto 0;padding:0 24px;display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
-#d2 .ft{position:relative;display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:22px;background:#fff;border:1px solid #ececf0;box-shadow:0 1px 2px rgba(0,0,0,.04);text-align:left;transition:transform .45s cubic-bezier(.3,1.3,.5,1),box-shadow .45s}
-#d2 .ft:hover{transform:translateY(-8px);box-shadow:0 30px 50px -24px var(--c)}
-#d2 .ft .ic{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;color:#fff;background:var(--c);box-shadow:0 10px 20px -8px var(--c);transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
-#d2 .ft:hover .ic{transform:rotate(-8deg) scale(1.08)}
-#d2 .ft .ic svg{width:24px;height:24px}
-#d2 .ft b{font-size:17px;letter-spacing:-.01em}#d2 .ft small{color:#6b6b75;font-size:13px;line-height:1.4}
-#d2 .ft em{position:absolute;top:16px;right:16px;font-style:normal;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#f2f2f5;color:#33333a}
-#d2 .ft em.hot{background:#ff3d8b;color:#fff}
-#d2 .mq{margin:48px 0 0;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
-#d2 .mq>div{display:flex;gap:14px;width:max-content;animation:mq 40s linear infinite}
-#d2 .mq:hover>div{animation-play-state:paused}
-@keyframes mq{to{transform:translateX(-50%)}}
-#d2 .mi{display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;border-radius:16px;background:#fff;border:1px solid #ececf0;white-space:nowrap;font-size:14px}
-#d2 .mi .sq{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--gb)}
-#d2 .mi small{display:block;color:#6b6b75;font-size:12px}
-#d2 .lbl{max-width:1100px;margin:40px auto 0;padding:0 24px;font:12px "Geist Mono";letter-spacing:.1em;color:#8a8a94}
-#d2 .dockw{position:sticky;bottom:18px;display:flex;justify-content:center;margin-top:60px;padding-bottom:18px;z-index:5}
-#d2 .dock{display:flex;align-items:flex-end;gap:10px;height:72px;padding:10px 12px;border-radius:24px;background:rgba(255,255,255,.75);border:1px solid #e6e6ea;backdrop-filter:blur(16px);box-shadow:0 20px 40px -16px rgba(0,0,0,.25)}
-#d2 .dk{position:relative;width:50px;height:50px;border-radius:15px;display:grid;place-items:center;color:#fff;background:var(--c);transition:width .18s,height .18s;flex:none}
-#d2 .dk svg{width:46%;height:46%}
-#d2 .dk span{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%) translateY(6px);padding:4px 9px;border-radius:8px;background:#0b0b0f;color:#fff;font-size:12px;white-space:nowrap;opacity:0;transition:.2s;pointer-events:none}
-#d2 .dk:hover span{opacity:1;transform:translateX(-50%)}
-#d2 .dk.cur::after{content:"";position:absolute;bottom:-7px;width:4px;height:4px;border-radius:50%;background:#0b0b0f}
-@media(max-width:900px){#d2 .feats{grid-template-columns:repeat(2,1fr)}#d2 .dk{width:42px;height:42px}}
-
-/* =============== 3 ORBIT =============== */
-#d3{background:#05040a}
-#d3 .bgg{position:absolute;inset:0;z-index:-2;background:radial-gradient(60% 50% at 50% 45%,rgba(124,58,237,.28),transparent 70%),radial-gradient(40% 40% at 80% 90%,rgba(236,72,153,.15),transparent 70%)}
-#d3 .met{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-#d3 .met i{position:absolute;top:-10px;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.1);transform:rotate(215deg);animation:met linear infinite}
-#d3 .met i::before{content:"";position:absolute;top:50%;width:80px;height:1px;transform:translateY(-50%);background:linear-gradient(90deg,#c4b5fd,transparent)}
-@keyframes met{0%{transform:rotate(215deg) translateX(0);opacity:1}70%{opacity:1}100%{transform:rotate(215deg) translateX(-900px);opacity:0}}
-#d3 nav{display:flex;align-items:center;gap:6px;max-width:1240px;margin:0 auto;padding:22px 28px}
-#d3 nav .lg{margin-right:10px}
-#d3 .tb{position:relative;padding:10px 14px;border-radius:12px;color:#a8a3b8;font-weight:500;display:flex;align-items:center;gap:8px;transition:color .25s}
-#d3 .tb:hover,#d3 .tb.on{color:#fff}
-#d3 .tb::after{content:"";position:absolute;left:14px;right:14px;bottom:2px;height:2px;border-radius:2px;background:linear-gradient(90deg,#a78bfa,#f472b6);transform:scaleX(0);transition:transform .35s cubic-bezier(.3,1.3,.5,1)}
-#d3 .tb:hover::after,#d3 .tb.on::after{transform:none}
-#d3 .tb em{font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:#f472b6;color:#1a0610}
-#d3 .lay{display:grid;grid-template-columns:1fr minmax(420px,560px) 1fr;gap:22px;max-width:1240px;margin:0 auto;padding:10px 28px 40px;align-items:center}
-#d3 .card{border-radius:22px;padding:20px;background:rgba(20,16,32,.6);border:1px solid rgba(167,139,250,.16);backdrop-filter:blur(14px)}
-#d3 .card h3{margin:0 0 12px;font-size:13px;font-family:"Geist Mono";letter-spacing:.1em;color:#a8a3b8;font-weight:500}
-#d3 .orbit{position:relative;aspect-ratio:1;display:grid;place-items:center;margin:40px 30px 50px}
-#d3 .rg{position:absolute;border-radius:50%;border:1px dashed rgba(167,139,250,.25)}
-#d3 .rg.r1{inset:18%}#d3 .rg.r2{inset:2%}
-#d3 .spin{position:absolute;inset:0;animation:rot 40s linear infinite}
-#d3 .spin.s1{inset:18%}
-#d3 .spin.s2{inset:2%}
-#d3 .orbit:hover .spin,#d3 .orbit:hover .fi{animation-play-state:paused}
-@keyframes rot{to{transform:rotate(360deg)}}
-#d3 .fi{position:absolute;left:50%;top:0;transform:translate(-50%,-50%) rotate(calc(var(--r)*-1));animation:crot 40s linear infinite}
-@keyframes crot{from{transform:translate(-50%,-50%) rotate(calc(var(--r)*-1))}to{transform:translate(-50%,-50%) rotate(calc(var(--r)*-1 - 360deg))}}
-#d3 .arm{position:absolute;inset:0;transform:rotate(var(--r))}
-#d3 .fb{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#fff}
-#d3 .fb span{width:62px;height:62px;border-radius:20px;display:grid;place-items:center;background:var(--c);box-shadow:0 0 0 6px rgba(5,4,10,.9),0 14px 30px -8px var(--c);transition:transform .4s cubic-bezier(.3,1.5,.5,1)}
-#d3 .fb:hover span{transform:scale(1.15)}
-#d3 .fb span svg{width:26px;height:26px}
-#d3 .fb.sm span{width:48px;height:48px;border-radius:16px}#d3 .fb.sm span svg{width:21px;height:21px}
-#d3 .core{position:relative;z-index:2;text-align:center}
-#d3 .core .av{width:96px;height:96px;margin:0 auto 12px;font-size:28px;background:linear-gradient(135deg,#7c3aed,#ec4899);box-shadow:0 0 0 8px rgba(124,58,237,.15),0 0 60px rgba(167,139,250,.6)}
-#d3 .core h1{margin:0;font-size:30px;letter-spacing:-.03em;font-weight:650}
-#d3 .core p{margin:4px 0 0;color:#a8a3b8;font-size:14px}
-#d3 .tl{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}
-#d3 .tl:last-child{border:0}
-#d3 .tl .k{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none;background:rgba(167,139,250,.14);color:#c4b5fd}
-#d3 .tl small{display:block;color:#8d879e;font-size:12px}
-#d3 .aiq{display:flex;align-items:center;gap:10px;margin-top:12px;height:48px;padding:0 6px 0 14px;border-radius:14px;background:#0d0a18;border:1px solid rgba(167,139,250,.3);color:#8d879e;font-size:14px}
-#d3 .aiq .go{width:36px;height:36px}
-#d3 .hint{text-align:center;color:#8d879e;font-size:13px;margin-top:-6px}
-@media(max-width:1000px){#d3 .lay{grid-template-columns:1fr}#d3 nav .tb span{display:none}}
-
-/* =============== 4 GLASS / FOCUS CARDS (light pastel) =============== */
-#d4{background:#f4f1fb;color:#14121c}
-#d4 .mesh{position:absolute;inset:-10%;z-index:-1;filter:blur(60px)}
-#d4 .mesh i{position:absolute;border-radius:50%;animation:drift 20s ease-in-out infinite alternate}
-#d4 .mesh i:nth-child(1){left:-5%;top:-10%;width:50vw;height:45vw;background:#c7d2fe}
-#d4 .mesh i:nth-child(2){right:-5%;top:0;width:45vw;height:40vw;background:#fbcfe8;animation-duration:24s}
-#d4 .mesh i:nth-child(3){left:30%;bottom:-20%;width:50vw;height:40vw;background:#bae6fd;animation-duration:28s}
-#d4 .glass{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.8);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 20px 50px -30px rgba(60,40,120,.35)}
-#d4 header{display:flex;align-items:center;gap:14px;max-width:1220px;margin:18px auto 0;padding:10px 12px 10px 18px;border-radius:22px}
-#d4 header b{font-size:19px;letter-spacing:-.02em}
-#d4 .tabs{position:relative;display:flex;margin:0 auto;padding:4px;border-radius:16px;background:rgba(20,18,28,.05)}
-#d4 .tabs a{position:relative;z-index:1;display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:12px;font-weight:550;font-size:14px;color:#55506a;transition:color .3s}
-#d4 .tabs a.on{color:#fff}
-#d4 .tabs .tp{position:absolute;top:4px;height:40px;border-radius:12px;background:#14121c;transition:transform .5s cubic-bezier(.3,1.3,.5,1),width .5s cubic-bezier(.3,1.3,.5,1)}
-#d4 .tabs em{font-style:normal;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:#ec4899;color:#fff}
-#d4 .main{max-width:1220px;margin:0 auto;padding:30px 12px 50px}
-#d4 .hrow{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap}
-#d4 h1{margin:0;font-size:clamp(46px,6vw,80px);line-height:.95;letter-spacing:-.05em;font-weight:700}
-#d4 h1 .g{background:linear-gradient(90deg,#6366f1,#ec4899,#f59e0b,#6366f1);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gshift 8s linear infinite}
-#d4 .hrow p{margin:10px 0 0;color:#55506a;font-size:16px}
-#d4 .tips{margin-left:auto;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:18px}
-#d4 .tips .stack{display:flex}
-#d4 .tav{position:relative;margin-left:-10px;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
-#d4 .tav:first-child{margin-left:0}
-#d4 .tav .av{width:42px;height:42px;border:3px solid #fff}
-#d4 .tav:hover{transform:translateY(-6px) scale(1.08);z-index:2}
-#d4 .tav span{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%) translateY(6px) rotate(-6deg);padding:5px 10px;border-radius:10px;background:#14121c;color:#fff;font-size:12px;white-space:nowrap;opacity:0;transition:.35s cubic-bezier(.3,1.5,.5,1);pointer-events:none}
-#d4 .tav:hover span{opacity:1;transform:translateX(-50%) rotate(0)}
-#d4 .focus{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:30px;perspective:1000px}
-#d4 .fc{position:relative;height:340px;border-radius:28px;overflow:hidden;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;background:var(--bg);transition:filter .45s,transform .45s cubic-bezier(.2,.8,.2,1),opacity .45s;transform-style:preserve-3d;box-shadow:0 30px 60px -30px var(--sh)}
-#d4 .focus:hover .fc:not(:hover){filter:blur(4px) saturate(.6);opacity:.7;transform:scale(.97)}
-#d4 .fc .big{position:absolute;right:-20px;top:-20px;width:200px;height:200px;opacity:.22;transition:transform .8s cubic-bezier(.2,.8,.2,1)}
-#d4 .fc:hover .big{transform:rotate(-12deg) scale(1.1)}
-#d4 .fc .ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(8px);margin-bottom:auto}
-#d4 .fc .ico svg{width:26px;height:26px}
-#d4 .fc h2{margin:0;font-size:30px;letter-spacing:-.03em;font-weight:700}
-#d4 .fc p{margin:4px 0 14px;opacity:.9;font-size:14px}
-#d4 .fc .cta{align-self:flex-start;display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:12px;background:#fff;color:#14121c;font-weight:600;font-size:14px;transform:translateY(8px);opacity:.0;transition:.4s cubic-bezier(.3,1.3,.5,1)}
-#d4 .fc:hover .cta{transform:none;opacity:1}
-#d4 .fc .badge{position:absolute;top:22px;right:22px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.95);color:#14121c;font-size:12px;font-weight:700}
-#d4 .lower{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
-#d4 .panel{border-radius:24px;padding:20px}
-#d4 .panel h3{margin:0 0 10px;font-size:16px;display:flex;align-items:center}
-#d4 .panel h3 a{margin-left:auto;font-size:13px;color:#6366f1;font-weight:550}
-#d4 .row:hover{background:rgba(255,255,255,.7)}
-#d4 .row .t small{color:#55506a}
-#d4 .row .m{color:#6e6a80}
-#d4 .on-d::after{border-color:#fff}
-#d4 .story{display:flex;gap:14px}
-#d4 .st{color:#3a3650}
-#d4 .ring .av{border-color:#f4f1fb}
-@media(max-width:1000px){#d4 .focus{grid-template-columns:repeat(2,1fr)}#d4 .fc{height:260px}#d4 .lower{grid-template-columns:1fr}#d4 .tabs a span{display:none}}
-
-/* =============== 5 NEON ARCADE =============== */
-#d5{background:#030305}
-#d5 .retro{position:absolute;left:0;right:0;bottom:0;height:55vh;z-index:-1;perspective:300px;overflow:hidden;mask-image:linear-gradient(transparent,#000 40%)}
-#d5 .retro div{position:absolute;inset:-100% -50% 0;transform:rotateX(60deg);background-image:linear-gradient(rgba(34,211,238,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.35) 1px,transparent 1px);background-size:60px 60px;animation:grid 3s linear infinite}
-@keyframes grid{to{background-position:0 60px}}
-#d5 .sun{position:absolute;z-index:-2;left:50%;top:18vh;width:520px;height:520px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,rgba(236,72,153,.35),rgba(124,58,237,.15) 45%,transparent 70%);filter:blur(10px)}
-#d5 nav{position:sticky;top:56px;z-index:5;display:flex;align-items:center;gap:6px;padding:16px 28px;background:linear-gradient(#030305,rgba(3,3,5,0))}
-#d5 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.02em;margin-right:auto}
-#d5 .brand .lg{background:linear-gradient(135deg,#22d3ee,#ec4899)}
-#d5 .nb{display:flex;align-items:center;gap:8px;height:42px;padding:0 14px;border-radius:12px;font-weight:600;font-size:14px;color:#a9a9b8;border:1px solid transparent;transition:.25s}
-#d5 .nb:hover{color:#fff;border-color:rgba(34,211,238,.4);box-shadow:0 0 20px -6px rgba(34,211,238,.7) inset}
-#d5 .nb.on{color:#03252b;background:#22d3ee;box-shadow:0 0 30px -4px rgba(34,211,238,.8)}
-#d5 .nb em{font-style:normal;font-size:11px;font-weight:800;padding:1px 6px;border-radius:999px;background:#ec4899;color:#fff}
-#d5 .hero{text-align:center;padding:50px 24px 10px}
-#d5 .hero .k{font:12px "Geist Mono";letter-spacing:.25em;color:#22d3ee}
-#d5 h1{margin:14px 0 0;font-size:clamp(46px,7vw,96px);line-height:.95;letter-spacing:-.05em;font-weight:800}
-.shine{background:linear-gradient(110deg,#a9a9b8 35%,#fff 50%,#a9a9b8 65%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 3.2s linear infinite}
-@keyframes shine{from{background-position:150% 0}to{background-position:-100% 0}}
-#d5 h1 .n{color:#ec4899;text-shadow:0 0 30px rgba(236,72,153,.6)}
-#d5 .acts{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:30px}
-.shim{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 22px;border-radius:14px;font-weight:700;font-size:15px;color:#fff;background:#14141c;border:1px solid rgba(255,255,255,.12);transition:transform .25s}
-.shim:hover{transform:translateY(-3px)}
-.shim::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.3) 50%,transparent 70%);transform:translateX(-120%);animation:sh 2.8s ease-in-out infinite}
-@keyframes sh{60%,100%{transform:translateX(120%)}}
-.shim.p{background:linear-gradient(135deg,#ec4899,#8b5cf6);border:0;box-shadow:0 14px 40px -10px rgba(236,72,153,.8)}
-.shim.c{background:linear-gradient(135deg,#06b6d4,#3b82f6);border:0;box-shadow:0 14px 40px -10px rgba(34,211,238,.7)}
-#d5 .arc{display:grid;grid-template-columns:1fr 340px;gap:20px;max-width:1240px;margin:44px auto 0;padding:0 28px 60px}
-#d5 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;perspective:900px}
-#d5 .tile{position:relative;height:200px;border-radius:22px;overflow:hidden;background:var(--gb);transform-style:preserve-3d;transition:transform .15s,box-shadow .4s;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
-#d5 .tile:hover{box-shadow:0 0 0 2px var(--gc),0 0 50px -10px var(--gc)}
-#d5 .tile .art{position:absolute;inset:0;display:grid;place-items:center;color:#fff}
-#d5 .tile .art svg{width:70px;height:70px;transform:translateZ(40px)}
-#d5 .tile .lab{position:absolute;left:0;right:0;bottom:0;padding:14px 16px;background:linear-gradient(transparent,rgba(0,0,0,.7));font-weight:700;display:flex;align-items:center}
-#d5 .tile .lab small{display:block;font-weight:400;font-size:12px;opacity:.85}
-#d5 .tile .pl{margin-left:auto;width:36px;height:36px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;transform:scale(0);transition:transform .35s cubic-bezier(.3,1.6,.5,1)}
-#d5 .tile:hover .pl{transform:scale(1)}
-#d5 .tile .live{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.55);font-size:11px;font-weight:700}
-#d5 .tile .live i{width:7px;height:7px;border-radius:50%;background:#4ade80;animation:ping2 1.4s infinite}
-@keyframes ping2{50%{opacity:.3}}
-#d5 .tile.wide{grid-column:span 2}
-.gb5{--gb:radial-gradient(circle at 30% 20%,#c4b5fd,#7c3aed 55%,#2e1065);--gc:#a78bfa}
-.gb6{--gb:radial-gradient(circle at 30% 20%,#86efac,#16a34a 55%,#052e16);--gc:#4ade80}
-#d5 .squad{border-radius:22px;padding:18px;background:rgba(14,14,20,.8);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:6px}
-#d5 .squad h3{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}
-#d5 .squad h3 a{margin-left:auto;font-size:13px;color:#22d3ee;font-weight:500}
-#d5 .typing{display:inline-flex;gap:3px;vertical-align:middle;margin-left:4px}
-#d5 .typing i{width:5px;height:5px;border-radius:50%;background:#22d3ee;animation:tp 1.2s infinite}
-#d5 .typing i:nth-child(2){animation-delay:.15s}#d5 .typing i:nth-child(3){animation-delay:.3s}
-@keyframes tp{30%{transform:translateY(-4px);opacity:1}0%,60%,100%{opacity:.4}}
-#d5 .fab{position:fixed;z-index:20;right:24px;bottom:24px;display:flex;align-items:center;gap:10px;height:60px;padding:0 20px 0 8px;border-radius:999px;background:#0e0e14;border:1px solid rgba(167,139,250,.4);font-weight:700;box-shadow:0 20px 50px -10px rgba(124,58,237,.7)}
-#d5 .fab .orb{width:44px;height:44px}
-#d5 .fab::before{content:"";position:absolute;inset:-1px;border-radius:inherit;border:2px solid rgba(167,139,250,.6);animation:rip 2.2s infinite;pointer-events:none}
-@keyframes rip{to{inset:-14px;opacity:0}}
-@media(max-width:1000px){#d5 .arc{grid-template-columns:1fr}#d5 .tiles{grid-template-columns:repeat(2,1fr)}#d5 .nb span{display:none}#d5 .tag{display:none}}
-
-
-@media(max-width:900px){
- #d1 .side{display:flex!important;position:fixed;z-index:30;top:auto;left:12px;right:12px;bottom:12px;height:66px;flex-direction:row;align-items:center;justify-content:space-around;padding:6px;border-radius:22px;background:rgba(16,17,24,.9)}
- #d1 .side .logo,#d1 .side .me,#d1 .npill{display:none}
- #d1 .nv{flex-direction:column;gap:2px;height:54px;padding:0 6px;font-size:10.5px;justify-content:center;position:relative}
- #d1 .nv.on{background:linear-gradient(135deg,rgba(109,139,255,.3),rgba(155,123,255,.18));border:1px solid rgba(143,166,255,.45)}
- #d1 .nv em{position:absolute;top:2px;right:4px;min-width:17px;height:17px;font-size:10px;padding:0 4px}
- #d1 main{padding-bottom:90px}
- #d3 .lay>div:nth-child(2){order:-1}
- #d3 .orbit{max-width:360px;margin:30px auto 40px}
- #d3 .core .av{width:64px;height:64px;font-size:20px;margin-bottom:6px}#d3 .core h1{font-size:20px}#d3 .core p{font-size:12px}
- #d3 .fb span{width:50px;height:50px;border-radius:16px}#d3 .fb.sm span{width:40px;height:40px;border-radius:13px}#d3 .fb{font-size:11px}
- #d3 nav{padding:16px 14px;gap:0}
- #d4 header>b{display:none}#d4 header{margin:12px 10px 0}#d4 .tabs a{padding:0 11px}
- #d4 .fc .big{display:none}#d4 .fc h2{font-size:24px}#d4 .fc .badge{top:14px;right:14px;font-size:11px}#d4 .fc{padding:16px}
- #d5 .brand{font-size:0;gap:0}#d5 nav{padding:12px 10px;gap:2px}#d5 .nb{padding:0 10px}
- #d5 .fab{right:14px;bottom:14px;height:54px}
-}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rv,.bw{opacity:1!important;filter:none!important;transform:none!important}}
-</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Hanken+Grotesk:wght@400..700&family=Instrument+Sans:wght@400..700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400..800&display=swap">
+<link rel="stylesheet" href="mock.css?v=2">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<symbol id="home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
-<symbol id="chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
-<symbol id="spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
-<symbol id="game" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3M16 12h.01M18 14h.01"/></symbol>
-<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
-<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></symbol>
-<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
-<symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></symbol>
-<symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
-<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-<symbol id="play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
-<symbol id="story" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="4 3"/><path d="M12 8v8M8 12h8"/></symbol>
-<symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
-<symbol id="g-who" viewBox="0 0 48 48"><path d="M6 10h22a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H15l-6 5v-5H6a3 3 0 0 1-3-3V13a3 3 0 0 1 3-3z"/><path d="M14 15a3 3 0 1 1 3 3v2M17 23h.01"/><path d="M34 18h8a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-2v4l-5-4h-5"/></symbol>
-<symbol id="g-imp" viewBox="0 0 48 48"><circle cx="10" cy="18" r="4"/><circle cx="20" cy="18" r="4"/><circle cx="30" cy="18" r="4" fill="currentColor"/><circle cx="40" cy="18" r="4"/><path d="M4 34a6 6 0 0 1 12 0M14 34a6 6 0 0 1 12 0M34 34a6 6 0 0 1 12 0"/><path d="M24 34a6 6 0 0 1 12 0z" fill="currentColor"/></symbol>
-<symbol id="g-doo" viewBox="0 0 48 48"><rect x="4" y="10" width="17" height="26" rx="3"/><path d="M8 28c3-9 5 3 9-8M24 23h5M27 20l3 3-3 3"/><rect x="33" y="10" width="12" height="26" rx="3"/><path d="M36 17h6M36 22h6M36 27h4"/></symbol>
-<symbol id="g-fake" viewBox="0 0 48 48"><path d="M5 32c6-14 12-14 15-4"/><path d="M20 28c2 6 6 6 9 0" stroke-dasharray="3 4"/><path d="M29 28c3-6 8-10 14-14"/><circle cx="24" cy="38" r="1.6" fill="currentColor"/></symbol>
-<symbol id="g-snake" viewBox="0 0 48 48"><path d="M8 36h14a6 6 0 0 0 0-12H18a6 6 0 0 1 0-12h20"/><circle cx="40" cy="12" r="2.5" fill="currentColor"/></symbol>
-<symbol id="g-word" viewBox="0 0 48 48"><rect x="5" y="14" width="10" height="10" rx="2"/><rect x="19" y="14" width="10" height="10" rx="2" fill="currentColor"/><rect x="33" y="14" width="10" height="10" rx="2"/><rect x="5" y="28" width="10" height="10" rx="2"/><rect x="19" y="28" width="10" height="10" rx="2"/><rect x="33" y="28" width="10" height="10" rx="2" fill="currentColor"/></symbol>
-</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-locker" viewBox="0 0 24 24"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M9 6.5h6M9 9.5h6M15.5 14v2.5"/></symbol><symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.2 12 3.5l8.5 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4.2v-6h-5.6v6H5A1.5 1.5 0 0 1 3.5 19z"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2.5 21.5z"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol><symbol id="i-game" viewBox="0 0 24 24"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4a2 2 0 0 1 1.4-.6h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.3A4 4 0 0 0 17.3 5z"/></symbol><symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol><symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.2"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.5"/><path d="m20.5 20.5-4.2-4.2"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol><symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M19 10.5v.5a7 7 0 0 1-14 0v-.5M12 18v3.5"/></symbol><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1.5 14h5M9.5 8h5M17.5 16h5"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol><symbol id="i-bulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/></symbol><symbol id="i-quiz" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></symbol><symbol id="i-cards" viewBox="0 0 24 24"><path d="M12.8 2.2a2 2 0 0 0-1.6 0L2.6 6.1a1 1 0 0 0 0 1.8l8.6 3.9a2 2 0 0 0 1.6 0l8.6-3.9a1 1 0 0 0 0-1.8z"/><path d="m22 17.6-9.2 4.2a2 2 0 0 1-1.6 0L2 17.6M22 12.6l-9.2 4.2a2 2 0 0 1-1.6 0L2 12.6"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/></symbol><symbol id="i-userplus" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></symbol><symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.1 2-6 .5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></symbol><symbol id="i-g-imposter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol><symbol id="i-g-doodle" viewBox="0 0 24 24"><path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8L2 21.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5zM15 5l4 4"/></symbol><symbol id="i-g-who" viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.2-.8-2-2-2H4c-1.2 0-2 .8-2 2v6c0 1.2.8 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 0-1 1v2c0 1 0 1 1 1zM15 21c3 0 7-1 7-8V5c0-1.2-.8-2-2-2h-4c-1.2 0-2 .8-2 2v6c0 1.2.8 2 2 2h.8c0 2.2.2 4-2.8 4v3c0 1 0 1 1 1z"/></symbol><symbol id="i-g-fake" viewBox="0 0 24 24"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.6 1.6 0 0 1 1.7-1.7h2c3 0 5.5-2.5 5.5-5.5C22 6 17.5 2 12 2z"/><circle cx="13.5" cy="6.5" r="1" fill="currentColor"/><circle cx="17.5" cy="10.5" r="1" fill="currentColor"/><circle cx="8.5" cy="7.5" r="1" fill="currentColor"/><circle cx="6.5" cy="12.5" r="1" fill="currentColor"/></symbol><symbol id="i-g-flip" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.8 9.8 0 0 1 6.7 2.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.8 9.8 0 0 1-6.7-2.7L3 16M8 16H3v5"/></symbol><symbol id="i-g-wing" viewBox="0 0 24 24"><path d="M16 7h.01M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.3-2.3L2 20M20 7l2 .5-2 .5M10 18v3M14 17.8V21M7 18a6 6 0 0 0 3.8-10.6"/></symbol></defs></svg>
+<header class="mk">
+ <span class="mk-t">Locker <span>home mockups</span></span>
+ <div class="mk-sw" role="group" aria-label="Choose a design"><span class="mk-ind" aria-hidden="true"></span><button type="button" data-d="1" aria-pressed="false"><b>1</b><span>Studio</span></button><button type="button" data-d="2" aria-pressed="false"><b>2</b><span>Paper</span></button><button type="button" data-d="3" aria-pressed="false"><b>3</b><span>Night</span></button><button type="button" data-d="4" aria-pressed="false"><b>4</b><span>Blocks</span></button><button type="button" data-d="5" aria-pressed="false"><b>5</b><span>Native</span></button></div>
+ <span class="mk-tag" id="mk-tag"></span>
+</header>
 
-<div class="bar"><span class="h">Locker home · 5 mockups</span><div class="sw" id="sw"><div class="pl" id="swp"></div>
-  <button class="on" data-d="1"><b>1</b><span>1 · Aurora Bento</span></button>
-  <button data-d="2"><b>2</b><span>2 · Command Hub</span></button>
-  <button data-d="3"><b>3</b><span>3 · Orbit</span></button>
-  <button data-d="4"><b>4</b><span>4 · Focus Glass</span></button>
-  <button data-d="5"><b>5</b><span>5 · Neon Arcade</span></button>
-</div>
-<div class="t" id="tag"></div></div>
-
-<!-- ======================= 1 AURORA BENTO ======================= -->
-<section class="d on" id="d1" data-tag="<b>Aurora Bento</b>Dark and calm. Features live in a labelled sidebar plus a bento grid, one card per feature. Uses: Aurora background, Spotlight cards, Border Beam, Blur-in text, sliding nav pill, rotating story rings.">
-  <div class="aur"><i></i><i></i><i></i></div><div class="dots"></div>
-  <div class="wrap">
-    <aside class="side">
-      <div class="logo"><span class="lg"></span>Locker</div>
-      <div class="npill" id="np1"></div>
-      <a class="nv on" href="#"><svg class="i"><use href="#home"/></svg>Home</a>
-      <a class="nv" href="#"><svg class="i"><use href="#chat"/></svg>Chat<em>2</em></a>
-      <a class="nv" href="#"><svg class="i"><use href="#spark"/></svg>Locker AI</a>
-      <a class="nv" href="#"><svg class="i"><use href="#game"/></svg>Games</a>
-      <a class="nv" href="#"><svg class="i"><use href="#users"/></svg>Friends</a>
-      <a class="nv" href="#"><svg class="i"><use href="#user"/></svg>Profile</a>
-      <div class="me"><span class="av" style="width:38px;height:38px;background:linear-gradient(135deg,#6d8bff,#ff6fb1)">KT</span><div style="flex:1"><b>Kenzie Turner</b><small>S4 · Aberdeen Grammar</small></div><svg class="i"><use href="#gear"/></svg></div>
-    </aside>
-    <main>
-      <div class="top">
-        <div><div class="eye rv">THURSDAY 4 DECEMBER · S4</div>
-          <h1><span class="bw" style="--i:0">Hey</span> <span class="bw grad" style="--i:1">Kenzie</span></h1></div>
-        <div class="search rv" style="--i:2"><svg class="i"><use href="#search"/></svg>Search people, games…<kbd>⌘K</kbd></div>
-      </div>
-      <div class="bento">
-        <div class="stories rv" style="--i:2">
-          <div class="st"><span style="width:62px;height:62px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.3);display:grid;place-items:center"><svg class="i"><use href="#story"/></svg></span>Add story</div>
-          <div class="st"><span class="ring"><span class="av c1">AC</span></span>Ava</div>
-          <div class="st"><span class="ring"><span class="av c3">IM</span></span>Isla</div>
-          <div class="st"><span class="ring" style="animation-duration:7s"><span class="av c2">OF</span></span>Ollie</div>
-          <div class="st"><span class="ring" style="animation-duration:9s"><span class="av c4">CR</span></span>Cameron</div>
-        </div>
-        <section class="spot chat rv" style="--i:3">
-          <h2><svg class="i"><use href="#chat"/></svg>Chat <span style="font-size:12px;padding:3px 9px;border-radius:999px;background:rgba(255,111,177,.16);color:#ffb3d6;font-weight:500">2 unread</span><a href="#">Open chat →</a></h2>
-          <div style="margin-top:10px">
-            <a class="row" href="#"><span class="av c1 on-d" style="width:44px;height:44px">AC</span><span class="t"><b>Ava Campbell</b><small>perfect see you there</small></span><span class="m">4m<br><i class="dot"></i></span></a>
-            <a class="row" href="#"><span class="av c2 on-d" style="width:44px;height:44px">OF</span><span class="t"><b>Ollie Fraser</b><small>gg last night, rematch?</small></span><span class="m">5h<br><i class="dot"></i></span></a>
-            <a class="row" href="#"><span class="av" style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#ffb547,#ff6fb1)"><svg class="i"><use href="#users"/></svg></span><span class="t"><b>S4 Maths crew</b><small>Isla: anyone done q7?</small></span><span class="m">Yesterday</span></a>
-          </div>
-        </section>
-        <section class="spot ai rv" style="--i:4"><div class="beam"></div>
-          <div style="display:flex;align-items:center;gap:12px"><span class="orb"></span><div><h2>Locker AI</h2><div style="font-size:13px;color:#b4b4c0">Your study buddy · 42 messages left</div></div></div>
-          <div class="ask"><div class="ph" data-ph="Quiz me on the water cycle…|Make flashcards for French verbs…|Explain photosynthesis simply…|Help me plan my Macbeth essay…"></div><span class="go"><svg class="i" style="width:17px"><use href="#up"/></svg></span></div>
-          <div class="chips"><a href="#">Quiz me</a><a href="#">Flashcards</a><a href="#">Homework help</a><a href="#">Explain simply</a></div>
-        </section>
-        <section class="spot games rv" style="--i:5">
-          <h2><svg class="i"><use href="#game"/></svg>Games<a href="#">All games →</a></h2>
-          <div class="gg">
-            <a class="gt gb1" href="#"><div class="art"><svg class="i" style="stroke-width:2.2"><use href="#g-who"/></svg></div><p>Who Said It?<small>Guess who wrote it</small></p></a>
-            <a class="gt gb2" href="#"><div class="art"><svg class="i" style="stroke-width:2.2"><use href="#g-imp"/></svg></div><p>The Imposter<small>Spot who doesn’t know</small></p></a>
-            <a class="gt gb3" href="#"><div class="art"><svg class="i" style="stroke-width:2.2"><use href="#g-doo"/></svg></div><p>Doodle Relay<small>Draw, guess, pass on</small></p></a>
-            <a class="gt gb4" href="#"><div class="art"><svg class="i" style="stroke-width:2.4"><use href="#g-fake"/></svg></div><p>Fake Artist<small>Spot the faker</small></p></a>
-          </div>
-        </section>
-        <section class="spot friends rv" style="--i:6">
-          <h2><svg class="i"><use href="#users"/></svg>Friends<a href="#">See all →</a></h2>
-          <div><span class="big" data-count="3">0</span> <span style="color:#b4b4c0">online now</span></div>
-          <div class="stack"><span class="av c1">AC</span><span class="av c2">OF</span><span class="av c4">CR</span></div>
-          <div style="margin-top:auto;display:flex;gap:8px"><a href="#" style="flex:1;text-align:center;padding:10px;border-radius:12px;background:#f5f5f7;color:#07080c;font-weight:600;font-size:14px">Add a friend</a><a href="#" style="padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.07);font-size:14px">Requests 1</a></div>
-        </section>
-      </div>
-    </main>
+<section class="d" id="d1" data-name="Studio" data-theme="#F7F7F5" data-tag="Calm and tidy: a sidebar with every feature, and cards for each one">
+ <aside class="s1-side">
+  <a href="#" class="s1-brand"><span class="s1-logo"><svg class="i" aria-hidden="true"><use href="#i-locker"/></svg></span><b>Locker</b></a>
+  <button class="s1-search" type="button"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+  <nav class="s1-nav" aria-label="Main"><span class="s1-ind" aria-hidden="true"></span><a href="#" class="on" title="Home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a><a href="#" class="" title="Chat"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span><em>2</em></a><a href="#" class="" title="Locker AI"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span>Locker AI</span></a><a href="#" class="" title="Games"><svg class="i" aria-hidden="true"><use href="#i-game"/></svg><span>Games</span></a><a href="#" class="" title="Friends"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Friends</span><em>1</em></a><a href="#" class="" title="Stories"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg><span>Stories</span></a><a href="#" class="" title="Profile"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg><span>Profile</span></a></nav>
+  <a href="#" class="s1-me"><img class="av" src="img/av-kenzie.webp" width="36" height="36" alt="" decoding="async"><span><b>Kenzie Turner</b><small>S4 · Aberdeen Grammar</small></span><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></a>
+ </aside>
+ <header class="s1-top">
+  <a href="#" class="s1-brand"><span class="s1-logo"><svg class="i" aria-hidden="true"><use href="#i-locker"/></svg></span><b>Locker</b></a>
+  <div class="s1-acts"><button class="s1-ib" type="button" aria-label="Search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button><button class="s1-ib" type="button" aria-label="Notifications"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><i class="dot"></i></button><a href="#" class="s1-mini" aria-label="Profile"><img class="av" src="img/av-kenzie.webp" width="34" height="34" alt="" decoding="async"></a></div>
+ </header>
+ <main class="s1-main">
+  <div class="s1-head rv">
+   <div><p class="s1-date">Friday 4 December</p><h1>Good evening, Kenzie</h1></div>
+   <div class="s1-acts s1-desk"><button class="s1-ib" type="button" aria-label="Notifications"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><i class="dot"></i></button><button class="s1-btn" type="button"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>New story</span></button></div>
   </div>
+  <div class="s1-stories rv" role="list"><button class="s1-st add" type="button"><span class="s1-ring"><img class="av" src="img/av-kenzie.webp" width="64" height="64" alt="" loading="lazy" decoding="async"><i><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></i></span><span>Your story</span></button><button class="s1-st" type="button"><span class="s1-ring"><img class="av" src="img/av-ava.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><span>Ava</span></button><button class="s1-st" type="button"><span class="s1-ring"><img class="av" src="img/av-ollie.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><span>Ollie</span></button><button class="s1-st" type="button"><span class="s1-ring"><img class="av" src="img/av-isla.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><span>Isla</span></button><button class="s1-st" type="button"><span class="s1-ring"><img class="av" src="img/av-cameron.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><span>Cameron</span></button><button class="s1-st seen" type="button"><span class="s1-ring"><img class="av" src="img/av-mia.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><span>Mia</span></button><button class="s1-st seen" type="button"><span class="s1-ring"><img class="av" src="img/av-finn.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><span>Finn</span></button><button class="s1-st seen" type="button"><span class="s1-ring"><img class="av" src="img/av-ruby.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><span>Ruby</span></button><button class="s1-st seen" type="button"><span class="s1-ring"><img class="av" src="img/av-lewis.webp" width="64" height="64" alt="" loading="lazy" decoding="async"></span><span>Lewis</span></button></div>
+  <div class="s1-grid">
+   <div class="s1-col">
+    <section class="s1-card s1-msg rv">
+     <div class="s1-ch"><h2><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>Messages</h2><span class="s1-pill">2 unread</span><a href="#" class="s1-link">Open Chat<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+     <ul class="s1-list"><li><a href="#" class="s1-row"><span class="s1-avw"><img class="av" src="img/av-ava.webp" width="44" height="44" alt="" loading="lazy" decoding="async"><i></i></span><span class="s1-rt"><b>Ava Campbell</b><span>perfect, see you there</span></span><span class="s1-rm"><time>4m</time><em>1</em></span></a></li><li><a href="#" class="s1-row"><span class="s1-avw"><img class="av" src="img/av-maths.webp" width="44" height="44" alt="" loading="lazy" decoding="async"></span><span class="s1-rt"><b>S4 Maths crew</b><span class="s1-typing">Isla is typing<i></i><i></i><i></i></span></span><span class="s1-rm"><time>18m</time><em>1</em></span></a></li><li><a href="#" class="s1-row"><span class="s1-avw"><img class="av" src="img/av-ollie.webp" width="44" height="44" alt="" loading="lazy" decoding="async"><i></i></span><span class="s1-rt"><b>Ollie Fraser</b><span>gg last night, rematch?</span></span><span class="s1-rm"><time>1h</time></span></a></li><li><a href="#" class="s1-row"><span class="s1-avw"><img class="av" src="img/av-cameron.webp" width="44" height="44" alt="" loading="lazy" decoding="async"></span><span class="s1-rt"><b>Cameron Watt</b><span>You: sending it now</span></span><span class="s1-rm"><time>Yesterday</time></span></a></li></ul>
+    </section>
+    <section class="s1-card s1-gm rv">
+     <div class="s1-ch"><h2><svg class="i" aria-hidden="true"><use href="#i-game"/></svg>Games</h2><span class="s1-pill grey">8 games</span><a href="#" class="s1-link">See all<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+     <div class="s1-games"><a href="#" class="s1-game" style="--c:#E5484D"><span class="s1-gi"><svg class="i" aria-hidden="true"><use href="#i-g-imposter"/></svg></span><b>The Imposter</b><small><i class=live></i>Ollie + 2 playing</small></a><a href="#" class="s1-game" style="--c:#E79D13"><span class="s1-gi"><svg class="i" aria-hidden="true"><use href="#i-g-doodle"/></svg></span><b>Doodle Relay</b><small>Draw, pass, guess</small></a><a href="#" class="s1-game" style="--c:#2B50E6"><span class="s1-gi"><svg class="i" aria-hidden="true"><use href="#i-g-who"/></svg></span><b>Who Said It</b><small>Guess the quote</small></a><a href="#" class="s1-game" style="--c:#12A594"><span class="s1-gi"><svg class="i" aria-hidden="true"><use href="#i-g-fake"/></svg></span><b>Fake Artist</b><small>One of you is faking</small></a><a href="#" class="s1-game" style="--c:#8E4EC6"><span class="s1-gi"><svg class="i" aria-hidden="true"><use href="#i-g-flip"/></svg></span><b>Flip Out</b><small>Memory match</small></a><a href="#" class="s1-game" style="--c:#1F2328"><span class="s1-gi"><svg class="i" aria-hidden="true"><use href="#i-g-wing"/></svg></span><b>Wingbeat</b><small>Endless flyer</small></a></div>
+    </section>
+   </div>
+   <div class="s1-col">
+    <section class="s1-card s1-ai rv">
+     <div class="s1-ch"><h2><svg class="i" aria-hidden="true"><use href="#i-book"/></svg>Locker AI</h2><span class="s1-pill grey">42 of 50 left</span></div>
+     <label class="s1-ask"><span class="sr">Ask Locker AI</span><textarea rows="2" data-cycle="Quiz me on the water cycle|Explain photosynthesis simply|Make flashcards for French verbs|Check my history essay intro" placeholder="Ask anything about your homework"></textarea>
+      <span class="s1-askbar"><button class="s1-ib sm" type="button" aria-label="Add a photo"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg></button><button class="s1-ib sm" type="button" aria-label="Voice"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></button><button class="s1-send" type="button" aria-label="Send"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></button></span></label>
+     <div class="s1-modes"><button type="button"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Explain</button><button type="button"><svg class="i" aria-hidden="true"><use href="#i-quiz"/></svg>Quiz me</button><button type="button"><svg class="i" aria-hidden="true"><use href="#i-cards"/></svg>Flashcards</button><button type="button"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>Homework</button></div>
+     <div class="s1-usage"><span>Messages left today</span><b>42</b><span class="s1-bar"><i></i></span></div>
+    </section>
+    <section class="s1-card s1-fr rv">
+     <div class="s1-ch"><h2><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>Friends</h2><span class="s1-pill green">3 online</span></div>
+     <div class="s1-req"><img class="av" src="img/av-hannah.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><span class="s1-rt"><b>Hannah Ross</b><span>Wants to be friends · 3 mutual</span></span><button class="s1-btn sm" type="button">Accept</button><button class="s1-ib sm" type="button" aria-label="Ignore"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+     <ul class="s1-online"><li><span class="s1-avw"><img class="av" src="img/av-ollie.webp" width="36" height="36" alt="" loading="lazy" decoding="async"><i></i></span><span class="s1-rt"><b>Ollie Fraser</b><span>Playing The Imposter</span></span><button class="s1-ib sm" type="button" aria-label="Message Ollie"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></button></li><li><span class="s1-avw"><img class="av" src="img/av-ava.webp" width="36" height="36" alt="" loading="lazy" decoding="async"><i></i></span><span class="s1-rt"><b>Ava Campbell</b><span>In Chat</span></span><button class="s1-ib sm" type="button" aria-label="Message Ava"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></button></li><li><span class="s1-avw"><img class="av" src="img/av-isla.webp" width="36" height="36" alt="" loading="lazy" decoding="async"><i></i></span><span class="s1-rt"><b>Isla Reid</b><span>Online</span></span><button class="s1-ib sm" type="button" aria-label="Message Isla"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></button></li></ul>
+     <button class="s1-wide" type="button"><svg class="i" aria-hidden="true"><use href="#i-userplus"/></svg>Find friends from your school</button>
+    </section>
+   </div>
+  </div>
+ </main>
+ <nav class="s1-tab" aria-label="Main"><span class="s1-tind" aria-hidden="true"></span><a href="#" class="on"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span><em>2</em></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span>AI</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-game"/></svg><span>Games</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Friends</span><em>1</em></a></nav>
 </section>
-
-<!-- ======================= 2 COMMAND HUB ======================= -->
-<section class="d" id="d2" data-tag="<b>Command Hub</b>Light and minimal. One big search box does everything, then five large feature tiles so nothing is hidden. Uses: Moving Border input, rotating placeholders, Text Generate, Marquee, macOS-style Dock with magnification.">
-  <div class="grid"></div><div class="glow"></div>
-  <header><span class="lg"></span><b>Locker</b><div class="hl"><button class="ib" aria-label="Notifications"><svg class="i"><use href="#bell"/></svg></button><span class="av" style="width:42px;height:42px;background:#3155f6">KT</span></div></header>
-  <div class="hero">
-    <div class="pill rv"><i>New</i>Locker AI can now make flashcards</div>
-    <h1 class="tg" data-tg="Good evening, Kenzie. What’s the plan?"></h1>
-    <p class="sub rv" style="--i:4">Chat with your year, play with friends, or get help with homework.</p>
-    <div class="rv" style="--i:5"><div class="cmd"><div><svg class="i"><use href="#search"/></svg><div class="ph" style="height:24px" data-ph="Message Ava…|Quiz me on cells…|Play The Imposter with Ollie…|Find someone in S4…|Ask Locker AI anything…"></div><kbd>⌘K</kbd><span class="go"><svg class="i" style="width:18px"><use href="#arrow"/></svg></span></div></div></div>
+<section class="d" id="d2" data-name="Paper" data-theme="#F2EEE6" data-tag="Like a printed front page: big type, and a numbered list of every feature">
+ <header class="p-mast">
+  <div class="p-mastin">
+   <a href="#" class="p-logo">Locker</a>
+   <nav class="p-nav" aria-label="Main"><a href="#" class="on">Home</a><a href="#" class="">Chat<sup>2</sup></a><a href="#" class="">Locker AI</a><a href="#" class="">Games</a><a href="#" class="">Friends<sup>1</sup></a><a href="#" class="">Stories</a></nav>
+   <div class="p-acts"><button type="button" class="p-ib" aria-label="Search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button><button type="button" class="p-ib" aria-label="Notifications"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><i></i></button><a href="#" class="p-me" aria-label="Profile"><img class="av" src="img/av-kenzie.webp" width="34" height="34" alt="" decoding="async"></a></div>
   </div>
-  <div class="feats">
-    <a class="ft rv" style="--i:6;--c:#3155f6" href="#"><em class="hot">2 new</em><span class="ic"><svg class="i"><use href="#chat"/></svg></span><b>Chat</b><small>Messages, groups and voice notes</small></a>
-    <a class="ft rv" style="--i:7;--c:#8b5cf6" href="#"><em>42 left</em><span class="ic"><svg class="i"><use href="#spark"/></svg></span><b>Locker AI</b><small>Quizzes, flashcards, homework</small></a>
-    <a class="ft rv" style="--i:8;--c:#f08a1c" href="#"><em>12 games</em><span class="ic"><svg class="i"><use href="#game"/></svg></span><b>Games</b><small>Party games and arcade</small></a>
-    <a class="ft rv" style="--i:9;--c:#0ea5a4" href="#"><em>3 online</em><span class="ic"><svg class="i"><use href="#users"/></svg></span><b>Friends</b><small>Add people from your year</small></a>
-    <a class="ft rv" style="--i:10;--c:#e23d8a" href="#"><span class="ic"><svg class="i"><use href="#user"/></svg></span><b>Profile</b><small>Your locker, stories and settings</small></a>
+ </header>
+ <div class="p-wrap">
+  <div class="p-dateline rv"><span>Friday 4 December 2026</span><span>Aberdeen Grammar · S4</span><span class="p-hsm">3 friends online</span></div>
+  <div class="p-hero">
+   <div class="p-greet rv">
+    <h1>Evening,<br><em>Kenzie.</em></h1>
+    <p class="p-lede">You have <a href="#">2 unread messages</a>, <a href="#">a friend request</a> from Hannah, and Ollie wants a rematch in <a href="#">The Imposter</a>.</p>
+   </div>
+   <form class="p-ask rv" onsubmit="return false">
+    <div class="p-asklab"><span><svg class="i" aria-hidden="true"><use href="#i-book"/></svg>Ask Locker AI</span><small>42 of 50 left today</small></div>
+    <label><span class="sr">Ask Locker AI</span><textarea rows="3" placeholder="What are you stuck on?"></textarea></label>
+    <div class="p-askfoot"><div class="p-modes"><button type="button" class="on">Explain</button><button type="button">Quiz me</button><button type="button">Flashcards</button><button type="button">Homework</button></div><button class="p-send" type="button" aria-label="Send"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+   </form>
   </div>
-  <div class="lbl rv" style="--i:11">HAPPENING NOW</div>
-  <div class="mq"><div id="mq2"></div></div>
-  <div class="dockw"><div class="dock" id="dock">
-    <a class="dk cur" style="--c:#0b0b0f" href="#"><svg class="i"><use href="#home"/></svg><span>Home</span></a>
-    <a class="dk" style="--c:#3155f6" href="#"><svg class="i"><use href="#chat"/></svg><span>Chat</span></a>
-    <a class="dk" style="--c:#8b5cf6" href="#"><svg class="i"><use href="#spark"/></svg><span>Locker AI</span></a>
-    <a class="dk" style="--c:#f08a1c" href="#"><svg class="i"><use href="#game"/></svg><span>Games</span></a>
-    <a class="dk" style="--c:#0ea5a4" href="#"><svg class="i"><use href="#users"/></svg><span>Friends</span></a>
-    <a class="dk" style="--c:#e23d8a" href="#"><svg class="i"><use href="#user"/></svg><span>Profile</span></a>
-  </div></div>
+  <section class="p-index">
+   <h2 class="p-kicker rv">Everything in Locker</h2>
+   <ol><li class="rv"><a href="#" class="p-row"><span class="p-num">01</span><span class="p-name">Chat</span><span class="p-desc">Messages, group chats and voice notes with your year.</span><span class="p-meta"><span class="p-stack"><img class="av" src="img/av-ava.webp" width="28" height="28" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-maths.webp" width="28" height="28" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-ollie.webp" width="28" height="28" alt="" loading="lazy" decoding="async"></span><b>2 unread</b></span><span class="p-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li><li class="rv"><a href="#" class="p-row"><span class="p-num">02</span><span class="p-name">Locker AI</span><span class="p-desc">Explanations, quizzes and flashcards for any subject.</span><span class="p-meta"><b>42 left today</b></span><span class="p-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li><li class="rv"><a href="#" class="p-row"><span class="p-num">03</span><span class="p-name">Games</span><span class="p-desc">The Imposter, Doodle Relay, Who Said It and five more.</span><span class="p-meta"><span class="p-stack"><img class="av" src="img/av-ollie.webp" width="28" height="28" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-finn.webp" width="28" height="28" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-ruby.webp" width="28" height="28" alt="" loading="lazy" decoding="async"></span><b>3 playing now</b></span><span class="p-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li><li class="rv"><a href="#" class="p-row"><span class="p-num">04</span><span class="p-name">Friends</span><span class="p-desc">Add people from your school and see who’s about.</span><span class="p-meta"><span class="p-stack"><img class="av" src="img/av-ollie.webp" width="28" height="28" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-ava.webp" width="28" height="28" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-isla.webp" width="28" height="28" alt="" loading="lazy" decoding="async"></span><b>1 request</b></span><span class="p-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li><li class="rv"><a href="#" class="p-row"><span class="p-num">05</span><span class="p-name">Stories</span><span class="p-desc">Photos from friends that disappear after a day.</span><span class="p-meta"><span class="p-stack"><img class="av" src="img/av-ava.webp" width="28" height="28" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-isla.webp" width="28" height="28" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-cameron.webp" width="28" height="28" alt="" loading="lazy" decoding="async"></span><b>4 new</b></span><span class="p-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li><li class="rv"><a href="#" class="p-row"><span class="p-num">06</span><span class="p-name">Profile</span><span class="p-desc">Your name, picture, school and settings.</span><span class="p-meta"><span class="p-stack"><img class="av" src="img/av-kenzie.webp" width="28" height="28" alt="" loading="lazy" decoding="async"></span><b>Kenzie Turner</b></span><span class="p-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></li></ol>
+  </section>
+  <div class="p-bottom">
+   <section class="p-stories rv"><div class="p-sh"><h2>Stories</h2><a href="#">See all</a></div><div class="p-strip"><a href="#" class="p-fig"><img class="" src="img/st-4.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="p-cap"><b>Ava</b> 2h</span></a><a href="#" class="p-fig"><img class="" src="img/st-1.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="p-cap"><b>Ollie</b> 3h</span></a><a href="#" class="p-fig"><img class="" src="img/st-8.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="p-cap"><b>Isla</b> 5h</span></a><a href="#" class="p-fig"><img class="" src="img/st-3.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="p-cap"><b>Cameron</b> 6h</span></a><a href="#" class="p-fig seen"><img class="" src="img/st-2.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="p-cap"><b>Mia</b> 9h</span></a></div></section>
+   <section class="p-msgs rv"><div class="p-sh"><h2>Latest messages</h2><a href="#">Open Chat</a></div><ul><li><a href="#" class="p-msg"><img class="av" src="img/av-ava.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><span><b>Ava Campbell</b><span>perfect, see you there</span></span><time>4m</time><i></i></a></li><li><a href="#" class="p-msg"><img class="av" src="img/av-maths.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><span><b>S4 Maths crew</b><span>Isla: anyone done q7?</span></span><time>18m</time><i></i></a></li><li><a href="#" class="p-msg"><img class="av" src="img/av-ollie.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><span><b>Ollie Fraser</b><span>gg last night, rematch?</span></span><time>1h</time></a></li><li><a href="#" class="p-msg"><img class="av" src="img/av-cameron.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><span><b>Cameron Watt</b><span>You: sending it now</span></span><time>Yesterday</time></a></li></ul></section>
+  </div>
+  <footer class="p-foot"><span>Locker</span><span>Made for Aberdeen Grammar</span></footer>
+ </div>
 </section>
-
-<!-- ======================= 3 ORBIT ======================= -->
-<section class="d" id="d3" data-tag="<b>Orbit</b>You’re in the middle and every feature orbits around you, labelled, so it’s obvious where to go. Hover the orbit to pause it. Uses: Orbiting Circles, Meteors, animated tab underline, glowing avatar.">
-  <div class="bgg"></div><div class="met" id="met"></div>
-  <nav><span class="lg" style="background:linear-gradient(135deg,#7c3aed,#ec4899)"></span><a class="tb on" href="#"><svg class="i"><use href="#home"/></svg><span>Home</span></a><a class="tb" href="#"><svg class="i"><use href="#chat"/></svg><span>Chat</span><em>2</em></a><a class="tb" href="#"><svg class="i"><use href="#spark"/></svg><span>Locker AI</span></a><a class="tb" href="#"><svg class="i"><use href="#game"/></svg><span>Games</span></a><a class="tb" href="#"><svg class="i"><use href="#users"/></svg><span>Friends</span></a><a class="tb" href="#" style="margin-left:auto"><svg class="i"><use href="#user"/></svg><span>Profile</span></a></nav>
-  <div class="lay">
-    <div style="display:grid;gap:16px">
-      <div class="card rv" style="--i:2"><h3>TODAY</h3>
-        <div class="tl"><span class="k"><svg class="i" style="width:16px"><use href="#chat"/></svg></span><div><b>Ava</b> sent a message<small>“perfect see you there” · 4m</small></div></div>
-        <div class="tl"><span class="k"><svg class="i" style="width:16px"><use href="#game"/></svg></span><div><b>Ollie</b> wants a rematch<small>The Imposter · 5h</small></div></div>
-        <div class="tl"><span class="k"><svg class="i" style="width:16px"><use href="#story"/></svg></span><div><b>Isla</b> posted a story<small>2h</small></div></div>
-      </div>
-      <div class="card rv" style="--i:3"><h3>FRIEND REQUEST</h3><div style="display:flex;align-items:center;gap:10px"><span class="av c5" style="width:40px;height:40px">LG</span><div style="flex:1;line-height:1.3"><b>Lewis Grant</b><small style="display:block;color:#8d879e;font-size:12px">S4 · 2 mutual</small></div><a href="#" style="padding:8px 12px;border-radius:10px;background:#a78bfa;color:#1a0b3d;font-weight:650;font-size:13px">Accept</a></div></div>
+<section class="d" id="d3" data-name="Night" data-theme="#0F0F10" data-tag="Dark and focused: numbered tiles you can scan, with a typing AI box">
+ <header class="n-top">
+  <a href="#" class="n-logo"><span><svg class="i" aria-hidden="true"><use href="#i-locker"/></svg></span><b>Locker</b></a>
+  <nav class="n-tabs" aria-label="Main"><span class="n-ind" aria-hidden="true"></span><a href="#" class="on"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span><em>2</em></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span>Locker AI</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-game"/></svg><span>Games</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Friends</span><em>1</em></a></nav>
+  <div class="n-acts"><button class="n-search" type="button"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><span>Search</span><kbd>Ctrl K</kbd></button><button class="n-ib" type="button" aria-label="Notifications"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><i></i></button><a href="#" class="n-me" aria-label="Profile"><img class="av" src="img/av-kenzie.webp" width="34" height="34" alt="" decoding="async"></a></div>
+ </header>
+ <main class="n-grid">
+  <section class="n-t n-hi rv">
+   <div class="n-lh"><span class="n-lab">Fri 4 Dec</span><span class="n-lab">S4 · Aberdeen Grammar</span></div>
+   <div class="n-who"><img class="av" src="img/av-kenzie.webp" width="56" height="56" alt="" decoding="async"><h1>Evening,<br>Kenzie</h1></div>
+   <div class="n-stats"><a href="#"><b>2</b><span>unread</span></a><a href="#"><b>1</b><span>request</span></a><a href="#"><b>42</b><span>AI left</span></a></div>
+  </section>
+  <section class="n-t n-ai rv">
+   <div class="n-lh"><span class="n-lab">02 / Locker AI</span><a href="#" class="n-open">Open<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+   <h2>What are you working on?</h2>
+   <div class="n-field"><span class="n-type" data-type="Quiz me on the water cycle|Explain photosynthesis simply|Make flashcards for French verbs|Help me plan my history essay"></span><i class="n-caret"></i>
+    <span class="n-fb"><button class="n-ib sm" type="button" aria-label="Add a photo"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg></button><button class="n-ib sm" type="button" aria-label="Voice"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg></button><button class="n-send" type="button" aria-label="Send"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></button></span></div>
+   <div class="n-chips"><button type="button"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg>Explain</button><button type="button"><svg class="i" aria-hidden="true"><use href="#i-quiz"/></svg>Quiz me</button><button type="button"><svg class="i" aria-hidden="true"><use href="#i-cards"/></svg>Flashcards</button><button type="button"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg>Homework</button></div>
+  </section>
+  <section class="n-t n-chat rv">
+   <div class="n-lh"><span class="n-lab">01 / Chat</span><a href="#" class="n-open">2 unread<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+   <ul class="n-list"><li><a href="#" class="n-row"><span class="n-avw"><img class="av" src="img/av-ava.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><i></i></span><span class="n-rt"><b>Ava Campbell</b><span>perfect, see you there</span></span><span class="n-rm"><time>4m</time><em>1</em></span></a></li><li><a href="#" class="n-row"><span class="n-avw"><img class="av" src="img/av-maths.webp" width="40" height="40" alt="" loading="lazy" decoding="async"></span><span class="n-rt"><b>S4 Maths crew</b><span class="n-typing">Isla is typing<i></i><i></i><i></i></span></span><span class="n-rm"><time>18m</time><em>1</em></span></a></li><li><a href="#" class="n-row"><span class="n-avw"><img class="av" src="img/av-ollie.webp" width="40" height="40" alt="" loading="lazy" decoding="async"><i></i></span><span class="n-rt"><b>Ollie Fraser</b><span>gg last night, rematch?</span></span><span class="n-rm"><time>1h</time></span></a></li><li><a href="#" class="n-row"><span class="n-avw"><img class="av" src="img/av-cameron.webp" width="40" height="40" alt="" loading="lazy" decoding="async"></span><span class="n-rt"><b>Cameron Watt</b><span>You: sending it now</span></span><span class="n-rm"><time>Yesterday</time></span></a></li></ul>
+  </section>
+  <section class="n-t n-games rv">
+   <div class="n-lh"><span class="n-lab">03 / Games</span><a href="#" class="n-open">All 8<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+   <ul class="n-list"><li><a href="#" class="n-game"><span class="n-gi" style="--c:#FF6B5B"><svg class="i" aria-hidden="true"><use href="#i-g-imposter"/></svg></span><span class="n-rt"><b>The Imposter</b><span class="n-live"><i></i><b data-count="3">3</b> playing</span></span><span class="n-play"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></span></a></li><li><a href="#" class="n-game"><span class="n-gi" style="--c:#F5B23D"><svg class="i" aria-hidden="true"><use href="#i-g-doodle"/></svg></span><span class="n-rt"><b>Doodle Relay</b><span class="n-sub">Draw, pass, guess</span></span><span class="n-play"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></span></a></li><li><a href="#" class="n-game"><span class="n-gi" style="--c:#6E8BFF"><svg class="i" aria-hidden="true"><use href="#i-g-who"/></svg></span><span class="n-rt"><b>Who Said It</b><span class="n-sub">Guess the quote</span></span><span class="n-play"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></span></a></li><li><a href="#" class="n-game"><span class="n-gi" style="--c:#3CCFB4"><svg class="i" aria-hidden="true"><use href="#i-g-fake"/></svg></span><span class="n-rt"><b>Fake Artist</b><span class="n-sub">One of you is faking</span></span><span class="n-play"><svg class="i" aria-hidden="true"><use href="#i-play"/></svg></span></a></li></ul>
+  </section>
+  <section class="n-t n-fr rv">
+   <div class="n-lh"><span class="n-lab">04 / Friends</span><a href="#" class="n-open">3 online<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+   <div class="n-req"><img class="av" src="img/av-hannah.webp" width="36" height="36" alt="" loading="lazy" decoding="async"><span class="n-rt"><b>Hannah Ross</b><span>3 mutual friends</span></span><button class="n-acc" type="button" aria-label="Accept"><svg class="i" aria-hidden="true"><use href="#i-check"/></svg></button></div>
+   <ul class="n-online"><li><span class="n-avw"><img class="av" src="img/av-ollie.webp" width="32" height="32" alt="" loading="lazy" decoding="async"><i></i></span><span class="n-rt"><b>Ollie</b><span>Playing The Imposter</span></span></li><li><span class="n-avw"><img class="av" src="img/av-ava.webp" width="32" height="32" alt="" loading="lazy" decoding="async"><i></i></span><span class="n-rt"><b>Ava</b><span>In Chat</span></span></li><li><span class="n-avw"><img class="av" src="img/av-isla.webp" width="32" height="32" alt="" loading="lazy" decoding="async"><i></i></span><span class="n-rt"><b>Isla</b><span>Online</span></span></li></ul>
+  </section>
+  <section class="n-t n-st rv">
+   <div class="n-lh"><span class="n-lab">05 / Stories</span><a href="#" class="n-open">Add yours<svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></a></div>
+   <div class="n-cards"><a href="#" class="n-sc"><img class="" src="img/st-4.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="n-chip"><img class="av" src="img/av-ava.webp" width="20" height="20" alt="" loading="lazy" decoding="async"><span>Ava</span></span></a><a href="#" class="n-sc"><img class="" src="img/st-1.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="n-chip"><img class="av" src="img/av-ollie.webp" width="20" height="20" alt="" loading="lazy" decoding="async"><span>Ollie</span></span></a><a href="#" class="n-sc"><img class="" src="img/st-8.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="n-chip"><img class="av" src="img/av-isla.webp" width="20" height="20" alt="" loading="lazy" decoding="async"><span>Isla</span></span></a><a href="#" class="n-sc"><img class="" src="img/st-3.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="n-chip"><img class="av" src="img/av-cameron.webp" width="20" height="20" alt="" loading="lazy" decoding="async"><span>Cameron</span></span></a><a href="#" class="n-sc seen"><img class="" src="img/st-2.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="n-chip"><img class="av" src="img/av-mia.webp" width="20" height="20" alt="" loading="lazy" decoding="async"><span>Mia</span></span></a><a href="#" class="n-sc seen"><img class="" src="img/st-6.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><span class="n-chip"><img class="av" src="img/av-finn.webp" width="20" height="20" alt="" loading="lazy" decoding="async"><span>Finn</span></span></a></div>
+  </section>
+  <section class="n-t n-streak rv">
+   <div class="n-lh"><span class="n-lab">Study streak</span><svg class="i n-fl" aria-hidden="true"><use href="#i-flame"/></svg></div>
+   <p class="n-big"><b>12</b> days</p>
+   <p class="n-note">Ask Locker AI one question today to keep it going.</p>
+   <div class="n-days"><span class="n-day done" style="--i:0"><i></i>M</span><span class="n-day done" style="--i:1"><i></i>T</span><span class="n-day done" style="--i:2"><i></i>W</span><span class="n-day done" style="--i:3"><i></i>T</span><span class="n-day today" style="--i:4"><i></i>F</span><span class="n-day" style="--i:5"><i></i>S</span><span class="n-day" style="--i:6"><i></i>S</span></div>
+  </section>
+ </main>
+ <nav class="n-tab" aria-label="Main"><a href="#" class="on"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span><em>2</em></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span>AI</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-game"/></svg><span>Games</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Friends</span><em>1</em></a></nav>
+</section>
+<section class="d" id="d4" data-name="Blocks" data-theme="#FFF4E0" data-tag="Bold and playful: four big blocks, one per feature, with chunky outlines">
+ <header class="b-top">
+  <a href="#" class="b-logo"><span><svg class="i" aria-hidden="true"><use href="#i-locker"/></svg></span><b>Locker</b></a>
+  <nav class="b-nav" aria-label="Main"><span class="b-ind" aria-hidden="true"></span><a href="#" class="on">Home</a><a href="#" class="">Chat</a><a href="#" class="">Locker AI</a><a href="#" class="">Games</a><a href="#" class="">Friends</a></nav>
+  <div class="b-acts"><button class="b-ib" type="button" aria-label="Notifications"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><i>3</i></button><a href="#" class="b-me" aria-label="Profile"><img class="av" src="img/av-kenzie.webp" width="40" height="40" alt="" decoding="async"></a></div>
+ </header>
+ <main class="b-main">
+  <div class="b-hero rv">
+   <div><p class="b-kick">Friday · S4 · Aberdeen Grammar</p><h1>Hey Kenzie!</h1><p class="b-sub">What are we doing tonight?</p></div>
+   <a href="#" class="b-online"><span class="b-stk"><img class="av" src="img/av-ollie.webp" width="44" height="44" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-ava.webp" width="44" height="44" alt="" loading="lazy" decoding="async"><img class="av" src="img/av-isla.webp" width="44" height="44" alt="" loading="lazy" decoding="async"></span><span><b>3 friends</b> online now</span></a>
+  </div>
+  <div class="b-feats"><a href="#" class="b-f rv" style="--fc:#3A5BFF;--ft:#fff"><span class="b-fi"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><span class="b-tag">2 new</span><h2>Chat</h2><span class="b-live"><img class="av" src="img/av-ava.webp" width="30" height="30" alt="" loading="lazy" decoding="async"><span><b>Ava:</b> perfect, see you there</span></span><span class="b-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a><a href="#" class="b-f rv" style="--fc:#FFD23F;--ft:#111"><span class="b-fi"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg></span><span class="b-tag">42 left</span><h2>Locker AI</h2><span class="b-live"><span class="b-try">Try “Quiz me on the water cycle”</span></span><span class="b-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a><a href="#" class="b-f rv" style="--fc:#FF5A36;--ft:#111"><span class="b-fi"><svg class="i" aria-hidden="true"><use href="#i-game"/></svg></span><span class="b-tag">Live</span><h2>Games</h2><span class="b-live"><img class="av" src="img/av-ollie.webp" width="30" height="30" alt="" loading="lazy" decoding="async"><span><b>Ollie’s</b> Imposter room · 3 playing</span></span><span class="b-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a><a href="#" class="b-f rv" style="--fc:#33D69F;--ft:#111"><span class="b-fi"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span><span class="b-tag">1 request</span><h2>Friends</h2><span class="b-live"><img class="av" src="img/av-hannah.webp" width="30" height="30" alt="" loading="lazy" decoding="async"><span><b>Hannah</b> wants to be friends</span></span><span class="b-go"><svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></span></a></div>
+  <section class="b-sec rv"><div class="b-sh"><h2>Stories</h2><a href="#" class="b-more">See all<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></div><div class="b-pol"><a href="#" class="b-pc b-add"><span><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span><b>Your story</b></a><a href="#" class="b-pc" style="--r:-2.5deg"><img class="" src="img/st-4.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><b>Ava</b><small>2h</small></a><a href="#" class="b-pc" style="--r:1.5deg"><img class="" src="img/st-1.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><b>Ollie</b><small>3h</small></a><a href="#" class="b-pc" style="--r:-1deg"><img class="" src="img/st-8.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><b>Isla</b><small>5h</small></a><a href="#" class="b-pc" style="--r:2deg"><img class="" src="img/st-3.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><b>Cameron</b><small>6h</small></a><a href="#" class="b-pc" style="--r:-2deg"><img class="" src="img/st-2.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><b>Mia</b><small>9h</small></a><a href="#" class="b-pc" style="--r:1deg"><img class="" src="img/st-6.webp" width="300" height="400" alt="" loading="lazy" decoding="async"><b>Finn</b><small>11h</small></a></div></section>
+  <section class="b-sec rv"><div class="b-sh"><h2>Jump into a game</h2><a href="#" class="b-more">All games<svg class="i" aria-hidden="true"><use href="#i-arrow"/></svg></a></div><div class="b-games"><a href="#" class="b-g"><span class="b-gi" style="--c:#FF5A36"><svg class="i" aria-hidden="true"><use href="#i-g-imposter"/></svg></span><span><b>The Imposter</b><small>Ollie + 2 playing</small></span></a><a href="#" class="b-g"><span class="b-gi" style="--c:#FFD23F"><svg class="i" aria-hidden="true"><use href="#i-g-doodle"/></svg></span><span><b>Doodle Relay</b><small>Draw, pass, guess</small></span></a><a href="#" class="b-g"><span class="b-gi" style="--c:#3A5BFF"><svg class="i" aria-hidden="true"><use href="#i-g-who"/></svg></span><span><b>Who Said It</b><small>Guess the quote</small></span></a><a href="#" class="b-g"><span class="b-gi" style="--c:#33D69F"><svg class="i" aria-hidden="true"><use href="#i-g-fake"/></svg></span><span><b>Fake Artist</b><small>One of you is faking</small></span></a><a href="#" class="b-g"><span class="b-gi" style="--c:#FF8FC7"><svg class="i" aria-hidden="true"><use href="#i-g-flip"/></svg></span><span><b>Flip Out</b><small>Memory match</small></span></a><a href="#" class="b-g"><span class="b-gi" style="--c:#FFFFFF"><svg class="i" aria-hidden="true"><use href="#i-g-wing"/></svg></span><span><b>Wingbeat</b><small>Endless flyer</small></span></a></div></section>
+ </main>
+ <nav class="b-tab" aria-label="Main"><a href="#" class="on"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span>Chat</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span>AI</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-game"/></svg><span>Games</span></a><a href="#" class=""><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><span>Friends</span></a></nav>
+</section>
+<section class="d" id="d5" data-name="Native" data-theme="#F2F2F7" data-tag="Feels like a built-in phone app: big title, widgets and simple lists">
+ <aside class="i-side">
+  <p class="i-sidet">Locker</p>
+  <label class="i-search"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" placeholder="Search" aria-label="Search"></label>
+  <nav class="i-nav" aria-label="Main"><a href="#" class="on"><span class="i-sq" style="--c:#007AFF"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg></span><span>Home</span></a><a href="#" class=""><span class="i-sq" style="--c:#34C759"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><span>Chat</span><em>2</em></a><a href="#" class=""><span class="i-sq" style="--c:#5856D6"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg></span><span>Locker AI</span></a><a href="#" class=""><span class="i-sq" style="--c:#FF9500"><svg class="i" aria-hidden="true"><use href="#i-game"/></svg></span><span>Games</span></a><a href="#" class=""><span class="i-sq" style="--c:#30B0C7"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span><span>Friends</span><em>1</em></a><a href="#" class=""><span class="i-sq" style="--c:#FF2D55"><svg class="i" aria-hidden="true"><use href="#i-camera"/></svg></span><span>Stories</span></a><a href="#" class=""><span class="i-sq" style="--c:#8E8E93"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg></span><span>Profile</span></a></nav>
+  <a href="#" class="i-me"><img class="av" src="img/av-kenzie.webp" width="40" height="40" alt="" decoding="async"><span><b>Kenzie Turner</b><small>S4 · Aberdeen Grammar</small></span></a>
+ </aside>
+ <div class="i-main">
+  <header class="i-bar"><span class="i-bt">Home</span><span class="i-bacts"><button class="i-ib" type="button" aria-label="Notifications"><svg class="i" aria-hidden="true"><use href="#i-bell"/></svg><i></i></button><a href="#" class="i-mini" aria-label="Profile"><img class="av" src="img/av-kenzie.webp" width="32" height="32" alt="" decoding="async"></a></span></header>
+  <div class="i-content">
+   <p class="i-date rv">Friday 4 December</p>
+   <h1 class="i-large rv">Home</h1>
+   <label class="i-search i-msearch rv"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input type="search" placeholder="Search Locker" aria-label="Search"></label>
+   <div class="i-stories rv"><button class="i-st add" type="button"><span class="i-ring"><img class="av" src="img/av-kenzie.webp" width="60" height="60" alt="" loading="lazy" decoding="async"><i><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></i></span><span>You</span></button><button class="i-st" type="button"><span class="i-ring"><img class="av" src="img/av-ava.webp" width="60" height="60" alt="" loading="lazy" decoding="async"></span><span>Ava</span></button><button class="i-st" type="button"><span class="i-ring"><img class="av" src="img/av-ollie.webp" width="60" height="60" alt="" loading="lazy" decoding="async"></span><span>Ollie</span></button><button class="i-st" type="button"><span class="i-ring"><img class="av" src="img/av-isla.webp" width="60" height="60" alt="" loading="lazy" decoding="async"></span><span>Isla</span></button><button class="i-st" type="button"><span class="i-ring"><img class="av" src="img/av-cameron.webp" width="60" height="60" alt="" loading="lazy" decoding="async"></span><span>Cameron</span></button><button class="i-st seen" type="button"><span class="i-ring"><img class="av" src="img/av-mia.webp" width="60" height="60" alt="" loading="lazy" decoding="async"></span><span>Mia</span></button><button class="i-st seen" type="button"><span class="i-ring"><img class="av" src="img/av-finn.webp" width="60" height="60" alt="" loading="lazy" decoding="async"></span><span>Finn</span></button><button class="i-st seen" type="button"><span class="i-ring"><img class="av" src="img/av-ruby.webp" width="60" height="60" alt="" loading="lazy" decoding="async"></span><span>Ruby</span></button><button class="i-st seen" type="button"><span class="i-ring"><img class="av" src="img/av-lewis.webp" width="60" height="60" alt="" loading="lazy" decoding="async"></span><span>Lewis</span></button></div>
+   <div class="i-widgets"><a href="#" class="i-w rv"><span class="i-wh"><span class="i-sq" style="--c:#34C759"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><span class="i-wt">Chat</span></span><span class="i-wn"><b>2</b> unread</span><span class="i-wf"><img class="av" src="img/av-ava.webp" width="22" height="22" alt="" loading="lazy" decoding="async"><span>Ava: perfect, see you there</span></span></a><a href="#" class="i-w rv"><span class="i-wh"><span class="i-sq" style="--c:#5856D6"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg></span><span class="i-wt">Locker AI</span></span><span class="i-wn"><b>42</b> left today</span><span class="i-wf"><span>Ask about any subject</span></span></a><a href="#" class="i-w rv"><span class="i-wh"><span class="i-sq" style="--c:#FF9500"><svg class="i" aria-hidden="true"><use href="#i-game"/></svg></span><span class="i-wt">Games</span></span><span class="i-wn"><b>3</b> playing</span><span class="i-wf"><img class="av" src="img/av-ollie.webp" width="22" height="22" alt="" loading="lazy" decoding="async"><span>Ollie’s Imposter room</span></span></a><a href="#" class="i-w rv"><span class="i-wh"><span class="i-sq" style="--c:#30B0C7"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg></span><span class="i-wt">Friends</span></span><span class="i-wn"><b>3</b> online</span><span class="i-wf"><img class="av" src="img/av-hannah.webp" width="22" height="22" alt="" loading="lazy" decoding="async"><span>1 new request</span></span></a></div>
+   <div class="i-cols">
+    <div>
+     <h2 class="i-sh rv">Messages<a href="#">See all</a></h2>
+     <ul class="i-group rv"><li><a href="#" class="i-row"><img class="av" src="img/av-ava.webp" width="44" height="44" alt="" loading="lazy" decoding="async"><span class="i-rt"><span class="i-r1"><b>Ava Campbell</b><time>4m</time></span><span class="i-r2"><span>perfect, see you there</span><em></em></span></span></a></li><li><a href="#" class="i-row"><img class="av" src="img/av-maths.webp" width="44" height="44" alt="" loading="lazy" decoding="async"><span class="i-rt"><span class="i-r1"><b>S4 Maths crew</b><time>18m</time></span><span class="i-r2"><span class="i-typing">Isla is typing<i></i><i></i><i></i></span><em></em></span></span></a></li><li><a href="#" class="i-row"><img class="av" src="img/av-ollie.webp" width="44" height="44" alt="" loading="lazy" decoding="async"><span class="i-rt"><span class="i-r1"><b>Ollie Fraser</b><time>1h</time></span><span class="i-r2"><span>gg last night, rematch?</span></span></span></a></li><li><a href="#" class="i-row"><img class="av" src="img/av-cameron.webp" width="44" height="44" alt="" loading="lazy" decoding="async"><span class="i-rt"><span class="i-r1"><b>Cameron Watt</b><time>Yesterday</time></span><span class="i-r2"><span>You: sending it now</span></span></span></a></li></ul>
     </div>
     <div>
-      <div class="orbit">
-        <div class="rg r1"></div><div class="rg r2"></div>
-        <div class="spin s1">
-          <div class="arm" style="--r:0deg"><a class="fi" style="--r:0deg" href="#"><span class="fb sm" style="--c:#3b82f6"><span><svg class="i"><use href="#chat"/></svg></span>Chat</span></a></div>
-          <div class="arm" style="--r:120deg"><a class="fi" style="--r:120deg" href="#"><span class="fb sm" style="--c:#14b8a6"><span><svg class="i"><use href="#users"/></svg></span>Friends</span></a></div>
-          <div class="arm" style="--r:240deg"><a class="fi" style="--r:240deg" href="#"><span class="fb sm" style="--c:#f59e0b"><span><svg class="i"><use href="#story"/></svg></span>Stories</span></a></div>
-        </div>
-        <div class="spin s2">
-          <div class="arm" style="--r:60deg"><a class="fi" style="--r:60deg" href="#"><span class="fb" style="--c:#8b5cf6"><span><svg class="i"><use href="#spark"/></svg></span>Locker AI</span></a></div>
-          <div class="arm" style="--r:180deg"><a class="fi" style="--r:180deg" href="#"><span class="fb" style="--c:#ec4899"><span><svg class="i"><use href="#game"/></svg></span>Games</span></a></div>
-          <div class="arm" style="--r:300deg"><a class="fi" style="--r:300deg" href="#"><span class="fb" style="--c:#64748b"><span><svg class="i"><use href="#user"/></svg></span>Profile</span></a></div>
-        </div>
-        <div class="core rv"><span class="av">KT</span><h1>Hey Kenzie</h1><p>S4 · Aberdeen Grammar</p></div>
-      </div>
-      <p class="hint rv" style="--i:4">Tap anything in your orbit to jump straight there</p>
+     <h2 class="i-sh rv">Locker AI<a href="#">Open</a></h2>
+     <div class="i-group i-ai rv">
+      <label class="i-askf"><span class="sr">Ask Locker AI</span><input type="text" placeholder="Ask anything…"><button type="button" class="i-send" aria-label="Send"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></button></label>
+      <ul><li><a href="#" class="i-row sm"><span class="i-sq" style="--c:#FF9500"><svg class="i" aria-hidden="true"><use href="#i-bulb"/></svg></span><span class="i-rt"><b>Explain something</b></span><svg class="i i-chev" aria-hidden="true"><use href="#i-chev"/></svg></a></li><li><a href="#" class="i-row sm"><span class="i-sq" style="--c:#34C759"><svg class="i" aria-hidden="true"><use href="#i-quiz"/></svg></span><span class="i-rt"><b>Quiz me</b></span><svg class="i i-chev" aria-hidden="true"><use href="#i-chev"/></svg></a></li><li><a href="#" class="i-row sm"><span class="i-sq" style="--c:#007AFF"><svg class="i" aria-hidden="true"><use href="#i-cards"/></svg></span><span class="i-rt"><b>Make flashcards</b></span><svg class="i i-chev" aria-hidden="true"><use href="#i-chev"/></svg></a></li><li><a href="#" class="i-row sm"><span class="i-sq" style="--c:#AF52DE"><svg class="i" aria-hidden="true"><use href="#i-file"/></svg></span><span class="i-rt"><b>Help with homework</b></span><svg class="i i-chev" aria-hidden="true"><use href="#i-chev"/></svg></a></li></ul>
+     </div>
+     <h2 class="i-sh rv">Friends online<a href="#">All</a></h2>
+     <ul class="i-group i-fr rv">
+      <li><div class="i-row sm i-req"><img class="av" src="img/av-hannah.webp" width="36" height="36" alt="" loading="lazy" decoding="async"><span class="i-rt"><b>Hannah Ross</b><span>Wants to be friends</span></span><button type="button" class="i-pill">Accept</button></div></li>
+      <li><a href="#" class="i-row sm"><span class="i-avw"><img class="av" src="img/av-ollie.webp" width="36" height="36" alt="" loading="lazy" decoding="async"><i></i></span><span class="i-rt"><b>Ollie Fraser</b><span>Playing The Imposter</span></span><svg class="i i-chev" aria-hidden="true"><use href="#i-chev"/></svg></a></li><li><a href="#" class="i-row sm"><span class="i-avw"><img class="av" src="img/av-ava.webp" width="36" height="36" alt="" loading="lazy" decoding="async"><i></i></span><span class="i-rt"><b>Ava Campbell</b><span>In Chat</span></span><svg class="i i-chev" aria-hidden="true"><use href="#i-chev"/></svg></a></li><li><a href="#" class="i-row sm"><span class="i-avw"><img class="av" src="img/av-isla.webp" width="36" height="36" alt="" loading="lazy" decoding="async"><i></i></span><span class="i-rt"><b>Isla Reid</b><span>Online</span></span><svg class="i i-chev" aria-hidden="true"><use href="#i-chev"/></svg></a></li>
+     </ul>
     </div>
-    <div style="display:grid;gap:16px">
-      <div class="card rv" style="--i:2"><h3>UNREAD · 2</h3>
-        <a class="row" href="#"><span class="av c1 on-d" style="width:40px;height:40px">AC</span><span class="t"><b>Ava</b><small style="color:#a8a3b8">perfect see you there</small></span><i class="dot"></i></a>
-        <a class="row" href="#"><span class="av c2 on-d" style="width:40px;height:40px">OF</span><span class="t"><b>Ollie</b><small style="color:#a8a3b8">gg last night, rematch?</small></span><i class="dot"></i></a>
-      </div>
-      <div class="card rv" style="--i:3"><h3>ASK LOCKER AI</h3><div style="display:flex;align-items:center;gap:12px"><span class="orb" style="width:38px;height:38px"></span><span style="font-size:14px;color:#d4d0e0">Stuck on homework? Snap a photo or ask.</span></div><div class="aiq"><div class="ph" data-ph="Explain algebra simply…|Quiz me on rivers…|Flashcards for Spanish food…"></div><span class="go"><svg class="i" style="width:16px"><use href="#up"/></svg></span></div></div>
-    </div>
+   </div>
   </div>
+ </div>
+ <nav class="i-tab" aria-label="Main"><a href="#" class="on"><span class="i-ti"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg></span><span>Home</span></a><a href="#" class=""><span class="i-ti"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><em>2</em></span><span>Chat</span></a><a href="#" class=""><span class="i-ti"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg></span><span>Locker AI</span></a><a href="#" class=""><span class="i-ti"><svg class="i" aria-hidden="true"><use href="#i-game"/></svg></span><span>Games</span></a><a href="#" class=""><span class="i-ti"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg><em>1</em></span><span>Friends</span></a></nav>
 </section>
-
-<!-- ======================= 4 FOCUS GLASS ======================= -->
-<section class="d" id="d4" data-tag="<b>Focus Glass</b>Bright and friendly. Four huge feature cards; hovering one blurs the rest so you always know what you’re picking. Uses: Focus Cards, 3D tilt, glassmorphism, sliding tab pill, Animated Tooltip avatars.">
-  <div class="mesh"><i></i><i></i><i></i></div>
-  <header class="glass"><span class="lg"></span><b>Locker</b>
-    <div class="tabs" id="tabs4"><div class="tp" id="tp4"></div><a class="on" href="#"><svg class="i"><use href="#home"/></svg><span>Home</span></a><a href="#"><svg class="i"><use href="#chat"/></svg><span>Chat</span><em>2</em></a><a href="#"><svg class="i"><use href="#spark"/></svg><span>AI</span></a><a href="#"><svg class="i"><use href="#game"/></svg><span>Games</span></a><a href="#"><svg class="i"><use href="#user"/></svg><span>Profile</span></a></div>
-    <span class="av" style="width:42px;height:42px;background:linear-gradient(135deg,#6366f1,#ec4899)">KT</span>
-  </header>
-  <div class="main">
-    <div class="hrow">
-      <div><h1 class="rv">Hey <span class="g">Kenzie</span></h1><p class="rv" style="--i:1">Where do you want to go?</p></div>
-      <div class="tips glass rv" style="--i:2"><div class="stack"><span class="tav"><span>Ava · online</span><i class="av c1">AC</i></span><span class="tav"><span>Ollie · online</span><i class="av c2">OF</i></span><span class="tav"><span>Cameron · online</span><i class="av c4">CR</i></span><span class="tav"><span>Isla · away</span><i class="av c3">IM</i></span></div><div style="line-height:1.3"><b>3 friends online</b><small style="display:block;color:#55506a;font-size:12px">Hover to see who</small></div></div>
-    </div>
-    <div class="focus" id="focus4">
-      <a class="fc tilt rv" style="--i:3;--bg:linear-gradient(160deg,#6366f1,#4338ca);--sh:#4338ca" href="#"><svg class="i big"><use href="#chat"/></svg><span class="badge">2 unread</span><span class="ico"><svg class="i"><use href="#chat"/></svg></span><h2>Chat</h2><p>Ava: perfect see you there</p><span class="cta">Open chat <svg class="i" style="width:16px"><use href="#arrow"/></svg></span></a>
-      <a class="fc tilt rv" style="--i:4;--bg:linear-gradient(160deg,#a855f7,#db2777);--sh:#a855f7" href="#"><svg class="i big"><use href="#spark"/></svg><span class="badge">42 left today</span><span class="ico"><svg class="i"><use href="#spark"/></svg></span><h2>Locker AI</h2><p>Quizzes, flashcards and homework help</p><span class="cta">Ask something <svg class="i" style="width:16px"><use href="#arrow"/></svg></span></a>
-      <a class="fc tilt rv" style="--i:5;--bg:linear-gradient(160deg,#f59e0b,#ea580c);--sh:#ea580c" href="#"><svg class="i big"><use href="#game"/></svg><span class="badge">Ollie invited you</span><span class="ico"><svg class="i"><use href="#game"/></svg></span><h2>Games</h2><p>The Imposter, Doodle Relay and more</p><span class="cta">Play now <svg class="i" style="width:16px"><use href="#arrow"/></svg></span></a>
-      <a class="fc tilt rv" style="--i:6;--bg:linear-gradient(160deg,#14b8a6,#0e7490);--sh:#0e7490" href="#"><svg class="i big"><use href="#users"/></svg><span class="badge">1 request</span><span class="ico"><svg class="i"><use href="#users"/></svg></span><h2>Friends</h2><p>Add people from your year</p><span class="cta">Find friends <svg class="i" style="width:16px"><use href="#arrow"/></svg></span></a>
-    </div>
-    <div class="lower">
-      <div class="panel glass rv" style="--i:7"><h3>Stories<a href="#">See all</a></h3><div class="story"><div class="st"><span style="width:62px;height:62px;border-radius:50%;border:1.5px dashed #a5a0bb;display:grid;place-items:center;color:#55506a"><svg class="i"><use href="#story"/></svg></span>Add yours</div><div class="st"><span class="ring"><span class="av c1">AC</span></span>Ava</div><div class="st"><span class="ring"><span class="av c3">IM</span></span>Isla</div><div class="st"><span class="ring" style="animation-duration:8s"><span class="av c2">OF</span></span>Ollie</div></div></div>
-      <div class="panel glass rv" style="--i:8"><h3>Profile<a href="#">Edit</a></h3><div style="display:flex;align-items:center;gap:12px"><span class="av" style="width:48px;height:48px;background:linear-gradient(135deg,#6366f1,#ec4899)">KT</span><div style="line-height:1.35"><b>Kenzie Turner</b><small style="display:block;color:#55506a">@kenzie · S4 · Aberdeen Grammar</small></div></div></div>
-    </div>
-  </div>
-</section>
-
-<!-- ======================= 5 NEON ARCADE ======================= -->
-<section class="d" id="d5" data-tag="<b>Neon Arcade</b>Bold and fun, games first. Big shimmer buttons for the main things, a labelled top bar, and Locker AI as a floating button everywhere. Uses: Retro Grid, Shiny Text, Shimmer Button, 3D tilt game tiles, Ripple button.">
-  <div class="sun"></div><div class="retro"><div></div></div>
-  <nav><div class="brand"><span class="lg"></span>LOCKER</div><a class="nb on" href="#"><svg class="i"><use href="#home"/></svg><span>Home</span></a><a class="nb" href="#"><svg class="i"><use href="#chat"/></svg><span>Chat</span><em>2</em></a><a class="nb" href="#"><svg class="i"><use href="#spark"/></svg><span>AI</span></a><a class="nb" href="#"><svg class="i"><use href="#game"/></svg><span>Games</span></a><a class="nb" href="#"><svg class="i"><use href="#users"/></svg><span>Friends</span></a><a class="nb" href="#"><span class="av" style="width:30px;height:30px;font-size:11px;background:linear-gradient(135deg,#22d3ee,#ec4899)">KT</span></a></nav>
-  <div class="hero">
-    <div class="k rv">S4 · ABERDEEN GRAMMAR · 3 FRIENDS ONLINE</div>
-    <h1 class="rv" style="--i:1"><span class="shine">Ready to play,</span><br><span class="n">Kenzie?</span></h1>
-    <div class="acts rv" style="--i:2"><a class="shim p" href="#"><svg class="i"><use href="#play"/></svg>Start a party game</a><a class="shim c" href="#"><svg class="i"><use href="#chat"/></svg>Chat · 2 new</a><a class="shim" href="#"><svg class="i"><use href="#users"/></svg>Invite friends</a></div>
-  </div>
-  <div class="arc">
-    <div class="tiles">
-      <a class="tile wide gb2 tilt rv" style="--i:3" href="#"><span class="live"><i></i>Ollie’s room · 3 playing</span><div class="art"><svg class="i" style="stroke-width:2"><use href="#g-imp"/></svg></div><div class="lab"><div>The Imposter<small>One of you doesn’t know the word</small></div><span class="pl"><svg class="i" style="width:16px"><use href="#play"/></svg></span></div></a>
-      <a class="tile gb1 tilt rv" style="--i:4" href="#"><div class="art"><svg class="i" style="stroke-width:2"><use href="#g-who"/></svg></div><div class="lab"><div>Who Said It?<small>Guess the writer</small></div><span class="pl"><svg class="i" style="width:16px"><use href="#play"/></svg></span></div></a>
-      <a class="tile gb3 tilt rv" style="--i:5" href="#"><div class="art"><svg class="i" style="stroke-width:2"><use href="#g-doo"/></svg></div><div class="lab"><div>Doodle Relay<small>Draw and pass</small></div><span class="pl"><svg class="i" style="width:16px"><use href="#play"/></svg></span></div></a>
-      <a class="tile gb4 tilt rv" style="--i:6" href="#"><div class="art"><svg class="i" style="stroke-width:2.2"><use href="#g-fake"/></svg></div><div class="lab"><div>Fake Artist<small>Spot the faker</small></div><span class="pl"><svg class="i" style="width:16px"><use href="#play"/></svg></span></div></a>
-      <a class="tile gb6 tilt rv" style="--i:7" href="#"><div class="art"><svg class="i" style="stroke-width:2.4"><use href="#g-snake"/></svg></div><div class="lab"><div>Snake<small>Best: 48</small></div><span class="pl"><svg class="i" style="width:16px"><use href="#play"/></svg></span></div></a>
-    </div>
-    <div style="display:grid;gap:16px;align-content:start">
-      <div class="squad rv" style="--i:4"><h3><svg class="i"><use href="#chat"/></svg>Squad<a href="#">Open chat</a></h3>
-        <a class="row" href="#"><span class="av c1 on-d" style="width:40px;height:40px">AC</span><span class="t"><b>Ava</b><small style="color:#22d3ee">typing<span class="typing"><i></i><i></i><i></i></span></small></span></a>
-        <a class="row" href="#"><span class="av c2 on-d" style="width:40px;height:40px">OF</span><span class="t"><b>Ollie</b><small>gg last night, rematch?</small></span><i class="dot"></i></a>
-        <a class="row" href="#"><span class="av c4 on-d" style="width:40px;height:40px">CR</span><span class="t"><b>Cameron</b><small>Playing Snake</small></span></a>
-      </div>
-      <div class="squad rv" style="--i:5"><h3><svg class="i"><use href="#story"/></svg>Stories</h3><div style="display:flex;gap:14px"><div class="st"><span class="ring"><span class="av c1">AC</span></span>Ava</div><div class="st"><span class="ring"><span class="av c3">IM</span></span>Isla</div><div class="st"><span style="width:62px;height:62px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.3);display:grid;place-items:center"><svg class="i"><use href="#story"/></svg></span>You</div></div></div>
-    </div>
-  </div>
-  <a class="fab" href="#"><span class="orb"></span>Ask Locker AI</a>
-</section>
-
-<script>
-(()=>{
-const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
-const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
-// switcher
-const sw=$('#sw'),pill=$('#swp'),tag=$('#tag');
-const place=()=>{const b=$('button.on',sw);pill.style.width=b.offsetWidth+'px';pill.style.transform=`translateX(${b.offsetLeft}px)`};
-const show=n=>{$$('.rv.done').forEach(x=>x.classList.remove('done'));$$('.d').forEach(d=>d.classList.toggle('on',d.id==='d'+n));$$('button',sw).forEach(b=>b.classList.toggle('on',b.dataset.d==n));place();tag.innerHTML=$('#d'+n).dataset.tag;tag.title=tag.textContent;scrollTo(0,0);history.replaceState(null,'','#'+n);init(n);document.body.style.background=getComputedStyle($('#d'+n)).backgroundColor};
-sw.onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.d)};
-addEventListener('resize',place);
-addEventListener('keydown',e=>{if(/^[1-5]$/.test(e.key))show(e.key)});
-// rotating placeholders
-$$('.ph').forEach(el=>{const L=el.dataset.ph.split('|');let i=0;const step=()=>{const o=el.firstElementChild;if(o){o.classList.add('out');setTimeout(()=>o.remove(),450)}const s=document.createElement('span');s.textContent=L[i++%L.length];el.append(s)};step();if(!reduce)setInterval(()=>{if(el.offsetParent)step()},2800)});
-// spotlight
-document.addEventListener('pointermove',e=>{const c=e.target.closest('.spot');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--x',e.clientX-r.left+'px');c.style.setProperty('--y',e.clientY-r.top+'px')});
-// sliding nav pill (1)
-const np=$('#np1'),nvs=$$('#d1 .nv');
-const p1=a=>{np.style.top='0';np.style.transform=`translateY(${a.offsetTop}px)`};
-nvs.forEach(a=>{a.addEventListener('mouseenter',()=>p1(a));a.addEventListener('click',e=>{e.preventDefault();nvs.forEach(x=>x.classList.toggle('on',x===a))})});
-$('#d1 .side').addEventListener('mouseleave',()=>p1($('#d1 .nv.on')));
-// tab pill (4)
-const tp=$('#tp4'),tabs=$$('#tabs4 a');const p4=a=>{tp.style.width=a.offsetWidth+'px';tp.style.transform=`translateX(${a.offsetLeft-4}px)`};
-tabs.forEach(a=>a.addEventListener('click',e=>{e.preventDefault();tabs.forEach(x=>x.classList.toggle('on',x===a));p4(a)}));
-// tilt
-document.addEventListener('pointermove',e=>{const t=e.target.closest('.tilt');$$('.tilt.tl').forEach(x=>{if(x!==t){x.classList.remove('tl');x.style.transform=''}});if(!t||reduce)return;const r=t.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;t.classList.add('tl');t.style.transform=`rotateY(${x*14}deg) rotateX(${-y*14}deg) translateY(-4px)`});
-// dock magnification (2)
-const dock=$('#dock'),dks=$$('.dk',dock);
-dock.addEventListener('pointermove',e=>{dks.forEach(d=>{const r=d.getBoundingClientRect(),c=r.left+r.width/2,dist=Math.abs(e.clientX-c),s=Math.max(50,82-dist*.32);d.style.width=d.style.height=s+'px'})});
-dock.addEventListener('pointerleave',()=>dks.forEach(d=>d.style.width=d.style.height=''));
-// marquee (2)
-const M=[['gb2','g-imp','The Imposter','Ollie’s room · 3 playing'],['gb1','g-who','Who Said It?','Ava played 10m ago'],['gb3','g-doo','Doodle Relay','New high score: Isla'],['gb4','g-fake','Fake Artist','Cameron is hosting'],['gb5','spark','Locker AI','Try “Quiz me on cells”'],['gb6','g-snake','Snake','Your best: 48']];
-const mh=M.map(m=>`<a class="mi ${m[0]}" href="#"><span class="sq"><svg class="i" style="stroke-width:2.2"><use href="#${m[1]}"/></svg></span><span><b>${m[2]}</b><small>${m[3]}</small></span></a>`).join('');$('#mq2').innerHTML=mh+mh;
-// meteors (3)
-$('#met').innerHTML=Array.from({length:16},()=>`<i style="left:${Math.random()*110}%;animation-delay:${(Math.random()*8).toFixed(2)}s;animation-duration:${(3+Math.random()*5).toFixed(2)}s"></i>`).join('');
-document.addEventListener('animationend',e=>{if(e.animationName==='rv')e.target.classList.add('done')});
-// per-design init
-const done={};
-function init(n){
-  if(n==1){requestAnimationFrame(()=>p1($('#d1 .nv.on')));$$('#d1 [data-count]').forEach(el=>{const to=+el.dataset.count;let v=0;const t0=performance.now();const f=t=>{v=Math.min(to,Math.round((t-t0)/900*to));el.textContent=v;if(v<to)requestAnimationFrame(f)};requestAnimationFrame(f)})}
-  if(n==2){const h=$('#d2 .tg');const w=h.dataset.tg.split(' ');h.innerHTML=w.map((x,i)=>`<span class="bw" style="--i:${i}">${x.replace('Kenzie.','<em>Kenzie.</em>')}</span>`).join(' ')}
-  if(n==4)requestAnimationFrame(()=>p4($('#tabs4 a.on')));
-}
-const start=(location.hash.match(/^#([1-5])$/)||[])[1]||'1';
-document.fonts?document.fonts.ready.then(()=>show(start)):show(start);show(start);
-})();
-</script>
+<script src="mock.js?v=2"></script>
 </body>
 </html>
