@@ -256,6 +256,13 @@ Deno.serve(async (req) => {
   if (!ctx.profile) return json({ error: "Profile not found." }, 404);
 
   const mode: Mode = MODES.includes(body.mode as Mode) ? body.mode as Mode : "chat";
+  // in Docs & sheets mode the pupil can pick what they want made
+  const kind = mode === "make" && (body.kind === "doc" || body.kind === "sheet") ? body.kind : null;
+  const kindHint = kind === "doc"
+    ? "\nThey picked Document, so make it as a doc block unless they clearly ask for a spreadsheet."
+    : kind === "sheet"
+    ? "\nThey picked Spreadsheet, so make it as a sheet block unless they clearly ask for a document."
+    : "";
   const regen = body.regen === true;
   const text = String(body.text ?? "").slice(0, MAX_TEXT + 1);
   if (text.length > MAX_TEXT) return json({ error: `Keep messages under ${MAX_TEXT} characters.` }, 400);
@@ -306,7 +313,7 @@ Deno.serve(async (req) => {
   const year = ctx.profile.year ?? "";
   const nation = nationFor(year, body.nation);
   const first = String(ctx.profile.name ?? "").split(/\s+/)[0].slice(0, 30);
-  const about = `About this pupil: their first name is ${first || "unknown"} and they're in ${year || "secondary school"}.${ageFor(year)} ${NATION[nation]} Today is ${new Date().toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", year: "numeric" })}.\n\n${MODE_PROMPT[mode]}`;
+  const about = `About this pupil: their first name is ${first || "unknown"} and they're in ${year || "secondary school"}.${ageFor(year)} ${NATION[nation]} Today is ${new Date().toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", year: "numeric" })}.\n\n${MODE_PROMPT[mode]}${kindHint}`;
 
   const request = JSON.stringify({
     systemInstruction: { parts: [{ text: BASE_PROMPT }, { text: about }] },

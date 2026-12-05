@@ -40,7 +40,7 @@ function sugs(mode){
 }
 
 /* ---------- state ---------- */
-let inited=false,chats=[],cur=null,msgs=[],mode=A.store.get('locker:aiMode','chat'),status=null,busy=null,img=null,search='',speaking=null,phT=0,phI=0,stick=true,loadSeq=0;
+let inited=false,chats=[],cur=null,msgs=[],mode=A.store.get('locker:aiMode','make'),kind=A.store.get('locker:aiKind','doc'),made=null,madeAll=false,madeSeq=0,status=null,busy=null,img=null,search='',speaking=null,phT=0,phI=0,stick=true,loadSeq=0;
 
 /* ---------- markdown ---------- */
 const safeUrl=u=>/^https?:\/\//i.test(u)?u:'#';
@@ -264,6 +264,7 @@ function init(){
   const drop=document.createElement('div');drop.className='aidrop';drop.textContent='Drop a photo to ask about it';el.ai.querySelector('.aimain').append(drop);
   if(innerWidth>860&&A.store.get('locker:aiHist',true)===false)el.ai.classList.add('nohist');
   $('#aiExit').onclick=()=>A.go('home');
+  $('#aiMe').onclick=()=>A.go('profile');
   $('#aiNew').onclick=$('#aiNewH').onclick=()=>{newChat();closeDrawer();el.aiText.focus()};
   $('#aiHistBtn').onclick=()=>{if(innerWidth<=860){el.ai.classList.add('drawer')}else{const h=el.ai.classList.toggle('nohist');A.store.set('locker:aiHist',!h)}};
   $('#aiHistX').onclick=closeDrawer;el.aiBack.onclick=closeDrawer;
@@ -271,7 +272,8 @@ function init(){
   el.aiList.onclick=onListClick;
   // modes
   el.aiModes.innerHTML='<div class="aimpill" id="aiPill"></div>'+MODES.map(m=>`<button type="button" class="aimode" role="tab" data-m="${m.k}">${ico(m.icon)}<span>${m.label}</span></button>`).join('');
-  el.aiModes.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;setMode(b.dataset.m);if(!msgs.length)drawThread();el.aiText.focus()};
+  el.aiModes.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;setMode(b.dataset.m,false,null);el.aiText.focus()};
+  homeInit();
   addEventListener('resize',()=>placePill(false));
   // composer
   el.aiText.addEventListener('input',onType);
@@ -301,8 +303,10 @@ function placePill(anim=true){
   if(!anim)p.style.transition='none';p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`;
   if(!anim){void p.offsetWidth;p.style.transition=''}
 }
-function setMode(k,quiet){
-  mode=modeOf(k).k;if(!quiet)A.store.set('locker:aiMode',mode);
+function setMode(k,quiet,kd){
+  mode=modeOf(k).k;if(kd!==undefined||mode!=='make')kind=mode==='make'&&KIND[kd]?kd:mode==='make'?kind:null;
+  if(!quiet){A.store.set('locker:aiMode',mode);A.store.set('locker:aiKind',kind)}
+  drawTogs();
   el.aiModes.querySelectorAll('.aimode').forEach(b=>{const on=b.dataset.m===mode;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
   placePill(true);const b=el.aiModes.querySelector('.on');if(b&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'center',behavior:reduce?'auto':'smooth'});
   phI=0;cyclePh(true);
@@ -310,7 +314,7 @@ function setMode(k,quiet){
 
 /* rotating placeholders (Aceternity Placeholders and Vanish Input) */
 function cyclePh(now){
-  clearInterval(phT);const list=modeOf(mode).ph;
+  clearInterval(phT);const list=mode==='make'&&KIND[kind]?KIND[kind].ph:modeOf(mode).ph;
   const show=()=>{const old=el.aiPh.firstElementChild;if(old){old.classList.add('out');setTimeout(()=>old.remove(),380)}
     const s=document.createElement('span');s.textContent=list[phI++%list.length];el.aiPh.append(s)};
   el.aiPh.innerHTML='';show();if(!reduce)phT=setInterval(()=>{if(!document.hidden&&$('#v-ai.on'))show()},3200);
@@ -416,14 +420,14 @@ async function onListClick(e){
   else if(a.dataset.a==='ren'){const t=await promptText('Rename chat','',c.title,'Save',80);if(!t||t===c.title)return;const old=c.title;c.title=t.slice(0,80);drawList();if(cur&&cur.id===c.id)drawHead();const {error}=await sb.from('locker_ai_chats').update({title:c.title}).eq('id',c.id);if(error){c.title=old;drawList();toast('Couldn’t rename that.')}}
   else if(a.dataset.a==='del'){if(!await ask('Delete this chat?','It’s gone for good, including any photos in it.','Delete'))return;
     chats=chats.filter(x=>x!==c);drawList();if(cur&&cur.id===c.id)newChat();
-    try{await call({action:'delete',chat_id:c.id})}catch(err){toast('Couldn’t delete that. Try again.');loadChats()}}
+    try{await call({action:'delete',chat_id:c.id});made=made&&made.filter(x=>x.chat!==c.id);if(!msgs.length)drawMade()}catch(err){toast('Couldn’t delete that. Try again.');loadChats()}}
 }
 
 /* ---------- conversation ---------- */
 function openLive(lv){const k=lv.dataset.k,src=lv.dataset.src;openArt({k,src,title:k==='doc'?F.docTitle(src):'New spreadsheet',key:null},{live:true})}
 function newChat(){if(busy)stop();closeArt();++loadSeq;cur=null;msgs=[];drawHead();drawList();drawThread()}
 async function openChat(c){closeArt();
-  if(busy)stop();const seq=++loadSeq;cur=c;msgs=[];setMode(c.mode,true);drawHead();drawList();
+  if(busy)stop();const seq=++loadSeq;cur=c;msgs=[];setHome(false);setMode(c.mode,true,null);drawHead();drawList();
   el.aiThread.innerHTML='<div class="aihello" style="min-height:40vh"><div class="orb think" style="--s:44px"><i></i><b></b></div></div>';
   const {data,error}=await sb.from('locker_ai_messages').select('id,role,content,image_path,meta').eq('chat_id',c.id).order('id',{ascending:true}).limit(400);
   if(seq!==loadSeq)return;
@@ -439,19 +443,26 @@ function drawHead(){el.aiTitle.textContent=cur?cur.title:'Locker AI';el.aiSub.te
 let shownNote='';
 const noteKey=()=>!status?'':status.offline?'offline':!status.ready?'ready':status.on===false?'off':status.paused?'paused':status.left===0?'limit':'';
 function hello(){shownNote=noteKey();
-  const first=((A.user&&A.user.name)||'').split(/\s+/)[0];
-  const words=(s,d=0)=>s.split(' ').map((w,i)=>`<span class="bw" style="animation-delay:${d+i*.07}s">${w}</span>`).join(' ');
   let note='';
   if(status&&!status.ready&&!status.offline)note=`<div class="ainote"><b>Locker AI is nearly ready.</b> It switches on as soon as an admin connects it. Check back soon.</div>`;
   else if(status&&status.offline)note=`<div class="ainote"><b>Can’t reach Locker AI.</b> Check your connection and try again.</div>`;
   else if(status&&status.on===false)note=`<div class="ainote"><b>Locker AI is switched off right now.</b> Check back later.</div>`;
   else if(status&&status.paused)note=`<div class="ainote"><b>Locker is paused right now</b>, so Locker AI is too.</div>`;
-  else if(status&&status.left===0)note=`<div class="ainote"><b>You’ve used all of today’s messages.</b> They reset at midnight. You can still read your old chats.</div>`;
-  const m=modeOf(mode);
-  return `<div class="aihello"><div class="orb"><i></i><b></b></div>
-    <h1>${words(first?`Hey ${esc(first)},`:'Hey there,')}<br><span class="g">${words(mode==='chat'?'what are we working on?':m.k==='quiz'?'ready to be quizzed?':m.k==='cards'?'what shall we revise?':m.k==='homework'?'what are you stuck on?':m.k==='writing'?'what are you writing?':'what shall I explain?',.25)}</span></h1>
-    <p class="bw" style="animation-delay:.6s">${m.k==='chat'?'Ask about any subject, plan your revision, or snap a photo of a question.':m.k==='quiz'?'Pick a topic and I’ll make you an interactive quiz.':m.k==='cards'?'Name a topic and I’ll make a deck of flip cards.':m.k==='homework'?'I’ll help you work it out step by step, not just give the answer.':m.k==='writing'?'Plans, feedback and tips to make your writing better.':'Clear explanations with everyday examples.'}</p>
-    ${note||`<div class="aisugs">${sugs(mode).map((s,i)=>`<button class="aisug" data-sug="${esc(s[1])}" style="animation-delay:${.5+i*.07}s"><small>${ico(m.icon)}${esc(s[0])}</small>${esc(s[1])}</button>`).join('')}</div>`}</div>`;
+  else if(status&&status.left===0)note=`<div class="ainote"><b>You’ve used all of today’s messages.</b> They reset at midnight. You can still read your old chats and everything you’ve made.</div>`;
+  const d=new Date(),h=d.getHours(),part=h<5?'night':h<12?'morning':h<17?'afternoon':h<22?'evening':'night';
+  const when=part==='morning'?'this morning':part==='afternoon'?'this afternoon':'tonight';
+  const yr=((A.user&&A.user.year)||'').trim();
+  const words=(t,dl)=>t.split(' ').map((w,i)=>`<span class="bw" style="animation-delay:${dl+i*.06}s">${w}</span>`).join(' ');
+  return `<div class="wb">
+    <p class="wbk">${d.toLocaleDateString('en-GB',{weekday:'long'})} ${part}${yr?` · ${esc(yr)}`:''}</p>
+    <h1>${words('What are we',0)}<br><em class="bw" style="animation-delay:.18s">making</em> ${words(when+'?',.24)}</h1>
+    ${note}
+    <div class="wbslot" id="aiSlot"></div>
+    <p class="wbfine">Locker AI can make mistakes, so check anything important. Don’t share private details.</p>
+    <div class="wbsec"><h2>Start something</h2></div>
+    <div class="wbmake">${STARTS.map((t,i)=>`<button type="button" class="wbmk" data-start="${i}" style="animation-delay:${.2+i*.05}s"><span class="pv ${t.pv}">${t.draw}</span><b>${t.name}</b><small>${t.sub}</small></button>`).join('')}</div>
+    <div id="aiMade"></div>
+  </div>`;
 }
 function msgHtml(m,i){
   if(m.role==='user')return `<div class="amsg u" data-i="${i}"><div class="uwrap">${m.img?`<img src="${esc(m.img)}" alt="Photo you sent" data-zoom>`:''}${m.content?`<div class="ubub">${esc(m.content)}</div>`:''}</div></div>`;
@@ -463,10 +474,120 @@ function msgHtml(m,i){
     <div class="aacts"><button type="button" data-act="copy" aria-label="Copy">${ico('copy')}</button><button type="button" data-act="speak" aria-label="Read aloud">${ico('speak')}</button>${last&&canSend()?`<button type="button" data-act="regen" aria-label="Try a different answer">${ico('reload')}</button>`:''}</div>
     ${last&&r.next&&r.next.length&&canSend()?`<div class="anext">${r.next.map(n=>`<button type="button" data-sug="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}</div></div>`;
 }
+/* ---------- the AI home screen ("What are we making tonight?") ---------- */
+const KIND={
+  doc:{label:'Document',icon:'tdoc',ph:['A model answer on the causes of World War One, about 500 words…','One page of revision notes on the water cycle…','A formal letter to my council about a new skate park…']},
+  sheet:{label:'Spreadsheet',icon:'tsheet',ph:['A two week revision timetable for my exams…','A budget for a school trip to Edinburgh…','A tracker for the books I read this term…']},
+};
+const STARTS=[
+  {name:'Essay',sub:'Model answers to learn from',pv:'doc',draw:'<span class="pg"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>',k:'doc',text:'Write a model essay on '},
+  {name:'Spreadsheet',sub:'Timetables, budgets, data',pv:'sheet',draw:'<span class="gr">'+'<i></i>'.repeat(20)+'</span>',k:'sheet',text:'Make a spreadsheet for '},
+  {name:'Revision notes',sub:'One page per topic',pv:'notes',draw:'<span class="nt">Plants use light, water and CO₂ to make glucose…</span>',k:'doc',text:'Write one page of revision notes on '},
+  {name:'Letter',sub:'Formal or persuasive',pv:'letter',draw:'<svg class="env" viewBox="0 0 70 46" aria-hidden="true"><rect x=".75" y=".75" width="68.5" height="44.5" rx="3"/><path d="M1.5 2 35 26 68.5 2"/></svg>',k:'doc',text:'Write a formal letter to '},
+  {name:'Presentation',sub:'Slide by slide plan',pv:'slides',draw:'<span class="sl"><i></i><i></i><i></i><i></i></span>',k:'doc',text:'Plan a presentation, slide by slide, on '},
+];
+const TICO={tdoc:'<svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>',tsheet:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>'};
+const MORE=['cards','homework','writing','explain'];
+function homeInit(){
+  const f=el.aiForm,row=f.querySelector('.airow');
+  const t=document.createElement('div');t.className='aitogs';t.id='aiTogs';t.setAttribute('role','group');t.setAttribute('aria-label','What to make');
+  row.insertBefore(t,el.aiMic);el.aiTogs=t;
+  el.aiAttach.insertAdjacentHTML('beforeend','<span class="tl">Photo</span>');
+  el.aiSend.insertAdjacentHTML('afterbegin','<span class="lbl"></span>');
+  t.addEventListener('click',onTog);
+  document.addEventListener('click',e=>{if(!e.target.closest('.aimorew'))moreMenu(false)});
+  el.aiThread.addEventListener('click',onHomeClick);
+  el.aiDock=el.ai.querySelector('.aidock');el.aiFine=el.aiDock.querySelector('.aifine');
+  drawTogs();
+}
+function togBtn(k,label,icon,on,extra=''){return `<button type="button" class="tog${on?' on':''}" data-tog="${k}" aria-pressed="${on}"${extra}>${icon}<span>${label}</span></button>`}
+function drawTogs(){
+  if(!el.aiTogs)return;
+  const mk=mode==='make',cur=MORE.includes(mode)?modeOf(mode):null;
+  el.aiTogs.innerHTML=togBtn('doc','Document',TICO.tdoc,mk&&kind==='doc')+togBtn('sheet','Spreadsheet',TICO.tsheet,mk&&kind==='sheet')+togBtn('quiz','Quiz',ico('target'),mode==='quiz')
+    +`<div class="aimorew">${cur?togBtn('more',cur.label,ico(cur.icon),true,' aria-haspopup="menu" aria-expanded="false"'):togBtn('more','More',ico('dots'),false,' aria-haspopup="menu" aria-expanded="false" aria-label="More kinds of help"')}
+      <div class="aimore" role="menu" hidden>${MORE.map(k=>{const m=modeOf(k);return `<button type="button" role="menuitemradio" aria-checked="${mode===k}" data-tog="${k}">${ico(m.icon)}<span>${m.label}</span>${mode===k?ico('check'):''}</button>`}).join('')}${mode!=='chat'?`<button type="button" role="menuitem" data-tog="chat">${ico('spark')}<span>Just chat</span></button>`:''}</div></div>`;
+  const l=el.aiSend.querySelector('.lbl');if(l)l.textContent=mk?'Make it':mode==='quiz'?'Quiz me':mode==='cards'?'Make cards':'Ask';
+}
+function moreMenu(open){
+  const m=el.aiTogs&&el.aiTogs.querySelector('.aimore'),b=el.aiTogs&&el.aiTogs.querySelector('[data-tog="more"]');if(!m||!b)return;
+  if(open==null)open=m.hidden;m.hidden=!open;b.setAttribute('aria-expanded',open);
+}
+function onTog(e){
+  const b=e.target.closest('[data-tog]');if(!b)return;const k=b.dataset.tog;
+  if(k==='more'){moreMenu();return}
+  moreMenu(false);
+  if(k==='doc'||k==='sheet'){const on=mode==='make'&&kind===k;setMode(on?'chat':'make',false,on?null:k)}
+  else if(k==='quiz')setMode(mode==='quiz'?'chat':'quiz',false,null);
+  else setMode(mode===k&&k!=='chat'?'chat':k,false,null);
+  el.aiText.focus({preventScroll:true});
+}
+function onHomeClick(e){
+  const st=e.target.closest('[data-start]');
+  if(st){const t=STARTS[+st.dataset.start];setMode('make',false,t.k);el.aiText.value=t.text;onType();el.aiText.focus();el.aiText.setSelectionRange(t.text.length,t.text.length);
+    el.aiForm.scrollIntoView({block:'nearest',behavior:reduce?'auto':'smooth'});return}
+  const mm=e.target.closest('[data-made]');if(mm){const it=made&&made[+mm.dataset.made];if(it)openMade(it);return}
+  if(e.target.closest('[data-madeall]')){madeAll=!madeAll;drawMade();return}
+}
+/* the composer lives in the page on the home screen and in the dock during a chat */
+function dockForm(){
+  if(!el.aiDock||el.aiForm.parentElement===el.aiDock)return;
+  const f=document.activeElement===el.aiText;el.aiDock.insertBefore(el.aiForm,el.aiFine);if(f)el.aiText.focus({preventScroll:true});
+}
+function setHome(on){
+  if(!el.aiDock)return;
+  el.ai.classList.toggle('home',on);moreMenu(false);
+  if(!on){dockForm();return}
+  const slot=document.getElementById('aiSlot');if(!slot||el.aiForm.parentElement===slot)return;
+  const f=document.activeElement===el.aiText;slot.append(el.aiForm);if(f)el.aiText.focus({preventScroll:true});
+}
+/* everything they've made: the newest version of each document and spreadsheet */
+async function loadMade(){
+  const seq=++madeSeq;
+  const q=k=>sb.from('locker_ai_messages').select('id,chat_id,content,created_at').eq('role','assistant').like('content','%```'+k+'%').order('id',{ascending:false}).limit(12);
+  try{
+    const [a,b]=await Promise.all([q('doc'),q('sheet')]);if(seq!==madeSeq)return;
+    if(a.error&&b.error)throw a.error;
+    const rows=[...(a.data||[]),...(b.data||[])].sort((x,y)=>y.id-x.id),seen=new Set(),out=[];
+    for(const r of rows){
+      const re=/```(doc|sheet)[^\n]*\n([\s\S]*?)```/g,found=[];let m;while((m=re.exec(r.content||'')))found.push(m);
+      for(const m of found.reverse()){const it=artOf(m[1],m[2]);if(!it)continue;const key=r.chat_id+'|'+it.key;if(seen.has(key))continue;seen.add(key);out.push(Object.assign(it,{chat:r.chat_id,at:r.created_at}))}
+    }
+    made=out.slice(0,16);
+  }catch(e){if(seq!==madeSeq)return;made=made||[]}
+  drawMade();
+}
+function when(at){
+  const d=new Date(at);if(isNaN(d))return '';const now=new Date(),day=864e5,start=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  if(d>=start)return 'Today';if(d>=start-day)return 'Yesterday';if(d>=start-6*day)return d.toLocaleDateString('en-GB',{weekday:'long'});
+  return d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:d.getFullYear()===now.getFullYear()?undefined:'numeric'});
+}
+function madePrev(it){
+  if(it.k==='doc'){const body=F.docText(it.src).replace(/^\s*[^\n]*\n/,'').replace(/\s+/g,' ').trim().slice(0,260);return `<span class="pg"><strong>${esc(it.title)}</strong>${esc(body)}</span>`}
+  let d=null;try{d=F.sheetData(JSON.parse(it.src))}catch(e){}if(!d)return '<span class="pg sh"></span>';
+  const sh=d.sheets[0],ev=F.evaluator(sh.rows);
+  return `<span class="pg sh"><table>${sh.rows.slice(0,7).map((r,ri)=>`<tr>${[0,1,2].map(c=>{const v=r[c]??'',o=typeof v==='string'&&v.startsWith('=')?ev(c,ri):v;return `<td>${esc(typeof o==='number'?fmt(o):o)}</td>`}).join('')}</tr>`).join('')}</table></span>`;
+}
+function drawMade(){
+  const box=document.getElementById('aiMade');if(!box)return;
+  if(!made||!made.length){box.innerHTML='';return}
+  const show=madeAll?made:made.slice(0,4);
+  box.innerHTML=`<div class="wbsec"><h2>You made</h2>${made.length>4?`<button type="button" data-madeall>${madeAll?'Show less':`See all ${made.length}`}</button>`:''}</div>
+    <div class="wbfiles">${show.map((it,i)=>`<button type="button" class="wbf" data-made="${i}">${madePrev(it)}<b>${esc(it.title)}</b><small><i>${it.k==='doc'?'DOC':'SHEET'}</i>${esc(when(it.at))}</small></button>`).join('')}</div>`;
+}
+async function openMade(it){
+  const c=chats.find(x=>x.id===it.chat)||{id:it.chat,title:it.title,mode:'make',pinned:false,updated_at:it.at};
+  await openChat(c);if(!cur||cur.id!==c.id)return;
+  const b=[...el.aiThread.querySelectorAll('button.aart')].reverse().find(x=>x.dataset.key===it.key)||[...el.aiThread.querySelectorAll('button.aart')].pop();
+  if(b){openArt(artOf(b.dataset.k,b.dataset.src),{btn:b});b.scrollIntoView({block:'center'})}
+}
 function drawThread(){
   if(!el.aiThread)return;
   el.ai.classList.toggle('talking',msgs.length>0);
-  el.aiThread.innerHTML=msgs.length?msgs.map(msgHtml).join(''):hello();
+  const home=!msgs.length;
+  if(!home)setHome(false);else dockForm();
+  el.aiThread.innerHTML=home?hello():msgs.map(msgHtml).join('');
+  if(home){setHome(true);drawMade()}
   mountWidgets(el.aiThread);
   el.aiDown.classList.remove('on');
 }
@@ -494,7 +615,7 @@ function send(){
   const text=el.aiText.value.trim();if(!text&&!img)return;if(!canSend())return loadStatus();
   vanish(el.aiText.value);el.aiText.parentElement.classList.add('typed');setTimeout(()=>{if(!el.aiText.value)el.aiText.parentElement.classList.remove('typed')},1300);
   const um={role:'user',content:text,img:img&&img.url};msgs.push(um);
-  const payload={action:'send',chat_id:cur?cur.id:null,text,mode,nation:A.nation()};if(img)payload.image={data:img.data,type:img.type};
+  const payload={action:'send',chat_id:cur?cur.id:null,text,mode,nation:A.nation()};if(mode==='make'&&kind)payload.kind=kind;if(img)payload.image={data:img.data,type:img.type};
   el.aiText.value='';el.aiText.style.height='auto';syncSend();img=null;drawPrev();
   if(msgs.length===1)drawThread();else{retire();el.aiThread.insertAdjacentHTML('beforeend',msgHtml(um,msgs.length-1))}
   stick=true;toBottom(true);
@@ -505,7 +626,7 @@ function regen(){
   if(!cur||!canSend())return;const last=msgs[msgs.length-1];if(!last||last.role!=='assistant')return;
   if(speaking===last){speechSynthesis.cancel();speaking=null}
   msgs.pop();el.aiThread.querySelector('.amsg.last')?.remove();
-  const p={action:'send',chat_id:cur.id,regen:true,mode,nation:A.nation()};stream(p,p);
+  const p={action:'send',chat_id:cur.id,regen:true,mode,nation:A.nation()};if(mode==='make'&&kind)p.kind=kind;stream(p,p);
 }
 function retry(m){
   const i=msgs.indexOf(m);msgs.splice(i,1);el.aiThread.querySelector(`[data-i="${i}"]`)?.remove();
@@ -561,7 +682,7 @@ async function stream(payload,resend){
   if(!here()){syncSend();return}
   // swap the live row for the finished one (actions, widgets, follow-ups)
   const tmp=document.createElement('div');tmp.innerHTML=msgHtml(am,idx);const fin=tmp.firstElementChild;fin.style.animation='none';
-  row.replaceWith(fin);mountWidgets(fin);syncSend();
+  row.replaceWith(fin);mountWidgets(fin);syncSend();if(fin.querySelector('button.aart'))loadMade();
   if(cv.on&&cv.live){const done=[...fin.querySelectorAll('button.aart')].pop();if(done)openArt(artOf(done.dataset.k,done.dataset.src),{btn:done});else closeArt()}
   if(stick)toBottom(true);
   if(status&&status.left===0&&status.daily!=null)drawThread();
@@ -634,8 +755,9 @@ function deck(w){
 window.LockerAI={
   render(){
     init();setMode(mode,true);placePill(false);drawHead();
+    if(A.user&&A.avatar)$('#aiMe').innerHTML=A.avatar(A.user.id);
     if(!el.aiThread.childElementCount)drawThread();
-    loadStatus();loadChats();
+    loadStatus();loadChats();loadMade();
     if(!matchMedia('(hover:none)').matches)setTimeout(()=>el.aiText.focus({preventScroll:true}),300);
   },
   leave(){if('speechSynthesis' in window&&speaking){speechSynthesis.cancel();speaking=null}closeDrawer();if(el.ai)closeArt()},

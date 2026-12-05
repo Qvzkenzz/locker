@@ -1709,5 +1709,5 @@ renderForm();
 addEventListener('online',()=>{if(user&&chatReady&&curRoom)openRoom(curRoom,true)});
 
 /* ---------- bridge for js/ai.js ---------- */
-window.LockerApp={sb,CFG,esc,ico,toast,ask,promptText,store,go,get user(){return user},get admin(){return isAdmin},nation(){return user?nationOf(user.school,user.year):'S'}};
+window.LockerApp={sb,CFG,esc,ico,toast,ask,promptText,store,go,avatar:id=>avatar(id),get user(){return user},get admin(){return isAdmin},nation(){return user?nationOf(user.school,user.year):'S'}};
 }

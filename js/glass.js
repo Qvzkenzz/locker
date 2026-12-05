@@ -52,7 +52,7 @@
     ['.pcard', 'card'], ['#v-profile .panel', 'card'],
     ['.ctop', 'bar'], ['#chAdd', 'ink'], ['.cl', 'card', 861], ['.cvh', 'bar'],
     ['#cText', 'field'], ['.cin .cic', 'btn'], ['.cin .send', 'ink'], ['.rec .cic', 'btn'], ['.rec .send', 'ink'],
-    ['.aih', 'card', 861], ['.aicomp', 'field'],
+    ['.aih', 'card', 861], ['.aicomp', 'field'], ['.ai.home .aitop .ib', 'btn'],
   ];
   const P = 20;                       // dot lattice spacing (matches css/glass.css)
   const tone = () => (root.dataset.theme === 'dark' ? 'd' : 'l');
@@ -66,6 +66,12 @@
     return (k && p[t + k]) || p[t]; };
   const radius = el => { const b = getComputedStyle(el).borderTopLeftRadius; return b.includes('%') ? 9999 : parseFloat(b) || 0; };
 
+  /* glass inside a scrolling panel melts away at the panel's edges instead of floating over the header */
+  const clipOf = (el, r) => {
+    const sc = el.closest('.aiscroll'); if (!sc) return 1;
+    const q = sc.getBoundingClientRect(), h = Math.max(1, Math.min(32, r.height));
+    return clamp(Math.min((r.bottom - q.top) / h, (q.bottom - r.top) / h), 0, 1);
+  };
   let items = [];
   function scan() {
     const wide = innerWidth >= 861, seen = new Set(), next = [];
@@ -178,7 +184,7 @@
       if (now < s.start) { busy = true; continue; }
       if (s !== pressed && s.ps.t !== 1) s.ps.t = 1;
       if (step(s, dt)) busy = true;
-      const o = opac(el); if (o < .01) continue;
+      const o = opac(el) * clipOf(el, r); if (o < .01) continue;
       shapes.push(shapeOf(s, r, ox, oy, t, dt, o));
     }
     /* more shapes than this GPU can draw: the smallest fall back to CSS frosted glass */
