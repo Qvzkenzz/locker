@@ -4,7 +4,9 @@
 
 /* ---------- the canvas: the glass film, its rim light and the sliding lens ---------- */
 .lgn{display:none}
-html.lg-on .lgn{display:block;position:absolute;z-index:-1;pointer-events:none;top:-14px;left:-14px;width:calc(100% + 28px);height:calc(100% + 34px)}
+html.lg-on .lgn{display:block;position:absolute;z-index:-1;pointer-events:none;top:-64px;left:-64px;width:calc(100% + 128px);height:calc(100% + 128px)}
+/* room on every side so the shadow fades all the way out instead of stopping in a line */
+@media(max-width:860px){html.lg-on .lgn{left:-14px;width:calc(100% + 28px)}}
 
 /* ---------- the bar: the real page shows through, softened and brightened ---------- */
 html.lg-on .side{isolation:isolate;background:transparent;border-color:transparent;box-shadow:none;

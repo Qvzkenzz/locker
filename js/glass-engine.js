@@ -88,7 +88,7 @@ vec4 film(vec2 p,float L){
 void main(){
  vec2 p=vec2(gl_FragCoord.x,uRes.y*uDpr-gl_FragCoord.y)/uDpr;
  if(uOver>.5){
-  float sb=field(p-vec2(0.,10.),2.),sh=uShadow.y*(1.-smoothstep(-10.,28.,sb))*smoothstep(-1.,1.5,field(p,2.));
+  float sb=field(p-vec2(0.,10.),2.),sf=1.-smoothstep(-10.,56.,sb),sh=uShadow.y*sf*sf*smoothstep(-1.,1.5,field(p,2.));
   vec4 B=film(p,2.),D=film(p,3.),g=D+B*(1.-D.a);
   gl_FragColor=vec4(g.rgb,g.a+sh*(1.-g.a));return;}
  vec3 col=bgAt(p);

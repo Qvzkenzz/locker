@@ -109,7 +109,9 @@
 .amsg.u{justify-content:flex-end}
 .amsg.u .ubub{max-width:min(78%,560px);padding:11px 16px;border-radius:20px 20px 6px 20px;background:var(--ink);color:var(--bg);white-space:pre-wrap;word-wrap:break-word;box-shadow:0 10px 26px -16px rgba(0,0,0,.6)}
 [data-theme="dark"] .amsg.u .ubub{background:linear-gradient(135deg,var(--ai1),var(--ai2));color:#fff}
-.amsg.u .uwrap{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:100%}
+/* the wrapper spans the whole row so the bubble's % max-width has a real width to measure against
+   (Safari otherwise measures it against the bubble itself and breaks short messages one letter per line) */
+.amsg.u .uwrap{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:1 1 auto;width:100%;min-width:0}
 .amsg.u img{max-width:240px;max-height:240px;border-radius:16px;border:1px solid var(--line);object-fit:cover;cursor:zoom-in;background:var(--soft)}
 .amsg.a .orb{margin-top:2px}
 .abody{flex:1;min-width:0}
