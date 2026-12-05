@@ -142,6 +142,9 @@ const VIEWS = {
     return `<div class="head"><div><h1>Site controls</h1><p>Changes reach everyone on Locker straight away.</p></div><div>${live}</div></div>
     ${st.updated_at ? `<p class="note">Last changed ${esc(when(Date.parse(st.updated_at)))}${st.updated_by ? ' by ' + esc(uname(st.updated_by)) : ''}.</p>` : ''}
     <div class="sitegrid">
+      <div class="panel sc upd"><h2>Update everyone now</h2><p class="mut">Pushes the latest version of Locker to everyone who has it open. Their screen blurs, shows “Updating Locker” and reloads in about 3 seconds. Nothing is lost except a message they’re halfway through typing.</p>
+        <button class="btn" id="liveUpdate" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Update everyone now</button>
+        ${st.reload_at ? `<p class="note" style="margin:10px 0 0">Last sent ${esc(when(Date.parse(st.reload_at)))}.</p>` : ''}</div>
       <form class="panel sc" data-sc="notice"><h2>Site-wide notice</h2><p class="mut">A banner across the top of Locker for everyone, including the log-in page.</p>
         <label class="sw"><input type="checkbox" name="notice_on"${on('notice_on')}><i></i><span>Show the notice</span></label>
         <div class="field"><label>Message</label><textarea class="inp" name="notice_text" maxlength="400" rows="3" placeholder="e.g. Locker will be down for 10 minutes at 8pm tonight.">${esc(st.notice_text)}</textarea></div>
@@ -340,6 +343,17 @@ document.addEventListener('input', e => {
   p.className = 'snprev tone-' + f.elements.notice_tone.value; p.textContent = f.elements.notice_text.value.trim() || 'Your message will look like this.';
 });
 document.addEventListener('change', e => { if (e.target.name === 'notice_tone') e.target.dispatchEvent(new Event('input', { bubbles: true })) });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#liveUpdate'); if (!b || b.disabled) return;
+  b.disabled = true; b.classList.add('going');
+  // never go backwards, even if this computer's clock is behind, or open tabs would ignore it
+  const at = new Date(Math.max(Date.now(), (Date.parse(S.site?.reload_at) || 0) + 1000)).toISOString();
+  const { data, error } = await sb.from('locker_settings').update({ reload_at: at }).eq('id', 1).select().maybeSingle();
+  setTimeout(() => { b.disabled = false; b.classList.remove('going') }, 3000);
+  if (error || !data) return toast('Couldn’t send the update. Try again.');
+  S.site = data; toast('Updating Locker for everyone now.');
+  const pn = b.closest('.panel'); let n = pn.querySelector('.note'); if (!n) { n = document.createElement('p'); n.className = 'note'; n.style.margin = '10px 0 0'; pn.append(n) } n.textContent = 'Last sent just now.';
+});
 document.addEventListener('click', async e => {
   const b = e.target.closest('#schoolRefresh'); if (!b) return;
   if (!await ask('Refresh the school list?', 'Downloads the latest lists from the UK government. Takes about a minute.', 'Refresh', false)) return;

@@ -980,3 +980,16 @@ html.lite .gblur i:nth-child(1),html.lite .gblur i:nth-child(3){display:none}
 :is(.gcard,.hmg):hover .art .gart>svg.gs{transform:scale(1.07) rotate(-1.5deg)}
 [data-theme="dark"] .art .gart{filter:saturate(.92) brightness(.94)}
 @media(prefers-reduced-motion:reduce){.art .gart>svg.gs{transition:none}:is(.gcard,.hmg):hover .art .gart>svg.gs{transform:none}}
+
+/* live update screen (Locker Control's "Update everyone now") */
+.lkupd{position:fixed;inset:-60px;z-index:1000;display:grid;place-items:center;padding:80px;background:color-mix(in srgb,var(--bg) 35%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15);animation:lkin .45s ease both;transition:opacity .55s ease}
+.lkupd.back{animation:none}
+.lkupd.out{opacity:0;pointer-events:none}
+.lkc{display:grid;justify-items:center;gap:10px;padding:26px 36px 24px;border-radius:24px;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:var(--sh3);animation:lkpop .55s cubic-bezier(.34,1.56,.64,1) both}
+.lkupd.back .lkc{animation:none}
+.lkr{width:40px;height:40px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;animation:lkspin .9s linear infinite}
+.lkc b{font-size:18px;font-weight:650;letter-spacing:-.02em}
+.lkc small{margin-top:-6px;font-size:13px;color:var(--mut)}
+@keyframes lkin{from{opacity:0}}
+@keyframes lkpop{from{opacity:0;transform:translateY(10px) scale(.92)}}
+@keyframes lkspin{to{transform:rotate(360deg)}}

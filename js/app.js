@@ -1798,7 +1798,20 @@ function maintGate(){const on=!!site.maintenance_on&&!(user&&isAdmin)&&!(maintBy
   if(!g){g=document.createElement('div');g.className='gate maint';g.setAttribute('role','alertdialog');g.setAttribute('aria-modal','true');document.body.append(g);
     g.onclick=async e=>{if(e.target.closest('[data-adm]')){maintBypass=true;maintGate();return}if(e.target.closest('[data-out]')){try{await sb.auth.signOut()}catch(_){}location.replace(location.pathname)}}}
   g.innerHTML=`<div><span class="gic">${ico('tool')}</span><h2>Locker is down for maintenance</h2>${site.maintenance_text?`<p class="gwhy"><b>Message</b>${esc(site.maintenance_text)}</p>`:''}<p class="gmut">This page opens again by itself as soon as Locker is back. Your messages and friends are safe.</p><div class="gbtns">${user?'<button class="btn ghost" data-out>Log out</button>':'<button class="btn ghost" data-adm>Admin log in</button>'}</div></div>`}
-function applySite(s){const was=!!site.maintenance_on;site=s||{};drawSiteBar();maintGate();drawSignupPause();document.body.classList.toggle('lockdown',!!site.lockdown_on);
+/* Live update: Locker Control's "Update everyone now" button sets reload_at. Every open tab blurs, shows
+   "Updating Locker" with a spinning arrow, and reloads into the new version (about 3 seconds in all). */
+let reloadSeen;
+function updShade(){const d=document.createElement('div');d.className='lkupd';d.setAttribute('role','status');d.setAttribute('aria-live','polite');
+  d.innerHTML='<div class="lkc"><svg class="lkr" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><b>Updating Locker</b><small>Back in a moment</small></div>';document.body.append(d);return d}
+function checkReload(s){const r=s&&s.reload_at?Date.parse(s.reload_at)||0:0;if(reloadSeen===undefined){reloadSeen=r;return}if(r<=reloadSeen)return;reloadSeen=r;
+  if(document.querySelector('.lkupd'))return;try{sessionStorage.setItem('lk-upd','1')}catch(_){}
+  if(document.visibilityState==='hidden')return location.reload();
+  document.activeElement?.blur?.();updShade();setTimeout(()=>location.reload(),2200)}
+(()=>{let f;try{f=sessionStorage.getItem('lk-upd');sessionStorage.removeItem('lk-upd')}catch(_){}if(!f)return;
+  const d=updShade();d.classList.add('back');const done=()=>setTimeout(()=>{d.classList.add('out');setTimeout(()=>d.remove(),600)},350);
+  if(document.readyState==='complete')done();else addEventListener('load',done,{once:true})})();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sb&&siteChan)sb.from('locker_settings').select('*').eq('id',1).maybeSingle().then(({data})=>{if(data)applySite(data)},()=>{})});
+function applySite(s){const was=!!site.maintenance_on;site=s||{};checkReload(s);drawSiteBar();maintGate();drawSignupPause();document.body.classList.toggle('lockdown',!!site.lockdown_on);
   if(was&&!site.maintenance_on&&user&&!chatReady)location.reload();idleCheck()}
 async function loadSite(){if(!sb)return;try{const {data}=await sb.from('locker_settings').select('*').eq('id',1).maybeSingle();if(data)applySite(data)}catch(e){}
   if(!siteChan)siteChan=sb.channel('locker-site').on('postgres_changes',{event:'UPDATE',schema:'public',table:'locker_settings'},p=>applySite(p.new)).subscribe()}
