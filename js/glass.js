@@ -107,6 +107,12 @@
     const dt = Math.min(.05, Math.max(.001, (now - last) / 1000)); last = now;
     if (dead) return;
     if (document.hidden) { running = false; return; }
+    const busy = paint(now, dt);
+    /* stay smooth: a device that can't keep up gets the plain nav back */
+    if (busy && dt > 1 / 30 && dt < .05) { if (++slow > 60 && !force) { shutdown(); return; } } else slow = Math.max(0, slow - 1);
+    if (busy) requestAnimationFrame(frame); else running = false;
+  }
+  function paint(now, dt) {
     let busy = now < wakeUntil || T.busy || Lt.busy;
     const t = tone(), nr = ncv.getBoundingClientRect();
     shapes.length = 0;
@@ -152,9 +158,7 @@
       if (!mv) for (const n of navs) if (icoS.get(n) !== 1) { icoS.set(n, 1); n.firstElementChild.style.scale = ''; }
       N.draw(shapes, { K: 7, light, touch: [tch[0] - nr.left, tch[1] - nr.top, tch[2]], touchR: tr, shadow: t === 'd' ? [0, .5] : [0, .16] });
     }
-    /* stay smooth: a device that can't keep up gets the plain nav back */
-    if (busy && dt > 1 / 30 && dt < .05) { if (++slow > 60 && !force) { shutdown(); return; } } else slow = Math.max(0, slow - 1);
-    if (busy) requestAnimationFrame(frame); else running = false;
+    return busy;
   }
 
   function shutdown() {
@@ -185,7 +189,9 @@
   app.addEventListener('transitionrun', e => { if (side.contains(e.target) || e.target === app) wake(700); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(300); });
   new MutationObserver(() => wake(500)).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  const fit = () => { N.resize(2); measure(); wake(400); };
+  /* resizing the canvas wipes it, and this runs after the frame was drawn: draw again right away, so the
+     bar keeps its glass (edges included) the whole time the sidebar grows or shrinks */
+  const fit = () => { N.resize(2); measure(); if (!dead && !document.hidden) paint(performance.now(), .001); wake(400); };
   new ResizeObserver(fit).observe(side);
   addEventListener('resize', fit);
   ncv.addEventListener('webglcontextlost', e => { e.preventDefault(); shutdown(); });

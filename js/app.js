@@ -580,7 +580,7 @@ const dKey=o=>'d:'+[me,o].sort().join(':');
 const isG=k=>k.startsWith('g:');
 const cKey=id=>'c:'+id,isC=k=>k.startsWith('c:');
 const myRooms=()=>[...allFriends().map(dKey),...Object.keys(groups).map(cKey)];
-function closeRoom(){curRoom=null;msgs=[];$('#chat').classList.remove('open');drawChat();drawNoRoom()}
+function closeRoom(){curRoom=null;msgs=[];$('#chat').classList.remove('open','focus');drawChat();drawNoRoom()}
 function drawNoRoom(){$('#chat').classList.add('noroom');$('#cHead').innerHTML='';$('#cMsgs').innerHTML=`<div class="mempty"><b>Pick a chat</b>Choose a friend or group to start talking.</div>`}
 const pr=id=>profiles[id]||{};
 const pname=id=>pr(id).name||'Someone';
@@ -741,7 +741,7 @@ function drawChat(){homeLive();
   else if(grp){const mem=gmembers[grp]||[],n=mem.filter(m=>m.user_id!==me&&online.has(m.user_id)).length;av=grpAv(grp);title=esc(groups[grp].name);sub=`<button class="lnk" id="cGInfo">${mem.length} ${mem.length===1?'member':'members'}${n?' · '+n+' online':''}</button>`}
   else{av=avatar(o);title=esc(pname(o))+staffTag(o);sub=online.has(o)?'Online':'@'+esc(pr(o).username||'')+(pr(o).school?' · '+esc(pr(o).school):'')}
   $('#cHead').innerHTML=`<button class="ib back" id="cBack" aria-label="Back">${ico('left')}</button>${av}<div><b>${title}${isMuted(curRoom.k)?' '+ico('belloff','i hm'):''}</b><small>${sub}</small></div>${isAdmin?`<button class="ib" id="cClear" aria-label="Admin: clear this chat">${ico('shield')}</button>`:''}<button class="ib" id="cWho" aria-label="${g?'Chat options':grp?'Group info':'Friend options'}">${ico('dots')}</button>`;
-  $('#cBack').onclick=()=>$('#chat').classList.remove('open');
+  $('#cBack').onclick=e=>{e.stopPropagation();const c=$('#chat');if(innerWidth>860&&c.classList.contains('focus'))c.classList.remove('focus');else c.classList.remove('open')};
   if($('#cWho'))$('#cWho').onclick=()=>g?yearSheet():grp?groupSheet(grp):personSheet(o);
   if($('#cOnline'))$('#cOnline').onclick=onlineSheet;
   if($('#cGInfo'))$('#cGInfo').onclick=()=>groupSheet(grp);
@@ -1250,6 +1250,9 @@ function applyTheme(animate){const d=themePref==='dark'||(themePref==='system'&&
 function setTheme(p){themePref=p;store.set('locker:theme',p);applyTheme(true)}
 if(darkMQ.addEventListener)darkMQ.addEventListener('change',()=>{if(themePref==='system')applyTheme(true)});
 applyTheme(false);
+/* chat: tap into an open conversation and the friends list slides away (iPad and computers) */
+$('#chat').addEventListener('pointerdown',e=>{const c=$('#chat');if(innerWidth<=860||!curRoom||c.classList.contains('focus')||c.classList.contains('noroom'))return;
+  const cv=e.target.closest('.cv');if(!cv||e.target.closest('#cBack'))return;c.classList.add('focus')});
 /* collapse the sidebar to icons + picture (iPad and computers); remembered on this device */
 {const tog=$('#sideTog'),app=$('#app');
  const lbl=()=>{const m=app.classList.contains('mini');tog.setAttribute('aria-label',m?'Expand sidebar':'Collapse sidebar');tog.setAttribute('aria-expanded',String(!m));tog.title=m?'Expand sidebar':'Collapse sidebar';
