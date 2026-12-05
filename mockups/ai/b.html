@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Locker AI · B · Midnight desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* B · Midnight desk — dark, quiet, built for long revision sessions.
+   The chat is a narrow column; whatever it makes opens beside it like a second monitor. */
+:root{--bg:#09090b;--ink:#f4f4f5;--mut:#8b8b94;--line:#222228;--soft:#16161a;--card:#111114;--acc:#8fb0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+
+.top{height:56px;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line)}
+.lg{display:flex;align-items:center;gap:9px;font-weight:600;letter-spacing:-.02em}
+.lg b{width:24px;height:24px;border:2px solid var(--ink);border-radius:7px;display:grid;place-items:center}.lg b::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.tabs{display:flex;gap:2px;margin-left:18px}
+.tabs a{font-size:14px;color:var(--mut);text-decoration:none;padding:7px 12px;border-radius:9px}
+.tabs a.on{color:var(--ink);background:var(--soft)}
+.top .sp{flex:1}
+.left{font:12px "Geist Mono",monospace;color:var(--mut);display:flex;align-items:center;gap:8px}
+.left i{width:64px;height:4px;border-radius:4px;background:var(--line);overflow:hidden;display:block}.left i::after{content:"";display:block;width:62%;height:100%;background:var(--ink)}
+.av{width:32px;height:32px;border-radius:50%;background:url(../img/av-kenzie.webp) center/cover}
+
+.main{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);height:calc(100vh - 56px);height:calc(100dvh - 56px)}
+.chat{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.thread{flex:1;overflow:auto;padding:24px 20px;display:flex;flex-direction:column;gap:20px}
+.u{align-self:flex-end;max-width:88%;background:var(--soft);border:1px solid var(--line);padding:10px 14px;border-radius:16px;font-size:14.5px}
+.a{font-size:14.5px;color:#d4d4d8}.a p{margin:0 0 10px}
+.a .lab{font:11px "Geist Mono",monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.steps{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.steps li{display:flex;gap:10px;align-items:center;font-size:13.5px;color:var(--mut)}
+.steps li i{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center}
+.steps li.d i{border-color:var(--ink);background:var(--ink)}.steps li.d i::after{content:"";width:6px;height:3px;border:solid #000;border-width:0 0 1.6px 1.6px;transform:rotate(-45deg) translate(1px,-1px)}
+.steps li.d{color:#d4d4d8}
+.art{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);text-align:left}
+.art.on{border-color:#3a3a44;background:var(--soft)}
+.art .ic{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);display:grid;place-items:center;font:600 10px "Geist Mono",monospace;color:var(--mut)}
+.art b{display:block;font-size:14px;font-weight:500}.art small{font-size:12px;color:var(--mut)}
+.art kbd{font:11px "Geist Mono",monospace;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+.comp{margin:0 14px 14px;border:1px solid var(--line);border-radius:16px;background:var(--card);display:flex;align-items:flex-end;gap:6px;padding:8px}
+.comp textarea{flex:1;border:0;outline:0;resize:none;background:none;font:inherit;padding:8px 6px;height:40px;color:var(--ink)}
+.comp textarea::placeholder{color:#5d5d66}
+.ib{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--mut)}
+.ib:hover{background:var(--soft);color:var(--ink)}
+.go{width:36px;height:36px;border-radius:10px;background:var(--ink);color:#000;display:grid;place-items:center}
+
+/* spreadsheet */
+.sheet{display:flex;flex-direction:column;min-height:0;background:var(--bg)}
+.sbar{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}
+.sbar b{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.sbar .k{font:11px "Geist Mono",monospace;color:var(--mut);margin-left:4px}
+.sbar .sp{flex:1}
+.btn{height:34px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:13.5px;display:flex;align-items:center;gap:7px}
+.btn svg{width:16px;height:16px}
+.btn.ink{background:var(--ink);color:#000;border-color:var(--ink);font-weight:500}
+.fx{display:flex;align-items:center;gap:0;border-bottom:1px solid var(--line);font:13px "Geist Mono",monospace;height:36px}
+.fx span{width:64px;text-align:center;color:var(--mut);border-right:1px solid var(--line);height:100%;display:grid;place-items:center}
+.fx em{font-style:normal;color:var(--mut);padding:0 10px;border-right:1px solid var(--line);height:100%;display:grid;place-items:center}
+.fx code{padding:0 12px}
+.grid{flex:1;overflow:auto}
+table{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:100%}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0 12px;height:38px;white-space:nowrap;text-align:left}
+thead th{position:sticky;top:0;background:var(--card);font:500 11.5px "Geist Mono",monospace;color:var(--mut);text-align:center;height:28px;z-index:1}
+tbody th{position:sticky;left:0;background:var(--card);font:11.5px "Geist Mono",monospace;color:var(--mut);text-align:center;width:44px;padding:0}
+tr.h td{font-weight:600;color:var(--ink);background:#0f0f12}
+td.n{text-align:right;font-family:"Geist Mono",monospace}
+td .s{display:inline-flex;align-items:center;gap:7px}
+td .s i{width:8px;height:8px;border-radius:2px;background:var(--c)}
+td.sel{box-shadow:inset 0 0 0 2px var(--acc);background:#11151f}
+tr.t td{font-weight:600;border-top:1px solid #3a3a44}
+.sheets{display:flex;align-items:center;gap:2px;border-top:1px solid var(--line);padding:6px 10px;font-size:13px}
+.sheets button{padding:6px 12px;border-radius:8px;color:var(--mut)}.sheets button.on{background:var(--soft);color:var(--ink)}
+.sheets .r{margin-left:auto;font:12px "Geist Mono",monospace;color:var(--mut)}
+.menu{position:absolute;right:52px;top:110px;width:236px;background:#141418;border:1px solid #2a2a31;border-radius:12px;padding:5px;box-shadow:0 30px 60px -20px #000;z-index:9}
+.menu button{display:flex;justify-content:space-between;align-items:center;width:100%;padding:9px 10px;border-radius:8px;font-size:13.5px}
+.menu button:hover,.menu button.hi{background:var(--soft)}
+.menu kbd{font:11px "Geist Mono",monospace;color:var(--mut)}
+@media(max-width:900px){
+  .tabs,.left{display:none}
+  .main{grid-template-columns:1fr;position:relative}
+  .chat{border:0}
+  .sheet{position:fixed;left:0;right:0;bottom:0;top:96px;border-top:1px solid #2a2a31;border-radius:20px 20px 0 0;overflow:hidden;box-shadow:0 -30px 60px #000;z-index:5}
+  .sbar{flex-wrap:wrap}.sbar .sp{display:none}.btn span{display:none}.btn{padding:0 9px}
+  .menu{right:12px;top:auto;bottom:70px;position:fixed}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="lg"><b></b>Locker</span>
+  <nav class="tabs"><a href="#">Home</a><a href="#">Chat</a><a class="on" href="#">AI</a><a href="#">Games</a></nav>
+  <span class="sp"></span>
+  <span class="left">31 of 50 today <i></i></span>
+  <span class="av"></span>
+</header>
+<div class="main">
+  <section class="chat">
+    <div class="thread">
+      <div class="u">Make me a revision timetable for my prelims. 5 subjects, 3 weeks, I'm free after 4pm and Saturday mornings.</div>
+      <div class="a">
+        <div class="lab">Locker AI</div>
+        <ul class="steps"><li class="d"><i></i>Spread 5 subjects over 15 days</li><li class="d"><i></i>Put harder subjects earlier in the week</li><li class="d"><i></i>Added rest on Sundays</li></ul>
+        <p>Here's a 3 week plan. Maths and Chemistry get the most time because you said they're your weakest. Tick off sessions as you go.</p>
+        <button class="art on"><span class="ic">XLS</span><div><b>Prelim revision timetable</b><small>Spreadsheet · 3 sheets · 42 rows</small></div><kbd>Open</kbd></button>
+      </div>
+      <div class="u">Can you add a total hours column?</div>
+      <div class="a"><div class="lab">Locker AI</div><p>Added in column F. Each week comes to about 11 hours, which is a steady pace for prelims.</p></div>
+    </div>
+    <div class="comp"><button class="ib" aria-label="Attach"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><textarea placeholder="Change it, or ask anything"></textarea><button class="go" aria-label="Send"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div>
+  </section>
+
+  <section class="sheet" aria-label="Spreadsheet">
+    <header class="sbar"><b>Prelim revision timetable</b><span class="k">v3</span><span class="sp"></span>
+      <button class="btn"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button>
+      <button class="btn ink"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span>Export</span></button>
+      <button class="ib" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </header>
+    <div class="fx"><span>F4</span><em>fx</em><code>=SUM(C4:E4)</code></div>
+    <div class="grid">
+      <table>
+        <thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th></tr></thead>
+        <tbody>
+          <tr class="h"><th>1</th><td>Day</td><td>Subject</td><td>4 – 5pm</td><td>5:30 – 6:30pm</td><td>Saturday</td><td>Hours</td><td>Done</td></tr>
+          <tr><th>2</th><td>Mon 6 Jan</td><td><span class="s" style="--c:#8fb0ff"><i></i>Maths</span></td><td>Quadratics</td><td>Past paper Q1–4</td><td>—</td><td class="n">2.0</td><td>✓</td></tr>
+          <tr><th>3</th><td>Tue 7 Jan</td><td><span class="s" style="--c:#e4e4e7"><i></i>Chemistry</span></td><td>Rates of reaction</td><td>Flashcards</td><td>—</td><td class="n">2.0</td><td>✓</td></tr>
+          <tr><th>4</th><td>Wed 8 Jan</td><td><span class="s" style="--c:#a1a1aa"><i></i>English</span></td><td>Macbeth quotes</td><td>Practice essay plan</td><td>—</td><td class="n sel">2.0</td><td></td></tr>
+          <tr><th>5</th><td>Thu 9 Jan</td><td><span class="s" style="--c:#71717a"><i></i>History</span></td><td>Cold War causes</td><td>Timeline</td><td>—</td><td class="n">2.0</td><td></td></tr>
+          <tr><th>6</th><td>Fri 10 Jan</td><td><span class="s" style="--c:#52525b"><i></i>Physics</span></td><td>Forces</td><td>—</td><td>—</td><td class="n">1.0</td><td></td></tr>
+          <tr><th>7</th><td>Sat 11 Jan</td><td><span class="s" style="--c:#8fb0ff"><i></i>Maths</span></td><td>—</td><td>—</td><td>Full past paper</td><td class="n">2.5</td><td></td></tr>
+          <tr><th>8</th><td>Sun 12 Jan</td><td>Rest</td><td>—</td><td>—</td><td>—</td><td class="n">0.0</td><td></td></tr>
+          <tr><th>9</th><td>Mon 13 Jan</td><td><span class="s" style="--c:#e4e4e7"><i></i>Chemistry</span></td><td>Acids and bases</td><td>Past paper Q5–8</td><td>—</td><td class="n">2.0</td><td></td></tr>
+          <tr><th>10</th><td>Tue 14 Jan</td><td><span class="s" style="--c:#8fb0ff"><i></i>Maths</span></td><td>Trigonometry</td><td>Mistakes review</td><td>—</td><td class="n">2.0</td><td></td></tr>
+          <tr><th>11</th><td>Wed 15 Jan</td><td><span class="s" style="--c:#a1a1aa"><i></i>English</span></td><td>Close reading</td><td>Timed answer</td><td>—</td><td class="n">2.0</td><td></td></tr>
+          <tr class="t"><th>12</th><td>Week total</td><td></td><td></td><td></td><td></td><td class="n">11.5</td><td>2 / 7</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="sheets"><button class="on">Week 1</button><button>Week 2</button><button>Week 3</button><span class="r">Sum 11.5 · Avg 1.64</span></div>
+    <div class="menu"><button class="hi">Excel workbook<kbd>.xlsx</kbd></button><button>CSV for Google Sheets<kbd>.csv</kbd></button><button>PDF to print<kbd>.pdf</kbd></button></div>
+  </section>
+</div>
+</body>
+</html>

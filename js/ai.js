@@ -13,6 +13,7 @@ const MODES=[
   {k:'quiz',label:'Quiz me',icon:'target',ph:['Quiz me on the water cycle…','Test me on French verbs…','Quiz me on World War One…']},
   {k:'cards',label:'Flashcards',icon:'cards',ph:['Flashcards for cell biology…','Make cards for key quotes in Macbeth…','Cards for Spanish food words…']},
   {k:'writing',label:'Writing coach',icon:'pen',ph:['Paste a paragraph for feedback…','Help me plan a persuasive essay…','How do I start a story?']},
+  {k:'make',label:'Docs & sheets',icon:'note',ph:['Write a model essay on…','Make a revision timetable spreadsheet…','Write revision notes on…']},
   {k:'explain',label:'Explain simply',icon:'bulb',ph:['Explain photosynthesis simply…','What actually is inflation?','Explain algebra like I’m new to it…']},
 ];
 const modeOf=k=>MODES.find(m=>m.k===k)||MODES[0];
@@ -32,6 +33,7 @@ function sugs(mode){
     quiz:[['Biology',`Quiz me on cells for ${L}`],['History',`Quiz me on the Cold War, ${L} level`],['Maths',`Quiz me on fractions and percentages`],['Geography',`Quiz me on rivers and flooding for ${L}`]],
     cards:[['Chemistry',`Flashcards for the periodic table, ${L}`],['French','Flashcards for common French verbs'],['English',`Key terms for poetry analysis, ${L}`],['Physics',`Flashcards for forces and motion`]],
     writing:[['Essay plan','Help me plan an essay on whether social media is good for teenagers'],['Feedback','I’ll paste a paragraph, tell me how to improve it'],['Story',`Give me ideas for a creative writing opening (${L})`],['PEEL','How do I write a good PEEL paragraph?']],
+    make:[['Essay',`Write a model essay on how ambition destroys Macbeth, ${L} level`],['Spreadsheet','Make a 2 week revision timetable spreadsheet for 5 subjects'],['Notes',`Write one page of revision notes on photosynthesis for ${L}`],['Letter','Write a formal letter to my council asking for a new skate park']],
     explain:[['Science','Explain how vaccines work simply'],['Maths','Explain what an equation actually is'],['Money','Explain how tax works simply'],['Tech','Explain how the internet works']],
   };
   return S[mode]||S.chat;
@@ -83,6 +85,126 @@ function blocks(src){
   return h;
 }
 let widgetSeq=0;
+const F=window.LockerFiles;
+/* ---------- documents and spreadsheets: a card in the chat, the work itself in the side panel ---------- */
+const DL='<svg class="i"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+function artOf(k,src){
+  if(k==='doc'){const t=F.docTitle(src);return {k,src,title:t,key:'doc:'+t.toLowerCase(),sub:`Document · ${F.words(src)} words`}}
+  let d=null;try{d=F.sheetData(JSON.parse(src))}catch(e){}
+  if(!d)return null;
+  const rows=d.sheets.reduce((a,s)=>a+s.rows.length,0);
+  return {k,src,title:d.title,key:'sheet:'+d.title.toLowerCase(),sub:`Spreadsheet · ${d.sheets.length>1?d.sheets.length+' sheets · ':''}${rows} rows`};
+}
+const thumb=k=>k==='doc'?'<span class="ath"><i></i><i></i><i></i><i></i><i></i><i></i></span>':'<span class="ath sh"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+function artChip(p,live){
+  if(p.open&&live){
+    const t=p.lang==='doc'?(p.s.match(/^\s*#\s+(.+)/m)||[])[1]:null,w=p.lang==='doc'?F.words(p.s):0;
+    return `<div class="aart live" data-k="${p.lang}" data-src="${esc(p.s)}">${thumb(p.lang)}<div><b>${esc(t?t.replace(/[*_`]/g,''):p.lang==='doc'?'Writing your document':'Building your spreadsheet')}</b><small class="ashine">${p.lang==='doc'?(w?`Writing… ${w} words`:'Writing…'):'Filling in the cells…'}</small></div></div>`;
+  }
+  const a=artOf(p.lang,p.s);
+  if(!a)return `<div class="aart bad">${thumb(p.lang)}<div><b>That didn’t come out right</b><small>Ask me to try again</small></div></div>`;
+  return `<button type="button" class="aart" data-k="${a.k}" data-key="${esc(a.key)}" data-src="${esc(a.src)}">${thumb(a.k)}<div><b>${esc(a.title)}</b><small>${esc(a.sub)}</small></div><span class="aop">Open</span></button>`;
+}
+const cv={on:false,a:null,live:false,sheet:0,sel:null};
+function cvInit(){
+  const s=document.createElement('section');s.className='aicv';s.id='aiCv';s.setAttribute('aria-label','Document');s.hidden=true;
+  s.innerHTML=`<header class="cvbar"><div class="cvt"><b></b><span class="cvtag"></span></div>
+    <div class="cvver"><button type="button" data-cv="prev" aria-label="Previous version">${ico('left')}</button><span></span><button type="button" data-cv="next" aria-label="Next version">${ico('right')}</button></div>
+    <button type="button" class="cvb" data-cv="copy">${ico('copy')}<span>Copy</span></button>
+    <div class="cvdl"><button type="button" class="cvb ink" data-cv="dl" aria-haspopup="menu" aria-expanded="false">${DL}<span>Download</span></button><div class="cvmenu" role="menu" hidden></div></div>
+    <button type="button" class="ib" data-cv="x" aria-label="Close">${ico('x')}</button></header>
+    <div class="cvfx" hidden><span class="cvref"></span><em>fx</em><code></code></div>
+    <div class="cvbody"></div><footer class="cvfoot"></footer>`;
+  el.ai.append(s);cv.el=s;cv.body=s.querySelector('.cvbody');
+  s.addEventListener('click',onCv);
+  document.addEventListener('click',e=>{if(!e.target.closest('.cvdl'))menu(false)});
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&cv.on&&$('#v-ai.on')){if(!s.querySelector('.cvmenu').hidden)menu(false);else closeArt()}});
+}
+function versions(){return cv.a&&cv.a.key?[...el.aiThread.querySelectorAll('.aart[data-key]')].filter(b=>b.dataset.key===cv.a.key):[]}
+function openArt(a,opts={}){
+  if(!cv.el)cvInit();
+  const same=cv.a&&cv.a.key===a.key&&cv.a.k===a.k;
+  cv.a=a;cv.live=!!opts.live;if(!same){cv.sheet=0;cv.sel=null}
+  if(!cv.on){cv.on=true;cv.el.hidden=false;el.ai.classList.add('cvon');document.documentElement.classList.add('cvopen');cv.body.scrollTop=0;requestAnimationFrame(()=>cv.el.classList.add('in'))}
+  drawArt();
+  el.aiThread.querySelectorAll('.aart.on').forEach(b=>b.classList.remove('on'));
+  if(opts.btn)opts.btn.classList.add('on');
+}
+function closeArt(){
+  if(!cv.on)return;cv.on=false;cv.live=false;cv.el.classList.remove('in');el.ai.classList.remove('cvon');document.documentElement.classList.remove('cvopen');menu(false);
+  el.aiThread.querySelectorAll('.aart.on').forEach(b=>b.classList.remove('on'));
+  if(innerWidth>860||reduce)cv.el.hidden=true;else setTimeout(()=>{if(!cv.on)cv.el.hidden=true},420);
+}
+function drawArt(){
+  const a=cv.a,s=cv.el;if(!a)return;
+  s.classList.toggle('issheet',a.k==='sheet');s.classList.toggle('live',cv.live);s.setAttribute('aria-label',a.k==='doc'?'Document':'Spreadsheet');
+  s.querySelector('.cvt b').textContent=a.title;s.querySelector('.cvtag').textContent=a.k==='doc'?'DOC':'SHEET';
+  const vs=versions(),vi=vs.findIndex(b=>b.dataset.src===a.src),ver=s.querySelector('.cvver');
+  ver.hidden=cv.live||vs.length<2;if(!ver.hidden){ver.querySelector('span').textContent=`v${vi+1} of ${vs.length}`;ver.querySelector('[data-cv="prev"]').disabled=vi<=0;ver.querySelector('[data-cv="next"]').disabled=vi>=vs.length-1}
+  s.querySelectorAll('[data-cv="copy"],[data-cv="dl"]').forEach(b=>b.disabled=cv.live);
+  const fx=s.querySelector('.cvfx'),foot=s.querySelector('.cvfoot');
+  if(a.k==='doc'){
+    fx.hidden=true;
+    cv.body.innerHTML=`<div class="cvpage"><article class="cvpaper">${blocks(a.src)}</article></div>`;
+    const w=F.words(a.src);foot.innerHTML=`<span>${w} words · ${Math.max(1,Math.round(w/220))} min read</span>`;
+    if(cv.live&&cv.stick!==false)cv.body.scrollTop=cv.body.scrollHeight;
+    return;
+  }
+  let d=null;try{d=F.sheetData(JSON.parse(a.src))}catch(e){}
+  if(!d){fx.hidden=true;foot.innerHTML='';cv.body.innerHTML=`<div class="cvwait"><div class="spin"></div><b>Building your spreadsheet…</b></div>`;return}
+  cv.d=d;cv.sheet=Math.min(cv.sheet,d.sheets.length-1);
+  const sh=d.sheets[cv.sheet],ev=F.evaluator(sh.rows),w=Math.max(...sh.rows.map(r=>r.length));
+  const show=(v,c,r)=>{if(typeof v==='string'&&v.startsWith('=')){const o=ev(c,r);return typeof o==='number'?(Number.isFinite(o)?fmt(o):'#ERR'):esc(o)}return esc(v)};
+  cv.body.innerHTML=`<div class="cvgrid"><table><thead><tr><th></th>${Array.from({length:w},(_,c)=>`<th>${F.colName(c)}</th>`).join('')}</tr></thead><tbody>${sh.rows.map((r,ri)=>`<tr${ri===0?' class="h"':''}><th>${ri+1}</th>${Array.from({length:w},(_,c)=>{const v=r[c]??'';return `<td data-c="${c}" data-r="${ri}"${F.isNum(v)||(typeof v==='string'&&v.startsWith('='))?' class="n"':''}>${show(v,c,ri)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`;
+  fx.hidden=false;selCell(cv.sel||[0,0]);
+  foot.innerHTML=(d.sheets.length>1?`<div class="cvtabs">${d.sheets.map((t,i)=>`<button type="button" data-tab="${i}"${i===cv.sheet?' class="on"':''}>${esc(t.name)}</button>`).join('')}</div>`:'')+`<span>${sh.rows.length} rows · ${w} columns</span>`;
+}
+const fmt=n=>Math.abs(n)>=1e6||Number.isInteger(n)?String(n):String(Math.round(n*100)/100);
+function selCell([c,r]){
+  cv.sel=[c,r];const fx=cv.el.querySelector('.cvfx'),sh=cv.d.sheets[cv.sheet],v=(sh.rows[r]||[])[c]??'';
+  fx.querySelector('.cvref').textContent=F.colName(c)+(r+1);fx.querySelector('code').textContent=v;
+  cv.body.querySelectorAll('td.sel').forEach(t=>t.classList.remove('sel'));cv.body.querySelector(`td[data-c="${c}"][data-r="${r}"]`)?.classList.add('sel');
+}
+function menu(open){
+  if(!cv.el)return;const m=cv.el.querySelector('.cvmenu'),b=cv.el.querySelector('[data-cv="dl"]');
+  if(open==null)open=m.hidden;
+  if(open){const doc=cv.a.k==='doc';
+    m.innerHTML=(doc?[['docx','DOCX','Word document','Opens in Word, Pages or Google Docs'],['pdf','PDF','PDF','Ready to print or hand in'],['md','MD','Markdown','Plain text with headings']]
+      :[['xlsx','XLSX','Excel workbook','Opens in Excel, Numbers or Google Sheets'],['csv','CSV','CSV','This sheet as plain values'],['pdf','PDF','PDF','Ready to print']])
+      .map(([k,t,n,s])=>`<button type="button" role="menuitem" data-fmt="${k}"><span class="fi f-${k}">${t}</span><div><b>${n}</b><small>${s}</small></div></button>`).join('');}
+  m.hidden=!open;b.setAttribute('aria-expanded',open)
+}
+function exportArt(fmtK){
+  const a=cv.a,name=F.safeName(a.title);
+  try{
+    if(a.k==='doc'){
+      if(fmtK==='docx')F.save(F.docx(a.src),name+'.docx');
+      else if(fmtK==='md')F.save(new Blob([a.src],{type:'text/markdown'}),name+'.md');
+      else F.printHtml(a.title,blocks(a.src));
+    }else{
+      const d=cv.d;if(!d)return;
+      if(fmtK==='xlsx')F.save(F.xlsx(d),name+'.xlsx');
+      else{const sh=d.sheets[cv.sheet],ev=F.evaluator(sh.rows);
+        if(fmtK==='csv')F.save(new Blob(['\ufeff'+F.csv(sh,ev)],{type:'text/csv'}),F.safeName(d.sheets.length>1?a.title+' - '+sh.name:a.title)+'.csv');
+        else F.printHtml(a.title,`<h1>${esc(a.title)}</h1>`+d.sheets.map(s=>{const e=F.evaluator(s.rows);return (d.sheets.length>1?`<h2>${esc(s.name)}</h2>`:'')+`<table>${s.rows.map((r,ri)=>`<tr>${r.map((v,ci)=>{const o=typeof v==='string'&&v.startsWith('=')?e(ci,ri):v;const t=ri===0?'th':'td';return `<${t}${F.isNum(o)?' class="n"':''}>${esc(typeof o==='number'?fmt(o):o)}</${t}>`}).join('')}</tr>`).join('')}</table>`}).join(''));}
+    }
+    toast(fmtK==='pdf'?'Choose “Save as PDF” to keep a copy':'Downloaded');
+  }catch(e){toast('Couldn’t make that file. Try again.')}
+}
+function onCv(e){
+  const t=e.target;
+  const f=t.closest('[data-fmt]');if(f){menu(false);exportArt(f.dataset.fmt);return}
+  const tab=t.closest('[data-tab]');if(tab){cv.sheet=+tab.dataset.tab;cv.sel=null;drawArt();return}
+  const td=t.closest('td[data-c]');if(td){selCell([+td.dataset.c,+td.dataset.r]);return}
+  const b=t.closest('[data-cv]');if(!b)return;const k=b.dataset.cv;
+  if(k==='x')closeArt();
+  else if(k==='dl')menu();
+  else if(k==='copy'){
+    if(cv.a.k==='doc')copy(F.docText(cv.a.src),b);
+    else if(cv.d){const sh=cv.d.sheets[cv.sheet],ev=F.evaluator(sh.rows);copy(sh.rows.map((r,ri)=>r.map((v,ci)=>{const o=typeof v==='string'&&v.startsWith('=')?ev(ci,ri):v;return typeof o==='number'?fmt(o):String(o).replace(/[\t\n]/g,' ')}).join('\t')).join('\n'),b)}
+  }
+  else if(k==='prev'||k==='next'){const vs=versions(),i=vs.findIndex(x=>x.dataset.src===cv.a.src),n=vs[i+(k==='next'?1:-1)];if(n){openArt(artOf(n.dataset.k,n.dataset.src),{btn:n});n.scrollIntoView({block:'nearest',behavior:reduce?'auto':'smooth'})}}
+}
 // Split a reply into text, code, quiz, cards and follow-up parts. While streaming, an unclosed fence counts as "in progress".
 function parse(src){
   const parts=[];const re=/```([\w-]*)[^\n]*\n([\s\S]*?)(```|$)/g;let last=0,m;
@@ -98,6 +220,7 @@ function render(src,live){
   let h='',next=null;
   for(const p of parse(src)){
     if(p.k==='md'){h+=blocks(p.s);continue}
+    if(p.lang==='doc'||p.lang==='sheet'){h+=artChip(p,live);continue}
     if(['quiz','cards','next'].includes(p.lang)){
       if(p.lang==='next'){if(!p.open)try{const a=JSON.parse(p.s);if(Array.isArray(a))next=a.filter(x=>typeof x==='string').slice(0,3)}catch(e){}continue}
       if(p.open&&live){h+=`<div class="abuild"><div class="orb sm think"><i></i><b></b></div><span class="ashine">${p.lang==='quiz'?'Building your quiz…':'Making your flashcards…'}</span></div>`;continue}
@@ -109,7 +232,7 @@ function render(src,live){
   }
   return {h,next};
 }
-const plain=src=>src.replace(/```next[\s\S]*?(```|$)/g,'').replace(/```(quiz|cards)[\s\S]*?(```|$)/g,'').replace(/```[\w-]*\n?/g,'').replace(/[*_#>`]/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/\n{3,}/g,'\n\n').trim();
+const plain=src=>src.replace(/```next[\s\S]*?(```|$)/g,'').replace(/```doc[^\n]*\n([\s\S]*?)(```|$)/g,(_,d)=>'\n'+F.docText(d)+'\n').replace(/```sheet[\s\S]*?(```|$)/g,'').replace(/```(quiz|cards)[\s\S]*?(```|$)/g,'').replace(/```[\w-]*\n?/g,'').replace(/[*_#>`]/g,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/\n{3,}/g,'\n\n').trim();
 
 /* ---------- streaming text: words blur in ---------- */
 function wrapFresh(el,marks){
@@ -297,8 +420,9 @@ async function onListClick(e){
 }
 
 /* ---------- conversation ---------- */
-function newChat(){if(busy)stop();++loadSeq;cur=null;msgs=[];drawHead();drawList();drawThread()}
-async function openChat(c){
+function openLive(lv){const k=lv.dataset.k,src=lv.dataset.src;openArt({k,src,title:k==='doc'?F.docTitle(src):'New spreadsheet',key:null},{live:true})}
+function newChat(){if(busy)stop();closeArt();++loadSeq;cur=null;msgs=[];drawHead();drawList();drawThread()}
+async function openChat(c){closeArt();
   if(busy)stop();const seq=++loadSeq;cur=c;msgs=[];setMode(c.mode,true);drawHead();drawList();
   el.aiThread.innerHTML='<div class="aihello" style="min-height:40vh"><div class="orb think" style="--s:44px"><i></i><b></b></div></div>';
   const {data,error}=await sb.from('locker_ai_messages').select('id,role,content,image_path,meta').eq('chat_id',c.id).order('id',{ascending:true}).limit(400);
@@ -350,6 +474,8 @@ function toBottom(smooth){const s=el.aiScroll;if(smooth&&!reduce)s.scrollTo({top
 
 async function onThreadClick(e){
   const sg=e.target.closest('[data-sug]');if(sg&&!busy){if(!canSend())return;el.aiText.value=sg.dataset.sug;onType();if(/photo of my homework/i.test(sg.dataset.sug)){el.aiText.value='';onType();el.aiFile.click();return}send();return}
+  const ar=e.target.closest('button.aart');if(ar){const a=artOf(ar.dataset.k,ar.dataset.src);if(a){if(cv.on&&cv.a&&cv.a.src===a.src&&innerWidth>860)closeArt();else openArt(a,{btn:ar})}return}
+  const lv=e.target.closest('.aart.live');if(lv){openLive(lv);return}
   const cc=e.target.closest('[data-copycode]');if(cc){copy(cc.closest('.acode').querySelector('code').textContent,cc);return}
   const z=e.target.closest('[data-zoom]');if(z){window.open(z.src,'_blank','noopener');return}
   const b=e.target.closest('[data-act]');if(!b)return;
@@ -396,7 +522,12 @@ async function stream(payload,resend){
   busy={ctrl};el.ai.classList.add('busy');syncSend();el.ai.classList.add('talking');
   const t0=performance.now(),marks=[];let thought='',lastLen=0,raf=0,gotText=false,saved=false,finished=false;
   const secT=setInterval(()=>{const s=Math.round((performance.now()-t0)/1000);if(s>=2)secs.textContent=` · ${s}s`},500);
-  const paint=()=>{raf=0;const r=render(am.content,true);txt.innerHTML=r.h;const L=txt.textContent.length;if(L>lastLen){marks.push({pos:lastLen,t:performance.now()});lastLen=L}while(marks.length&&performance.now()-marks[0].t>600)marks.shift();if(!reduce)wrapFresh(txt,marks);if(stick)toBottom(false)};
+  let autoOpened=false;
+  const paint=()=>{raf=0;const r=render(am.content,true);txt.innerHTML=r.h;
+    const lv=txt.querySelector('.aart.live');
+    if(lv&&!autoOpened&&(innerWidth>860||!cv.on)){autoOpened=true;if(innerWidth>860)openLive(lv)}
+    else if(lv&&cv.on&&cv.live)openLive(lv);
+    else if(!lv&&cv.on&&cv.live){const d=[...txt.querySelectorAll('button.aart')].pop();if(d)openArt(artOf(d.dataset.k,d.dataset.src))}const L=txt.textContent.length;if(L>lastLen){marks.push({pos:lastLen,t:performance.now()});lastLen=L}while(marks.length&&performance.now()-marks[0].t>600)marks.shift();if(!reduce)wrapFresh(txt,marks);if(stick)toBottom(false)};
   const schedule=()=>{if(!raf)raf=requestAnimationFrame(paint)};
   const fail=(msg,canRetry=true)=>{am.err=msg;am.retry=canRetry;am.saved=saved;am.resend=saved?null:resend};
   try{
@@ -431,6 +562,7 @@ async function stream(payload,resend){
   // swap the live row for the finished one (actions, widgets, follow-ups)
   const tmp=document.createElement('div');tmp.innerHTML=msgHtml(am,idx);const fin=tmp.firstElementChild;fin.style.animation='none';
   row.replaceWith(fin);mountWidgets(fin);syncSend();
+  if(cv.on&&cv.live){const done=[...fin.querySelectorAll('button.aart')].pop();if(done)openArt(artOf(done.dataset.k,done.dataset.src),{btn:done});else closeArt()}
   if(stick)toBottom(true);
   if(status&&status.left===0&&status.daily!=null)drawThread();
 }
@@ -506,7 +638,7 @@ window.LockerAI={
     loadStatus();loadChats();
     if(!matchMedia('(hover:none)').matches)setTimeout(()=>el.aiText.focus({preventScroll:true}),300);
   },
-  leave(){if('speechSynthesis' in window&&speaking){speechSynthesis.cancel();speaking=null}closeDrawer()},
+  leave(){if('speechSynthesis' in window&&speaking){speechSynthesis.cancel();speaking=null}closeDrawer();if(el.ai)closeArt()},
 };
 // app.js may have already opened #ai before this file loaded
 if(document.getElementById('v-ai')?.classList.contains('on'))window.LockerAI.render();
