@@ -1,11 +1,13 @@
 // Locker AI: a study buddy chatbot for UK secondary pupils, powered by Google Gemini.
 // The key is read from the GEMINI_API_KEY secret (Supabase > Edge Functions > Secrets) or, failing that,
-// from the Supabase Vault secret named gemini_api_key. Optional secret AI_MODEL picks the model(s):
-// a comma-separated list, tried in order when one is busy (default gemini-3.5-flash, then gemini-3.5-flash-lite).
+// from the Supabase Vault secret named gemini_api_key. It talks to Gemini through Google's @google/genai SDK.
+// Models: gemini-3.5-flash-lite first. When its quota runs out (a 429) or it's down, Gemma 4 31B takes over;
+// the Gemma name differs between endpoint lists, so both gemma-4-31b-it and gemma-4-31b are tried.
 // The browser never sees the key: it sends the pupil's message here, this function checks who they are,
 // their daily limit and the site switches, reads the conversation from the database (so nobody can
 // forge earlier turns), streams Gemini's reply back and saves it.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+import { ApiError, GoogleGenAI } from "npm:@google/genai@3.7.0";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -15,9 +17,24 @@ const cors = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
-const MODELS = (Deno.env.get("AI_MODEL") || "gemini-3.5-flash,gemini-3.5-flash-lite")
-  .split(",").map((m) => m.trim()).filter(Boolean);
-const GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/";
+const PRIMARY = "gemini-3.5-flash-lite";
+const FALLBACK = ["gemma-4-31b-it", "gemma-4-31b"];
+const isGemma = (m: string) => m.startsWith("gemma");
+// after the primary model says its quota is used up, go straight to Gemma for a while
+// instead of asking it again on every message
+const COOL_MS = 10 * 60_000;
+let primaryCoolUntil = 0;
+let gemmaName = ""; // whichever Gemma name the endpoint accepted last
+let genai: GoogleGenAI | null = null;
+let genaiKey = "";
+function client(key: string) {
+  if (!genai || genaiKey !== key) { genai = new GoogleGenAI({ apiKey: key }); genaiKey = key; }
+  return genai;
+}
+function modelsToTry() {
+  const gemma = gemmaName ? [gemmaName, ...FALLBACK.filter((m) => m !== gemmaName)] : FALLBACK;
+  return Date.now() < primaryCoolUntil ? gemma : [PRIMARY, ...gemma];
+}
 const MODES = ["chat", "homework", "quiz", "cards", "writing", "make", "explain"] as const;
 type Mode = typeof MODES[number];
 const UUID = /^[0-9a-f-]{36}$/;
@@ -315,12 +332,27 @@ Deno.serve(async (req) => {
   const first = String(ctx.profile.name ?? "").split(/\s+/)[0].slice(0, 30);
   const about = `About this pupil: their first name is ${first || "unknown"} and they're in ${year || "secondary school"}.${ageFor(year)} ${NATION[nation]} Today is ${new Date().toLocaleDateString("en-GB", { timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", year: "numeric" })}.\n\n${MODE_PROMPT[mode]}${kindHint}`;
 
-  const request = JSON.stringify({
-    systemInstruction: { parts: [{ text: BASE_PROMPT }, { text: about }] },
-    contents: messages,
-    safetySettings: SAFETY,
-    generationConfig: { maxOutputTokens: 16000, thinkingConfig: { includeThoughts: true } },
-  });
+  // Gemini takes the instructions as a system instruction. Gemma models on this API may not accept one,
+  // so for them the same instructions go at the start of the first user turn.
+  const paramsFor = (model: string, signal: AbortSignal) => {
+    if (!isGemma(model)) {
+      return {
+        model,
+        contents: messages,
+        config: {
+          systemInstruction: { parts: [{ text: BASE_PROMPT }, { text: about }] },
+          safetySettings: SAFETY,
+          maxOutputTokens: 16000,
+          thinkingConfig: { includeThoughts: true },
+          abortSignal: signal,
+        },
+      };
+    }
+    const contents = messages.map((c, i) => i === 0
+      ? { role: c.role, parts: [{ text: `${BASE_PROMPT}\n\n${about}\n\n---\n\n` }, ...c.parts] }
+      : c);
+    return { model, contents, config: { safetySettings: SAFETY, maxOutputTokens: 8192, abortSignal: signal } };
+  };
 
   const enc = new TextEncoder();
   const abort = new AbortController();
@@ -336,12 +368,14 @@ Deno.serve(async (req) => {
       let thinkMs = 0;
       let stop: string | null = null;
       let tin = 0, tout = 0;
-      let model = MODELS[0];
+      let model = PRIMARY;
       try {
-        // open the stream, moving to the next model if one is busy
-        let res: Response | null = null;
-        let detail = "";
-        for (const m of MODELS) {
+        // open the stream, moving to Gemma if the primary model's quota is used up or it's down
+        const ai = client(key!);
+        let stream: AsyncGenerator<any> | null = null;
+        let first: IteratorResult<any> | null = null;
+        let lastErr: any = null;
+        for (const m of modelsToTry()) {
           model = m;
           // give each model 15 seconds to start answering before trying the next one
           const attempt = new AbortController();
@@ -349,59 +383,50 @@ Deno.serve(async (req) => {
           abort.signal.addEventListener("abort", onStop);
           const timer = setTimeout(() => attempt.abort(), 15_000);
           try {
-            res = await fetch(`${GEMINI}${encodeURIComponent(m)}:streamGenerateContent?alt=sse`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-              body: request,
-              signal: attempt.signal,
-            });
-          } catch (e) {
-            if (cancelled) throw e;
-            console.error("locker-ai", m, "no answer in time");
-            res = null;
-            continue;
-          } finally {
+            stream = await ai.models.generateContentStream(paramsFor(m, attempt.signal) as any);
+            first = await stream.next();
             clearTimeout(timer);
+            if (isGemma(m)) gemmaName = m;
+            break;
+          } catch (e: any) {
+            clearTimeout(timer);
+            abort.signal.removeEventListener("abort", onStop);
+            if (cancelled) throw e;
+            stream = null;
+            lastErr = e;
+            const st = e instanceof ApiError ? e.status : (e?.name === "AbortError" ? 504 : 0);
+            console.error("locker-ai", m, st || "error", String(e?.message ?? e).slice(0, 300));
+            if (m === PRIMARY && st === 429) primaryCoolUntil = Date.now() + COOL_MS;
+            if (st && ![429, 500, 503, 504, 404].includes(st)) break;
           }
-          if (res.ok) break;
-          detail = (await res.text()).slice(0, 300);
-          console.error("locker-ai", m, res.status, detail);
-          if (![429, 500, 503, 504, 404].includes(res.status)) break;
         }
-        if (!res || !res.ok) {
-          const st = res?.status ?? 503;
+        if (!stream || !first) {
+          const st = lastErr instanceof ApiError ? lastErr.status : 503;
+          const detail = String(lastErr?.message ?? "");
           throw Object.assign(new Error(detail), { status: st, keyBad: /API key|API_KEY|permission|PERMISSION_DENIED/i.test(detail) });
         }
-        const rd = res.body!.getReader();
-        abort.signal.addEventListener("abort", () => { rd.cancel().catch(() => {}); });
-        const dec = new TextDecoder();
-        let buf = "";
-        for (;;) {
-          const { value, done } = await rd.read();
-          if (done || cancelled) break;
-          buf += dec.decode(value, { stream: true });
-          let n;
-          while ((n = buf.indexOf("\n")) >= 0) {
-            const line = buf.slice(0, n).trim();
-            buf = buf.slice(n + 1);
-            if (!line.startsWith("data:")) continue;
-            let ev: any;
-            try { ev = JSON.parse(line.slice(5)); } catch { continue; }
-            if (ev.promptFeedback?.blockReason) stop = "refusal";
-            const cand = ev.candidates?.[0];
-            for (const p of cand?.content?.parts ?? []) {
-              if (typeof p.text !== "string" || !p.text) continue;
-              if (p.thought) { thought += p.text; send({ t: "think", d: p.text }); }
-              else { if (!thinkMs) thinkMs = Date.now() - startedAt; reply += p.text; send({ t: "text", d: p.text }); }
-            }
-            const fr = cand?.finishReason;
-            if (fr === "MAX_TOKENS") stop = "max_tokens";
-            else if (BLOCKED.includes(fr)) stop = "refusal";
-            else if (fr && !stop) stop = "end_turn";
-            if (ev.usageMetadata) {
-              tin = ev.usageMetadata.promptTokenCount ?? tin;
-              tout = (ev.usageMetadata.candidatesTokenCount ?? 0) + (ev.usageMetadata.thoughtsTokenCount ?? 0) || tout;
-            }
+        const take = (ev: any) => {
+          if (ev.promptFeedback?.blockReason) stop = "refusal";
+          const cand = ev.candidates?.[0];
+          for (const p of cand?.content?.parts ?? []) {
+            if (typeof p.text !== "string" || !p.text) continue;
+            if (p.thought) { thought += p.text; send({ t: "think", d: p.text }); }
+            else { if (!thinkMs) thinkMs = Date.now() - startedAt; reply += p.text; send({ t: "text", d: p.text }); }
+          }
+          const fr = cand?.finishReason;
+          if (fr === "MAX_TOKENS") stop = "max_tokens";
+          else if (BLOCKED.includes(fr)) stop = "refusal";
+          else if (fr && !stop) stop = "end_turn";
+          if (ev.usageMetadata) {
+            tin = ev.usageMetadata.promptTokenCount ?? tin;
+            tout = (ev.usageMetadata.candidatesTokenCount ?? 0) + (ev.usageMetadata.thoughtsTokenCount ?? 0) || tout;
+          }
+        };
+        if (!first.done) take(first.value);
+        if (!first.done) {
+          for await (const ev of { [Symbol.asyncIterator]: () => stream! }) {
+            if (cancelled) break;
+            take(ev);
           }
         }
       } catch (e: any) {
