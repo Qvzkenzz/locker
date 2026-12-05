@@ -1025,16 +1025,9 @@ html.lite .gblur i:nth-child(1),html.lite .gblur i:nth-child(3){display:none}
 }
 @media(min-width:861px) and (prefers-reduced-motion:reduce){#app,.sidetog,.nav,.side .me{transition:none}}
 
-/* ---------- chat: the top of the screen fades from the page colour into the chat, no hard lines ----------
-   (the fade ends on exactly what's under it: the friends list's colour on the left, the chat's on the right) */
+/* ---------- chat: plain tops, no shading and no hard lines ---------- */
 @property --clw{syntax:'<length>';inherits:true;initial-value:320px}
-.chat{--clbg:color-mix(in srgb,var(--soft) 45%,var(--card))}
 .ctop,.cvh{position:relative;z-index:2;border-bottom:0}
-.ctop{background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 0%,transparent)),linear-gradient(90deg,var(--clbg) var(--clw),color-mix(in srgb,var(--clbg) 0%,transparent) var(--clw))}
-@media(max-width:860px){
-  .ctop{background:linear-gradient(var(--bg),var(--clbg))}
-  .chat.open .cvh{background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 0%,transparent))}
-}
 
 /* ---------- chat focus (iPad and computers): tap into a conversation and the friends list slides away ---------- */
 @media(min-width:861px){
@@ -1043,7 +1036,6 @@ html.lite .gblur i:nth-child(1),html.lite .gblur i:nth-child(3){display:none}
   .chat.focus{--clw:0px}
   .chat.focus .cl{opacity:0;pointer-events:none;border-right-color:transparent;transition:opacity .18s,border-color .3s}
   .chat.focus .cvh .back{display:grid;animation:fade .35s var(--e) both}
-  #app.full:not(.bare) .ctop{background:linear-gradient(var(--bg),color-mix(in srgb,var(--bg) 0%,transparent)),linear-gradient(90deg,var(--bg),color-mix(in srgb,var(--bg) 0%,transparent) 40px),linear-gradient(90deg,var(--clbg) var(--clw),color-mix(in srgb,var(--clbg) 0%,transparent) var(--clw))}
 }
 @media(min-width:861px) and (prefers-reduced-motion:reduce){.chat,.chat .cl{transition:none}}
 
