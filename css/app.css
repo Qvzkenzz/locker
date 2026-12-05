@@ -993,3 +993,40 @@ html.lite .gblur i:nth-child(1),html.lite .gblur i:nth-child(3){display:none}
 @keyframes lkin{from{opacity:0}}
 @keyframes lkpop{from{opacity:0;transform:translateY(10px) scale(.92)}}
 @keyframes lkspin{to{transform:rotate(360deg)}}
+
+/* ---------- collapsible sidebar (iPad and computers): icons + your picture ---------- */
+.sidetog{display:none}
+@media(min-width:861px){
+  #app{transition:grid-template-columns .42s var(--e)}
+  #app.mini:not(.bare){grid-template-columns:88px minmax(0,1fr)}
+  .side .logo{min-height:26px;white-space:nowrap;overflow:hidden}
+  .side .logo b{flex:none;transition:opacity .2s}
+  .side .logo span{transition:opacity .25s}
+  .sidetog{display:grid;place-items:center;position:absolute;z-index:3;top:19px;right:14px;width:32px;height:32px;padding:0;border:0;border-radius:10px;background:none;color:var(--mut);transition:background .2s,color .2s,right .42s var(--e),opacity .2s}
+  .sidetog:hover{background:var(--soft);color:var(--ink)}
+  .sidetog:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .sidetog svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .sidetog .ar{transition:transform .42s var(--e);transform-origin:15px 12px}
+  .nav{overflow:hidden;white-space:nowrap;transition:color .25s,padding .42s var(--e)}
+  .nav span{transition:opacity .25s}
+  .side .me{overflow:hidden;transition:padding .42s var(--e),border-radius .42s var(--e)}
+  .side .me>div:not(.av),.side .me .themebtn{transition:opacity .25s}
+  #app.mini .side{padding-left:14px;padding-right:14px}
+  #app.mini .side .logo span,#app.mini .nav span,#app.mini .side .me>div:not(.av),#app.mini .side .me .themebtn{opacity:0;pointer-events:none}
+  #app.mini .nav{padding-left:14px}
+  #app.mini .side .me{padding:5px;height:48px;border-radius:999px}
+  #app.mini .sidetog{right:22px}
+  #app.mini .sidetog .ar{transform:scaleX(-1)}
+  /* collapsed: the logo mark sits where the button is; point at it (or tap it) to open the bar again */
+  #app.mini .sidetog{opacity:0}
+  #app.mini .side:hover .sidetog,#app.mini .sidetog:focus-visible{opacity:1}
+  #app.mini .side:hover .logo b,#app.mini .side:has(.sidetog:focus-visible) .logo b{opacity:0}
+  @media(hover:none){#app.mini .sidetog{opacity:1}#app.mini .side .logo b{opacity:0}}
+}
+@media(min-width:861px) and (prefers-reduced-motion:reduce){#app,.sidetog,.nav,.side .me{transition:none}}
+
+/* ---------- chat tops fade into the page instead of stopping on a hard line ---------- */
+.ctop,.cvh{position:relative;z-index:2;border-bottom-color:transparent}
+.ctop::after,.cvh::after{content:"";position:absolute;left:0;right:0;top:100%;height:22px;pointer-events:none;background:linear-gradient(var(--card),color-mix(in srgb,var(--card) 0%,transparent))}
+[data-theme="dark"] .ctop::after,[data-theme="dark"] .cvh::after{height:28px;background:linear-gradient(var(--bg),color-mix(in srgb,var(--card) 0%,transparent))}
+[data-theme="dark"] .ctop,[data-theme="dark"] .cvh{background:linear-gradient(var(--bg),var(--bg))}

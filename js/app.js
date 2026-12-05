@@ -758,7 +758,7 @@ function drawMsgs(state){
     const f=newDay||prev.by!==m.by||m.at-prev.at>300000,l=!nx||nx.by!==m.by||nx.at-m.at>300000||day(nx.at)!==day(m.at);
     if(newDay)h+=`<div class="day">${day(m.at)===today?'Today':day(m.at)===yday?'Yesterday':new Date(m.at).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})}</div>`;
     const media=m.kind&&m.kind!=='text',blurIt=(m.kind==='image'||m.kind==='video')&&!mine&&curRoom.g&&!friendList().includes(m.by)&&!revealed.has(String(m.id));
-    h+=`<div class="m${mine?' me':''}${f?' f':''}${l?' l':''}${seen.has(m.id)?'':' new'}${m.pend?' pend':''}${media?' media k-'+m.kind:''}" data-mid="${esc(m.id)}">${!mine&&f&&(curRoom.g||curRoom.grp)?`<small><button class="who" data-who="${esc(m.by)}">${esc(pname(m.by))}</button></small>`:''}<div class="mb">${mediaBody(m,blurIt)}${!m.pend?`<button class="qmo" data-mopt="${esc(m.id)}" aria-label="Message options">${ico('dots')}</button>`:''}</div>${l?`<time>${m.pend?'Sending…':new Date(m.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time>`:''}</div>`;prev=m});
+    h+=`<div class="m${mine?' me':''}${f?' f':''}${l?' l':''}${seen.has(m.id)?'':' new'}${m.pend?' pend':''}${media?' media k-'+m.kind:''}" data-mid="${esc(m.id)}">${!mine&&f&&(curRoom.g||curRoom.grp)?`<small><button class="who" data-who="${esc(m.by)}">${esc(pname(m.by))}</button></small>`:''}<div class="mb">${mediaBody(m,blurIt)}${!m.pend?`<button class="mo" data-mopt="${esc(m.id)}" aria-label="Message options">${ico('dots')}</button>`:''}</div>${l?`<time>${m.pend?'Sending…':new Date(m.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time>`:''}</div>`;prev=m});
   const sn=seenText();h+=`<div class="seen${sn?' on':''}" id="cSeen">${esc(sn)}</div>`;
   const keep=box.scrollTop;box.innerHTML=h;msgs.forEach(m=>seen.add(m.id));
   if(near||msgs[msgs.length-1].by===me)box.scrollTop=box.scrollHeight;else box.scrollTop=keep;
@@ -1250,6 +1250,14 @@ function applyTheme(animate){const d=themePref==='dark'||(themePref==='system'&&
 function setTheme(p){themePref=p;store.set('locker:theme',p);applyTheme(true)}
 if(darkMQ.addEventListener)darkMQ.addEventListener('change',()=>{if(themePref==='system')applyTheme(true)});
 applyTheme(false);
+/* collapse the sidebar to icons + picture (iPad and computers); remembered on this device */
+{const tog=$('#sideTog'),app=$('#app');
+ const lbl=()=>{const m=app.classList.contains('mini');tog.setAttribute('aria-label',m?'Expand sidebar':'Collapse sidebar');tog.setAttribute('aria-expanded',String(!m));tog.title=m?'Expand sidebar':'Collapse sidebar';
+   $$('.side .nav').forEach(n=>{if(m)n.title=n.querySelector('span').textContent;else n.removeAttribute('title')})};
+ let mini=false;try{mini=localStorage.getItem('locker-side-mini')==='1'}catch(e){}
+ if(mini){app.style.transition='none';app.classList.add('mini');requestAnimationFrame(()=>requestAnimationFrame(()=>app.style.transition=''))}
+ lbl();
+ tog.onclick=()=>{const m=app.classList.toggle('mini');try{localStorage.setItem('locker-side-mini',m?'1':'0')}catch(e){}lbl();if(window.LGX)LGX.wake(900)};}
 $('#themeQuick').onclick=()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 function themePicker(){return `<h3>Appearance</h3><div class="themes" id="pTheme" role="group" aria-label="Appearance">${[['light','Mono','sun','l'],['dark','Midnight','moon','d'],['system','Auto','','a']].map(([k,n,i,c])=>`<button type="button" data-th="${k}" aria-pressed="${themePref===k}"><span class="tp ${c}"><i></i><i></i></span><span>${i?ico(i):''}${n}</span></button>`).join('')}</div>`}
 
