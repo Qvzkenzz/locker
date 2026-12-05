@@ -323,7 +323,7 @@ function setMode(k,quiet,kd){
 /* rotating placeholders (Aceternity Placeholders and Vanish Input) */
 function cyclePh(now){
   clearInterval(phT);const list=mode==='make'&&KIND[kind]?KIND[kind].ph:modeOf(mode).ph;
-  const show=()=>{const old=el.aiPh.firstElementChild;if(old){old.classList.add('out');setTimeout(()=>old.remove(),380)}
+  const show=()=>{for(const old of el.aiPh.querySelectorAll('span:not(.out)')){old.classList.add('out');setTimeout(()=>old.remove(),500)}
     const s=document.createElement('span');s.textContent=list[phI++%list.length];el.aiPh.append(s)};
   el.aiPh.innerHTML='';show();if(!reduce)phT=setInterval(()=>{if(!document.hidden&&$('#v-ai.on'))show()},3200);
 }

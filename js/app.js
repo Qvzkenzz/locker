@@ -50,7 +50,17 @@ function findSchools(q){q=q.toLowerCase().trim();if(!q)return [];const w=q.split
   return out.map(x=>({x,r:(x.k.startsWith(q)?0:x.k.includes(q)?1:2)+(x.s===1?0:x.s===2?1:3)})).sort((a,b)=>a.r-b.r||a.x.k.localeCompare(b.x.k)).slice(0,8).map(o=>o.x)}
 function combo(inp){const l=inp.nextElementSibling;let res=[],hi=-1;
   const hl=(t,q)=>{const i=t.toLowerCase().indexOf(q.toLowerCase().trim());return i<0||!q.trim()?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.trim().length))+'</mark>'+esc(t.slice(i+q.trim().length))};
-  const open=o=>{l.classList.toggle('on',o);inp.setAttribute('aria-expanded',o)};
+  /* the list fits in what the on-screen keyboard leaves visible: it opens upwards when there's more room
+     above, and is never taller than the space it has */
+  const fit=()=>{if(!l.classList.contains('on'))return;const vv=window.visualViewport,top=vv?vv.offsetTop:0,h=vv?vv.height:innerHeight,r=inp.getBoundingClientRect();
+    const below=top+h-r.bottom-14,above=r.top-top-14,up=below<Math.min(300,l.scrollHeight)&&above>below;
+    l.classList.toggle('up',up);l.style.maxHeight=Math.max(120,Math.min(300,up?above:below))+'px'};
+  const open=o=>{l.classList.toggle('on',o);inp.setAttribute('aria-expanded',o);if(o)fit()};
+  if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}
+  /* on touch screens, bring the box up the screen so the keyboard doesn't cover the results */
+  inp.addEventListener('focus',()=>{if(!matchMedia('(pointer:coarse)').matches)return;setTimeout(()=>{if(document.activeElement!==inp)return;
+    const vv=window.visualViewport,h=vv?vv.height:innerHeight,r=inp.getBoundingClientRect();if(r.top>h*.35){const y=scrollY+r.top-(vv?vv.offsetTop:0)-96;
+      if(window.FX&&FX.lenis)FX.lenis.scrollTo(y,{duration:.5});else scrollTo({top:y,behavior:'smooth'})}setTimeout(fit,450)},350)});
   const draw=()=>{const q=inp.value;res=findSchools(q);hi=res.length?0:-1;
     l.innerHTML=res.length?res.map((x,i)=>`<button type="button" role="option" class="${i===hi?'hi':''}" data-i="${i}"><b>${hl(x.n,q)}</b><small>${esc(x.p)}${x.p?' · ':''}${NATIONS[x.c]}${x.s===0?' · Primary':''}</small></button>`).join(''):(q.trim()?'<p>No school found. Check the spelling.</p>':'');
     open(!!q.trim())};
@@ -1346,6 +1356,9 @@ const arcade=[
  {n:'One More Year',f:'one-more-year',d:'Live a whole life, one year at a time',a:`<svg viewBox="0 0 200 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="62" y="16" width="76" height="66" rx="8"/><path d="M62 34h76M80 10v12M120 10v12"/><path d="M100 72s-16-9-16-20a8 8 0 0 1 16-3 8 8 0 0 1 16 3c0 11-16 20-16 20z" fill="currentColor"/></svg>`},
  {n:'Arcade98 Games',f:'arcade98',d:'Your retro arcade collection',a:`<svg viewBox="0 0 200 96" fill="none" stroke="currentColor" stroke-width="3"><rect x="70" y="12" width="60" height="72" rx="6"/><rect x="80" y="22" width="40" height="28" rx="2"/><circle cx="90" cy="66" r="5"/><circle cx="110" cy="62" r="3" fill="currentColor"/><circle cx="118" cy="70" r="3" fill="currentColor"/></svg>`}
 ];
+/* full-colour thumbnails from js/game-art.js; the line drawings above stay as a fallback */
+const GA=k=>(window.GameArt||{})[k]||'';
+for(const g of [...party,...arcade])g.a=GA(g.f)||g.a;for(const k in arts)arts[k]=GA(k)||arts[k];
 let curParty=null;
 function renderPlay(){const g=curParty;$('#pTitle').textContent=g.n;
   const h=window.__playHash||'';window.__playHash='';if(h||$('#pFrame iframe')?.dataset.f!==g.f){if($('#pFrame').innerHTML)closeGame();$('#pFrame').innerHTML=`<iframe data-f="${g.f}" src="games/${g.f}.html${h?'#'+h:''}" title="${esc(g.n)}" allow="fullscreen; autoplay"></iframe>`}}
