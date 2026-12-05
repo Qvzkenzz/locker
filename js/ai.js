@@ -96,10 +96,18 @@ function artOf(k,src){
   return {k,src,title:d.title,key:'sheet:'+d.title.toLowerCase(),sub:`Spreadsheet · ${d.sheets.length>1?d.sheets.length+' sheets · ':''}${rows} rows`};
 }
 const thumb=k=>k==='doc'?'<span class="ath"><i></i><i></i><i></i><i></i><i></i><i></i></span>':'<span class="ath sh"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+/* the last few words being written, shown on the card while a document or spreadsheet streams in */
+function liveTail(p){
+  let t='';
+  if(p.lang==='doc')t=p.s.replace(/^\s*#\s+.*$/m,'').replace(/^\s*\|?[-:| ]+\|?\s*$/gm,'').replace(/[#*_`>|]+/g,' ').replace(/^\s*[-+]\s+/gm,'').replace(/\s+/g,' ').trim();
+  else{const cells=[...p.s.matchAll(/"((?:[^"\\]|\\.)*)"|(-?\d+(?:\.\d+)?)(?=\s*[,\]])/g)].map(m=>m[1]!=null?m[1]:m[2]).filter(x=>!/^(title|sheets|name|rows)$/.test(x));t=cells.slice(-14).join(' · ')}
+  if(!t)return '';
+  return `<span class="atail"><span>${esc(t.length>160?'…'+t.slice(-160).replace(/^\S*\s/,''):t)}</span></span>`;
+}
 function artChip(p,live){
   if(p.open&&live){
     const t=p.lang==='doc'?(p.s.match(/^\s*#\s+(.+)/m)||[])[1]:null,w=p.lang==='doc'?F.words(p.s):0;
-    return `<div class="aart live" data-k="${p.lang}" data-src="${esc(p.s)}">${thumb(p.lang)}<div><b>${esc(t?t.replace(/[*_`]/g,''):p.lang==='doc'?'Writing your document':'Building your spreadsheet')}</b><small class="ashine">${p.lang==='doc'?(w?`Writing… ${w} words`:'Writing…'):'Filling in the cells…'}</small></div></div>`;
+    return `<div class="aart live" data-k="${p.lang}" data-src="${esc(p.s)}">${thumb(p.lang)}<div><b>${esc(t?t.replace(/[*_`]/g,''):p.lang==='doc'?'Writing your document':'Building your spreadsheet')}</b>${liveTail(p)}<small class="ashine">${p.lang==='doc'?(w?`Writing… ${w} words`:'Writing…'):'Filling in the cells…'}</small></div></div>`;
   }
   const a=artOf(p.lang,p.s);
   if(!a)return `<div class="aart bad">${thumb(p.lang)}<div><b>That didn’t come out right</b><small>Ask me to try again</small></div></div>`;
@@ -642,6 +650,15 @@ async function stream(payload,resend){
   const row=el.aiThread.lastElementChild,txt=row.querySelector('.atext'),thinkEl=row.querySelector('.athink'),secs=row.querySelector('.secs'),tick=row.querySelector('.atick');
   busy={ctrl};el.ai.classList.add('busy');syncSend();el.ai.classList.add('talking');
   const t0=performance.now(),marks=[];let thought='',lastLen=0,raf=0,gotText=false,saved=false,finished=false;
+  /* the reply arrives in bursts; let it out at a steady pace so it reads as if it's being written live.
+     got = everything received, am.content = what's on screen. The backlog drains faster when it's long. */
+  let got='',drip=0,flush=false,drained=null;
+  const tickR=()=>{drip=0;if(!here())return;const back=got.length-am.content.length;
+    if(back<=0){if(drained){drained();drained=null}return}
+    let end=am.content.length+Math.max(flush?8:2,Math.ceil(back/(flush?4:16)));
+    if(end<got.length){const sp=got.slice(end,end+12).search(/\s/);if(sp>=0)end+=sp}
+    am.content=got.slice(0,Math.min(end,got.length));if(raf){cancelAnimationFrame(raf);raf=0}paint();drip=requestAnimationFrame(tickR)};
+  const pump=()=>{if(reduce||document.hidden){am.content=got;schedule();return}if(!drip)drip=requestAnimationFrame(tickR)};
   const secT=setInterval(()=>{const s=Math.round((performance.now()-t0)/1000);if(s>=2)secs.textContent=` · ${s}s`},500);
   let autoOpened=false;
   const paint=()=>{raf=0;const r=render(am.content,true);txt.innerHTML=r.h;
@@ -663,18 +680,23 @@ async function stream(payload,resend){
           if(!here()&&ev.t!=='meta'&&ev.t!=='done')continue;
           if(ev.t==='meta'){if(!here()){if(ev.chat){chats.unshift({...ev.chat,pinned:false,updated_at:new Date().toISOString()});drawList()}}else if(ev.chat){cur={...ev.chat,pinned:false,updated_at:new Date().toISOString()};chats.unshift(cur);drawHead();drawList()}else if(cur){cur.updated_at=new Date().toISOString();chats=[cur,...chats.filter(c=>c.id!==cur.id)];drawList()}if(status&&ev.left!=null){status.left=ev.left;drawUse()}}
           else if(ev.t==='think'){thought+=ev.d;const lines=thought.trim().split('\n').filter(Boolean);tick.textContent=(lines[lines.length-1]||'').slice(-140)}
-          else if(ev.t==='text'){if(!gotText){gotText=true;am.meta.think_ms=performance.now()-t0;thinkEl.remove();row.querySelector('.orb').classList.remove('think')}am.content+=ev.d;schedule()}
-          else if(ev.t==='replace'){am.content=ev.d;schedule()}
+          else if(ev.t==='text'){if(!gotText){gotText=true;am.meta.think_ms=performance.now()-t0;thinkEl.remove();row.querySelector('.orb').classList.remove('think')}got+=ev.d;pump()}
+          else if(ev.t==='replace'){got=am.content=ev.d;schedule()}
           else if(ev.t==='error'){fail(ev.msg)}
           else if(ev.t==='done'){finished=true;if(ev.id)am.id=ev.id;if(ev.stop==='max_tokens')am.meta.cut=true;if(status&&ev.left!=null){status.left=ev.left;drawUse()}}
         }
       }
     }
   }catch(e){
-    if(e.name==='AbortError'){am.meta.stopped=true;if(!am.content.trim())am.content='_Stopped._'}
+    if(e.name==='AbortError'){am.meta.stopped=true;if(got.length>am.content.length)am.content=got;got='';if(!am.content.trim())am.content='_Stopped._'}
     else fail(e.code==='auth'?e.message:'Lost connection to Locker AI. Check your internet and try again.');
   }
-  clearInterval(secT);if(raf)cancelAnimationFrame(raf);
+  clearInterval(secT);
+  /* let the last of the reply finish writing out (quickly) before the message settles */
+  if(got.length>am.content.length&&here()&&!reduce&&!document.hidden){flush=true;
+    await new Promise(r=>{drained=r;pump();setTimeout(r,2500)})}
+  if(drip)cancelAnimationFrame(drip);drip=0;if(got.length>am.content.length)am.content=got;
+  if(raf)cancelAnimationFrame(raf);
   if(!am.err&&!am.content.trim()&&!finished)fail('Locker AI didn’t answer. Try again.');
   if(!am.err&&!am.content.trim())fail('Locker AI didn’t have an answer for that. Try asking another way.');
   if(thought)am.meta.thought=thought;

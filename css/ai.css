@@ -250,7 +250,7 @@
 .aiph span.out{animation:phOut .4s var(--e) both}
 @keyframes phIn{from{opacity:0;transform:translateY(12px);filter:blur(4px)}}
 @keyframes phOut{to{opacity:0;transform:translateY(-12px);filter:blur(4px)}}
-.aifield.typed .aiph{display:none}
+.aifield.typed .aiph,.ai.home .aifield.typed .aiph{display:none}
 .aivan{position:absolute;inset:0 -20px 0 0;width:calc(100% + 20px);height:100%;pointer-events:none}
 .aibtn{display:grid;place-items:center;width:40px;height:40px;flex:none;border:0;border-radius:12px;background:none;color:var(--mut);transition:background .2s,color .2s}
 .aibtn:hover{background:var(--soft);color:var(--ink)}
@@ -551,3 +551,9 @@ button.aart:hover .aop,.aart.on .aop{background:var(--ink);color:var(--bg)}
   .wbfiles{grid-template-columns:1fr 1fr;gap:12px}
 }
 @media(prefers-reduced-motion:reduce){.aiaur i,.orb::before,.orb>i::before,.orb>i::after,.aicomp::before,.aicomp::after,.ashine,.aart.live .ath::after,.aicv.live .cvpaper>:last-child::after,.wbmk,.wbf,.wb .bw{animation:none!important}.aicv{transition:none}}
+/* ---------- live writing on the document card ---------- */
+.aart .atail{display:flex;flex-direction:column;justify-content:flex-end;height:calc(2 * 1.45em);margin:3px 0 2px;overflow:hidden;font-size:13px;line-height:1.45;color:color-mix(in srgb,var(--ink) 72%,transparent)}
+.aart .atail>span{display:block;overflow-wrap:anywhere}
+.aart .atail>span::after{content:"";display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-2px;border-radius:1px;background:var(--ink);animation:tcar 1s steps(1) infinite}
+@keyframes tcar{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.aart .atail>span::after{animation:none}}

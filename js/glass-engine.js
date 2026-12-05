@@ -8,6 +8,8 @@
    - opts.off shifts the background texture (the page's dot lattice scrolls with the page).
    - Glass(cv,n,{alpha:true}) draws only the glass and its shadow on a transparent canvas,
      so a small canvas can sit inside a floating bar (the nav) without covering the page.
+   - Glass(cv,n,{alpha:true,over:true}) draws the glass as a see-through film (tint, rim light, highlights,
+     the moving lens) over real page content, which CSS blurs and bends underneath. No background needed.
    Shape fields: {x,y,w,h,r, layer:0-3, frost:px, mag:>=1, tint:[r,g,b,a], lens:0..1, thick:~1}
 */
 const LG=(()=>{
@@ -16,7 +18,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t;
 
 const FS=N=>`precision highp float;
 #define MAXN ${N}
-uniform sampler2D uBg,uBlur;uniform vec2 uRes,uBgSize,uLight,uShadow,uClip,uOff;uniform float uAlpha;uniform vec3 uTouch,uR;
+uniform sampler2D uBg,uBlur;uniform vec2 uRes,uBgSize,uLight,uShadow,uClip,uOff;uniform float uAlpha,uOver;uniform vec3 uTouch,uR;
 uniform float uDpr,uK,uTouchR;uniform int uN;
 uniform vec4 uS[MAXN];uniform vec4 uP[MAXN];uniform vec4 uT[MAXN];uniform vec4 uE[MAXN];
 float sdBox(vec2 p,vec2 b,float r){r=min(r,min(b.x,b.y));vec2 q=abs(p)-b+r;vec2 m=max(q,0.);
@@ -60,8 +62,35 @@ vec4 glass(vec2 p,float L){
  col*=1.-s*.10*u*u*max(-nl,0.);
  vec2 tv=p-uTouch.xy;col+=uTouch.z*exp(-dot(tv,tv)/(uTouchR*uTouchR))*vec3(.24,.24,.28)*(.55+.45*u)*s;
  return vec4(col,clamp(-d*uDpr+.5,0.,1.)*clamp(s*6.,0.,1.));}
+/* overlay mode: only the glass itself (tint, rim light, highlights), premultiplied,
+   for a canvas that sits over real page content which the browser blurs and bends underneath */
+vec4 film(vec2 p,float L){
+ float d=field(p,L);if(d>.5)return vec4(0.);
+ int a,b;rng(L,a,b);
+ float ws=0.;vec4 P=vec4(0.),T=vec4(0.),E=vec4(0.);
+ for(int i=0;i<MAXN;i++){if(i>=b)break;if(i<a||uE[i].x<.003)continue;
+  vec2 q=p-uS[i].xy;float di=sdBox(q,uS[i].zw,uP[i].x);float w=exp(-max(di,0.)*.15)+1e-6;
+  P+=uP[i]*w;T+=uT[i]*w;E+=uE[i]*w;ws+=w;}
+ P/=ws;T/=ws;E/=ws;float s=E.x;
+ float bev=min(P.x*.9+4.,22.)*max(E.y,.6),u=1.-clamp(-d/bev,0.,1.);
+ vec2 n=vec2(0.);if(u>0.){vec2 e=vec2(1.,0.);n=normalize(vec2(field(p+e,L)-field(p-e,L),field(p+e.yx,L)-field(p-e.yx,L))+1e-6);}
+ float slope=u/sqrt(max(1.-u*u,.04));
+ vec3 N=normalize(vec3(n*min(slope,6.)*.55,1.)),Ld=normalize(vec3(uLight,.75));
+ float nl=dot(n,uLight),rim=1.-smoothstep(0.,1.4,-d);
+ float spec=pow(max(dot(N,Ld),0.),26.);
+ float fres=pow(u,2.4)*.42;
+ float hl=s*clamp(spec*.5+rim*(.16+.55*max(nl,0.)+.2*max(-nl,0.))+fres*(.75-.45*T.a),0.,1.);
+ float dk=s*.07*u*u*max(-nl,0.);
+ vec2 tv=p-uTouch.xy;hl+=uTouch.z*exp(-dot(tv,tv)/(uTouchR*uTouchR))*.22*(.5+.5*u)*s;hl=clamp(hl,0.,1.);
+ vec4 c=vec4(T.rgb*T.a,T.a)*s;
+ c=c*(1.-hl)+vec4(hl);c=vec4(c.rgb*(1.-dk),c.a+dk*(1.-c.a));
+ return c*clamp(-d*uDpr+.5,0.,1.);}
 void main(){
  vec2 p=vec2(gl_FragCoord.x,uRes.y*uDpr-gl_FragCoord.y)/uDpr;
+ if(uOver>.5){
+  float sb=field(p-vec2(0.,10.),2.),sh=uShadow.y*(1.-smoothstep(-10.,28.,sb))*smoothstep(-1.,1.5,field(p,2.));
+  vec4 B=film(p,2.),D=film(p,3.),g=D+B*(1.-D.a);
+  gl_FragColor=vec4(g.rgb,g.a+sh*(1.-g.a));return;}
  vec3 col=bgAt(p);
  if(uAlpha>.5){
   float sb=field(p-vec2(0.,9.),2.),sh=uShadow.y*(1.-smoothstep(-8.,24.,sb));
@@ -86,7 +115,7 @@ function Glass(cv,want=48,opt={}){
  gl.useProgram(pr);
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
- const U={};for(const k of['uOff','uAlpha','uBlur','uBg','uRes','uBgSize','uLight','uShadow','uClip','uTouch','uR','uDpr','uK','uTouchR','uN','uS','uP','uT','uE'])U[k]=gl.getUniformLocation(pr,k);
+ const U={};for(const k of['uOff','uAlpha','uOver','uBlur','uBg','uRes','uBgSize','uLight','uShadow','uClip','uTouch','uR','uDpr','uK','uTouchR','uN','uS','uP','uT','uE'])U[k]=gl.getUniformLocation(pr,k);
  const mkTex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
   for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t;};
  const tex=mkTex(),btex=mkTex();
@@ -109,7 +138,7 @@ function Glass(cv,want=48,opt={}){
    gl.viewport(0,0,cv.width,cv.height);gl.uniform1i(U.uBg,0);gl.uniform1i(U.uBlur,1);gl.uniform2f(U.uRes,w,h);gl.uniform2f(U.uBgSize,bw,bh);
    gl.uniform1f(U.uDpr,dpr);gl.uniform1f(U.uK,o.K||8);gl.uniform1i(U.uN,n);gl.uniform3f(U.uR,ends[0],ends[1],ends[2]);
    gl.uniform2fv(U.uLight,o.light||[-.55,-.83]);gl.uniform2fv(U.uShadow,o.shadow||[.18,.22]);gl.uniform2fv(U.uClip,o.clip||[0,1e5]);
-   gl.uniform2fv(U.uOff,o.off||[0,0]);gl.uniform1f(U.uAlpha,A?1:0);gl.uniform3fv(U.uTouch,o.touch||[0,0,0]);gl.uniform1f(U.uTouchR,o.touchR||40);
+   gl.uniform2fv(U.uOff,o.off||[0,0]);gl.uniform1f(U.uAlpha,A?1:0);gl.uniform1f(U.uOver,opt.over?1:0);gl.uniform3fv(U.uTouch,o.touch||[0,0,0]);gl.uniform1f(U.uTouchR,o.touchR||40);
    gl.uniform4fv(U.uS,S);gl.uniform4fv(U.uP,P);gl.uniform4fv(U.uT,T);gl.uniform4fv(U.uE,E);gl.drawArrays(gl.TRIANGLES,0,3);}};
 }
 
