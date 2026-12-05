@@ -263,7 +263,7 @@ function go(v){
   if(v!=='games')stopGame();
   $$('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   const btn=$(`.nav[data-v="${v==='play'?'games':v}"]`);$$('.nav').forEach(n=>n.classList.toggle('on',n===btn));
-  $('#app').classList.toggle('full',v==='play'||v==='chat'||v==='ai');if(v!=='ai'&&window.LockerAI)LockerAI.leave();
+  $('#app').classList.toggle('full',v==='play'||v==='chat'||v==='ai');$('#app').classList.toggle('bare',v==='play');if(v!=='ai'&&window.LockerAI)LockerAI.leave();
   if(window.FX&&FX.navPill){$('#navpill').style.top='0';FX.navPill($('#navpill'),btn.offsetTop)}else{$('#navpill').style.transform=`translateY(${btn.offsetTop}px)`;$('#navpill').style.top='0'}
   if(v!=='play'&&$('#pFrame').innerHTML){if(onlineGameActive())showGameBar();else closeGame()}if(v==='play')hideGameBar();
   if(v==='play'&&!curParty)v='games';

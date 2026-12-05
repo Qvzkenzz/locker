@@ -172,7 +172,7 @@ function init(){
   addEventListener('keydown',e=>{if(e.key==='Escape'&&busy&&$('#v-ai.on'))stop()});
   new ResizeObserver(()=>el.ai.style.setProperty('--dockH',el.ai.querySelector('.aidock').offsetHeight+'px')).observe(el.ai.querySelector('.aidock'));
 }
-function closeDrawer(){el.ai.classList.remove('drawer')}
+function closeDrawer(){if(el.ai)el.ai.classList.remove('drawer')}
 function placePill(anim=true){
   const b=el.aiModes.querySelector(`[data-m="${mode}"]`),p=$('#aiPill');if(!b||!p)return;
   if(!anim)p.style.transition='none';p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`;

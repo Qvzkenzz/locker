@@ -165,8 +165,8 @@ main{padding:clamp(20px,3.4vw,48px);max-width:1240px;width:100%}
 
 /* browser (full page) */
 #app.full{height:100vh;height:100dvh;overflow:hidden}
-#app.full{grid-template-columns:1fr}
-#app.full .side{display:none}
+#app.bare{grid-template-columns:1fr}
+#app.bare .side{display:none}
 #app.full main{padding:0;max-width:none}
 #app.full .br{height:100vh;height:100dvh;min-height:0;border:0;border-radius:0}
 .bhome{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 8px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;margin-right:4px;transition:background .2s}
@@ -350,7 +350,7 @@ canvas.gc{width:100%;max-width:440px;aspect-ratio:1;border-radius:16px;border:1p
 @media(max-width:860px){
   #app.full main{padding-bottom:0}
   #app.full .br{height:100dvh}
-  #app.full .side{display:none}
+  #app.bare .side{display:none}
   #auth{grid-template-columns:1fr}
   .hero{gap:28px;padding:22px 20px 8px}
   .hero h1{font-size:clamp(46px,13vw,64px)}
@@ -886,6 +886,20 @@ html.fx .lit::before,html.fx .lit::after{opacity:1}
   .side{box-shadow:0 18px 40px -16px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.5) inset}
 }
 @media(prefers-reduced-motion:reduce){.hero h1 .l2 i{animation:none}}
+
+/* ---------- chat and AI keep the menu (only a running game goes full screen) ---------- */
+#app.full:not(.bare) :is(.ctop,.aitop) .bhome{display:none}
+@media(max-width:860px){
+  /* phones: the pill bar floats over the chat list and under the AI composer, and steps aside inside a conversation */
+  #app.full:has(#v-chat.on .chat.open) .side{display:none}
+  #app.full:not(.bare) .clist2{padding-bottom:96px}
+  #app.full:not(.bare) .aidock{padding-bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px)}
+}
+@media(max-width:860px) and (pointer:coarse){
+  /* while typing, the keyboard needs the room */
+  #app:has(:is(input,textarea,[contenteditable]):focus) .side{display:none}
+  #app.full:not(.bare):has(:is(input,textarea):focus) .aidock{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+}
 
 /* ---------- admin people list: details get the full width, actions sit underneath ---------- */
 #aList .rq{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px 14px}

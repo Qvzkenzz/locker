@@ -1,0 +1,71 @@
+/* Locker · Liquid Glass (js/glass.js).
+   Everything here only applies while the WebGL glass is running (html.lg-on). Without it the app keeps its
+   normal look. Glass is white in Mono (light) and black in Midnight (dark); the page behind it is a quiet
+   dot lattice so there's something for the glass to bend. */
+:root{--lgdot:#d6d6dc}
+:root[data-theme="dark"]{--lgdot:#27272e}
+
+/* ---------- canvases ---------- */
+.lgw,.lgn{display:none}
+html.lg-on .lgw{display:block;position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:strict}
+html.lg-on .lgc{position:absolute;left:0;top:0;width:100%;display:block;will-change:transform}
+html.lg-on .lgn{display:block;position:absolute;z-index:-1;pointer-events:none;top:-12px;left:-12px;width:calc(100% + 28px);height:calc(100% + 24px)}
+@media(max-width:860px){html.lg-on .lgn{top:-16px;left:-16px;width:calc(100% + 32px);height:calc(100% + 44px)}}
+
+/* ---------- the page ---------- */
+html.lg-on #app{position:relative;background:radial-gradient(circle at 10px 10px,var(--lgdot) 1.25px,transparent 1.75px) 0 0/20px 20px,var(--bg)}
+html.lg-on #app main{position:relative;z-index:1}
+html.lg-on #app .gblur{z-index:40}
+
+/* ---------- nav: glass bar with a sliding ink lens ---------- */
+html.lg-on .side{isolation:isolate;background:transparent;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(min-width:861px){html.lg-on .side{z-index:2}}
+html.lg-on .navpill{opacity:0}
+html.lg-on .side .me{background:transparent;border-color:transparent}
+html.lg-on .nav.on{background:transparent}
+html.lg-on .nav{transition:color .3s var(--e),padding .35s var(--e)}
+
+/* ---------- anything drawn as glass drops its flat fill ---------- */
+html.lg-on [data-g]:not(.lg-miss){background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+html.lg-on [data-g]:not(.aicomp)::before,html.lg-on [data-g]:not(.aicomp)::after{display:none!important}
+html.lg-on .lg-miss{background:color-mix(in srgb,var(--card) 78%,transparent)!important;border-color:color-mix(in srgb,var(--ink) 8%,transparent)!important;-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5)}
+html.lg-on [data-g="ink"]:not(.lg-miss),html.lg-on [data-g="ink"].lg-miss{color:var(--bg)}
+html.lg-on [data-g="ink"].lg-miss{background:var(--ink)!important}
+/* pieces that sit inside glass become see-through too */
+html.lg-on :is(.hmg,.gcard) .art{background:radial-gradient(color-mix(in srgb,var(--ink) 10%,transparent) 1px,transparent 1.4px) 0 0/14px 14px,color-mix(in srgb,var(--ink) 4%,transparent)}
+html.lg-on .hmun .ic{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+html.lg-on .hmun.on .ic{background:var(--hac)}
+html.lg-on .hmun .ic i{border-color:transparent}
+html.lg-on .tile .ic{border-color:color-mix(in srgb,var(--ink) 12%,transparent)}
+html.lg-on .hmyr{border-color:color-mix(in srgb,var(--ink) 20%,transparent)}
+html.lg-on :is(.panel,.pcard) .inp{background:color-mix(in srgb,var(--card) 55%,transparent)}
+html.lg-on .stat{border-color:color-mix(in srgb,var(--ink) 10%,transparent)}
+
+/* ---------- chat: floating glass pieces ---------- */
+html.lg-on .chat{background:transparent;border-color:transparent;gap:10px;padding:10px;padding-top:max(10px,env(safe-area-inset-top))}
+html.lg-on .ctop,html.lg-on .cvh{border-bottom:0;border-radius:22px}
+html.lg-on .cl{border-right:0;border-radius:24px;overflow:hidden}
+html.lg-on .cin,html.lg-on .rec{border-top:0;gap:10px;padding-left:2px;padding-right:2px}
+html.lg-on .ctabs{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+html.lg-on .ci:hover,html.lg-on .aihi:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+html.lg-on .m:not(.me) p,html.lg-on .m:not(.me) .mvoice,html.lg-on .typing span{background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+html.lg-on #cText:focus{outline:2px solid color-mix(in srgb,var(--brand) 50%,transparent);outline-offset:1px}
+html.lg-on .cstate{background:transparent}
+@media(min-width:861px){html.lg-on #app.full .chat{padding:12px 12px 12px 12px;gap:12px}}
+@media(max-width:860px){html.lg-on .cl{background:transparent}html.lg-on .chat.open{padding-top:max(10px,env(safe-area-inset-top))}}
+
+/* ---------- AI ---------- */
+html.lg-on .ai{background:transparent}
+html.lg-on .aimain::after,html.lg-on .aidock::before{display:none}
+html.lg-on .aiscroll{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
+html.lg-on .aisrch,html.lg-on .aiuse{background:color-mix(in srgb,var(--ink) 5%,transparent);border-color:color-mix(in srgb,var(--ink) 8%,transparent)}
+html.lg-on .aihi.on{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+@media(min-width:861px){html.lg-on .aih{margin:12px 0 12px 12px;border-right:0;border-radius:24px}}
+
+/* ---------- things that float over content stay CSS glass (WebGL can't see the page behind them) ---------- */
+html.lg-on :is(.dlg>div,.gbar,.sbar,.clist,.gate>div){background:color-mix(in srgb,var(--card) 76%,transparent);-webkit-backdrop-filter:blur(28px) saturate(1.6);backdrop-filter:blur(28px) saturate(1.6);border-color:color-mix(in srgb,var(--ink) 9%,transparent)}
+html.lg-on .clist button.hi{background:var(--ink);color:var(--bg)}
+
+@media(prefers-reduced-transparency:reduce){
+  html.lg-on :is(.dlg>div,.gbar,.sbar,.clist,.gate>div){background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+}

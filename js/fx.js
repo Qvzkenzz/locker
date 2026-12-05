@@ -244,7 +244,7 @@ if(fine&&!reduce){
       const inside=Math.abs(dx)<r.width/2+pad&&Math.abs(dy)<r.height/2+pad,m=magOf(el);
       if(inside){m.on=true;const k=el.offsetWidth>120?.12:.3;m.x(dx*k);m.y(dy*k)}else if(m.on){m.on=false;m.x(0);m.y(0)}});
     // tilt: the hovered game card leans toward the pointer
-    const c=e.target.closest&&e.target.closest(TILT);
+    const c=!document.documentElement.classList.contains('lg-on')&&e.target.closest&&e.target.closest(TILT);
     if(tilted&&tilted!==c){G.to(tilted,{rotationX:0,rotationY:0,y:0,duration:.8,ease:'expo.out'});tilted=null}
     if(c){const r=c.getBoundingClientRect(),nx=(e.clientX-r.left)/r.width-.5,ny=(e.clientY-r.top)/r.height-.5;tilted=c;
       G.to(c,{rotationY:nx*9,rotationX:-ny*9,y:-6,transformPerspective:900,duration:.6,ease:'power3.out',overwrite:'auto'})}
