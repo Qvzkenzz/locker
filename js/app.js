@@ -1859,7 +1859,8 @@ const ukDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'
 const ukLeft=()=>{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(new Date()),g=t=>+((p.find(x=>x.type===t)||{}).value||0);return Math.max(60,86400-(g('hour')*3600+g('minute')*60+g('second')))};
 const dlLeft=()=>{const s=ukLeft(),h=s/3600|0,m=Math.floor(s%3600/60);return h?`${h}h ${m}m`:`${Math.max(1,m)}m`};
 const dlClock=ms=>{const s=Math.max(0,Math.floor((ms||0)/1000));return `${s/60|0}:${String(s%60).padStart(2,'0')}`};
-const dlToday=()=>DL.st&&DL.st.day===ukDay();
+// today's safe: the server decides what day it is, so a just-loaded state counts even if this device's clock is wrong
+const dlToday=()=>!!DL.st&&(DL.st.day===ukDay()||Date.now()-DL.at<60000);
 async function dlLoad(start){const {data,error}=await sb.rpc('locker_daily_state',{start:!!start});if(error)throw error;DL.st=data;DL.at=Date.now();return data}
 const SAFE_ART=open=>`<svg class="dlsvg" viewBox="0 0 120 100" aria-hidden="true"><rect x="16" y="6" width="88" height="82" rx="15" fill="#34405a" stroke="#17171a" stroke-width="4"/>${open
   ?`<rect x="26" y="16" width="68" height="62" rx="9" fill="#ffcf33" stroke="#17171a" stroke-width="3"/><circle cx="52" cy="58" r="8" fill="#ffe680" stroke="#17171a" stroke-width="3"/><circle cx="68" cy="54" r="8" fill="#ffe680" stroke="#17171a" stroke-width="3"/><circle cx="60" cy="44" r="8" fill="#ffe680" stroke="#17171a" stroke-width="3"/><path d="M26 16 4 24v46l22 8z" fill="#55688f" stroke="#17171a" stroke-width="3" stroke-linejoin="round"/>`
