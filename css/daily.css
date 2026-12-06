@@ -179,7 +179,11 @@
 
 /* ---------- the real 3D safe (js/safe3d.js); the flat one above is the fallback ---------- */
 .d3{display:none}
-.is3d .d3{display:block;position:relative;width:min(100%,440px);aspect-ratio:1/1.06;margin:-6px auto 0;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;animation:d3in .5s ease both}
+.is3d .d3{display:block;position:relative;width:100%;aspect-ratio:1/.92;margin:0 auto;border-radius:16px;overflow:hidden;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;animation:d3in .5s ease both}
 .is3d .dsafe{display:none}
+/* the 3D safe sits in a dark studio, in both themes */
+.qg[data-q=daily] .qstage.is3d,[data-theme="dark"] .qg[data-q=daily] .qstage.is3d{background:radial-gradient(110% 85% at 42% 28%,#4a4d52 0%,#26282c 48%,#111214 100%);padding:0;overflow:hidden}
+.qstage.is3d::before{display:none}
+.qstage.is3d .d3{border-radius:inherit}
 .d3cv{display:block;width:100%;height:100%}
 @keyframes d3in{from{opacity:0}}

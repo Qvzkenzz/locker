@@ -1908,18 +1908,24 @@ function dailyGame(el){
     <div class="dpanel"><div class="dph"><b>Notes</b><small>Tap to cross a number out, again to star it</small></div><div class="dnotes" id="dNotes"></div></div>
     <div class="dpanel"><div class="dph"><b>Today’s best</b><div class="qseg" id="dSeg"><button class="on" data-s="school" type="button">School</button><button data-s="year" type="button">${esc(user.year)}</button></div></div><ol class="dboard" id="dBoard"></ol></div>`);
   const st=el.querySelector('.qstage'),fx=st.querySelector('.qfx'),door=$('#dDoor'),safe=$('#dSafe'),wheels=[...el.querySelectorAll('.dwheel')];
-  const wv=[1,2,3,4],snapT=[0,0,0,0];let s=dlToday()?DL.st:null,busy=false,cur=0,scope='school',tk=0,alive=true,S3=null;
+  const wv=[1,2,3,4],snapT=[0,0,0,0];let s=dlToday()?DL.st:null,busy=false,cur=0,scope='school',tk=0,alive=true,S3=null,entry='';
   /* the real 3D safe (js/safe3d.js, three.js); the flat safe stays if a device can't draw it */
-  const sync3=()=>{if(!S3)return;S3.setDigits(wv);const l=s&&s.guesses[s.guesses.length-1];S3.lamps(l&&l.m,false);if(s&&s.solved)S3.open(true)};
-  if(!/[?&]safe3d=0/.test(location.search))import(new URL('js/safe3d.js?v=1',document.baseURI).href).then(mod=>{if(!alive)return;S3=mod.mountSafe($('#d3'),{onWheel:(i,d)=>turn(i,d),onHandle:()=>tryCode()});if(!S3)return;st.classList.add('is3d');sync3();
+  const sync3=()=>{if(!S3||!s)return;S3.setState({last:s.guesses[s.guesses.length-1]||null,solved:s.solved,done:s.done,code:s.code})};
+  if(!/[?&]safe3d=0/.test(location.search))import(new URL('js/safe3d.js?v=2',document.baseURI).href).then(mod=>{if(!alive)return;S3=mod.mountSafe($('#d3'),{onKey:k=>pad(k),onHandle:()=>tryCode()});if(!S3)return;st.classList.add('is3d');sync3();
     if(s&&$('#dTip'))$('#dTip').textContent=tipText()}).catch(e=>console.warn('3D safe off:',e&&e.message));
-  const tipText=()=>`Tap a number to turn it up one. ${S3?'Hold it to go back one, and tap the handle to try.':'Swipe down on it to go back.'}${s&&s.repeats?' Numbers can repeat.':' The code never repeats a number.'}`;
+  const tipText=()=>`${S3?'Type the code on the keypad, then press # or turn the handle. * rubs out a number.':'Tap a number to turn it up one. Swipe down on it to go back.'}${s&&s.repeats?' Numbers can repeat.':' The code never repeats a number.'}`;
+  /* the 3D safe's keypad: 0-9 type, * rubs out, # tries */
+  function pad(k){if(busy||!s||s.done)return;
+    if(k==='#')return tryCode();
+    if(k==='*'){if(!entry)return;entry=entry.slice(0,-1);S3.setEntry(entry);buzz(5);return}
+    if(entry.length>=4){S3.flash('4 DIGITS');buzz([10,30,10]);return}
+    entry+=k;S3.setEntry(entry);buzz(6)}
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
 
   /* dials: a strip 0-9 plus a second 0, so 9 -> 0 keeps rolling the same way, then snaps back */
   function snapNow(i){if(snapT[i]){clearTimeout(snapT[i]);snapT[i]=0;const sp=wheels[i].firstElementChild;sp.style.transition='none';sp.style.setProperty('--i',wv[i]);void sp.offsetWidth;sp.style.transition=''}}
-  function paint(i,dir){snapNow(i);const sp=wheels[i].firstElementChild,v=wv[i];if(S3)S3.setDigit(i,v,dir);
+  function paint(i,dir){snapNow(i);const sp=wheels[i].firstElementChild,v=wv[i];
     if(dir===1&&v===0){sp.style.setProperty('--i',10);snapT[i]=setTimeout(()=>snapNow(i),280)}
     else if(dir===-1&&v===9){sp.style.transition='none';sp.style.setProperty('--i',10);void sp.offsetWidth;sp.style.transition='';sp.style.setProperty('--i',9)}
     else sp.style.setProperty('--i',v);
@@ -1938,7 +1944,7 @@ function dailyGame(el){
 
   /* lamps, tries, notes, result */
   const MW={g:'right number, right spot',a:'in the code, wrong spot','':'not in the code'};
-  function lamps(m,anim){if(S3)S3.lamps(m,anim);const L=[...$('#dLamps').children];
+  function lamps(m,anim){const L=[...$('#dLamps').children];
     if(!anim){L.forEach((l,k)=>l.className=m?m[k]||'':'');return Promise.resolve()}
     L.forEach(l=>l.className='');return (async()=>{for(let k=0;k<4;k++){await wait(170);const c=m[k];L[k].className=c?c+' on':'off'}})()}
   function log(newest){const n=s.guesses.length;
@@ -1977,27 +1983,31 @@ function dailyGame(el){
 
   async function tryCode(){if(busy||!s||s.done)return;
     for(let i=0;i<4;i++)snapNow(i);
-    const g=wv.join('');
-    if(s.guesses.some(x=>x.g===g)){qShake(door);toast('You’ve already tried that code');return}
-    busy=true;cur=0;safe.classList.add('trying');if(S3)S3.spin();buzz(12);const t0=performance.now(),day=s.day;
+    const g=S3?entry:wv.join('');
+    if(S3&&g.length<4){S3.flash(g?'4 DIGITS':'TYPE CODE');buzz([10,30,10]);return}
+    if(s.guesses.some(x=>x.g===g)){if(S3)S3.flash('TRIED');else qShake(door);toast('You’ve already tried that code');return}
+    busy=true;cur=0;safe.classList.add('trying');if(S3)S3.submit();buzz(12);const t0=performance.now(),day=s.day;
     let res;try{const {data,error}=await sb.rpc('locker_daily_guess',{g});if(error)throw error;res=data}
-    catch(e){busy=false;safe.classList.remove('trying');return toast('That didn’t go through. Check your connection and try again.')}
-    await wait(Math.max(0,700-(performance.now()-t0)));if(!alive)return;
+    catch(e){busy=false;safe.classList.remove('trying');if(S3)S3.cancel();return toast('That didn’t go through. Check your connection and try again.')}
+    if(!S3)await wait(Math.max(0,700-(performance.now()-t0)));if(!alive)return;
     safe.classList.remove('trying');DL.st=s=res;DL.at=Date.now();
     const last=s.guesses[s.guesses.length-1];
-    if(s.day!==day||!last||last.g!==g){busy=false;render();return}
-    await lamps(last.m,true);if(!alive)return;
+    if(s.day!==day||!last||last.g!==g){busy=false;entry='';render();return}
+    if(S3){entry='';setAll(g,false);await S3.result({g,m:last.m,solved:s.solved,lost:s.done&&!s.solved,code:s.code});if(!alive)return;lamps(last.m,false)}
+    else await lamps(last.m,true);if(!alive)return;
     stats();log(true);
-    if(s.solved){safe.classList.add('open');if(S3)S3.open(false);buzz([20,40,60]);await wait(380);if(!alive)return;qConfetti(fx,110);
+    if(s.solved){safe.classList.add('open');buzz([20,40,60]);await wait(380);if(!alive)return;qConfetti(fx,110);
       const [x,y]=qAt(fx,S3?$('#d3'):door);qBurst(fx,x,y,['#ffcf33','#ffe680','#ff9f43'],22,120);result();board(scope);$('#dGo').disabled=true;$('#dTip').hidden=true;wheels.forEach(w=>w.disabled=true);$('#dHandle').disabled=true}
-    else if(s.done){safe.classList.add('lost');qShake(door);if(S3)S3.lost();buzz([40,60,40]);await wait(500);if(!alive)return;setAll(s.code,true);result();$('#dGo').disabled=true;$('#dTip').hidden=true;wheels.forEach(w=>w.disabled=true);$('#dHandle').disabled=true}
-    else{qShake(door);if(S3)S3.shake();const [x,y]=qAt(fx,S3?$('#d3'):$('#dLamps'));if(last.m.some(Boolean))qBurst(fx,x,y,['#22c55e','#ffb020'],8,50)}
+    else if(s.done){safe.classList.add('lost');if(!S3)qShake(door);buzz([40,60,40]);await wait(500);if(!alive)return;setAll(s.code,true);result();$('#dGo').disabled=true;$('#dTip').hidden=true;wheels.forEach(w=>w.disabled=true);$('#dHandle').disabled=true}
+    else{if(!S3)qShake(door);const [x,y]=qAt(fx,S3?$('#d3'):$('#dLamps'));if(last.m.some(Boolean))qBurst(fx,x,y,['#22c55e','#ffb020'],8,50)}
     busy=false;$$('[data-dlcard]').forEach(dlCard)}
   $('#dGo').onclick=tryCode;$('#dHandle').onclick=tryCode;
 
   const kd=e=>{if(!alive||e.target.closest('input,textarea,[contenteditable]'))return;
-    if(/^[0-9]$/.test(e.key)){if(busy||!s||s.done)return;const n=+e.key;if(n!==wv[cur]){wv[cur]=n;paint(cur,1);wheels[cur].classList.remove('tick');void wheels[cur].offsetWidth;wheels[cur].classList.add('tick')}cur=(cur+1)%4;e.preventDefault()}
-    else if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();tryCode()}
+    if(S3&&/^[0-9]$/.test(e.key)){e.preventDefault();if(busy||!s||s.done)return;S3.press(e.key);pad(e.key)}
+    else if(S3&&e.key==='Backspace'){e.preventDefault();if(busy||!s||s.done)return;S3.press('*');pad('*')}
+    else if(/^[0-9]$/.test(e.key)){if(busy||!s||s.done)return;const n=+e.key;if(n!==wv[cur]){wv[cur]=n;paint(cur,1);wheels[cur].classList.remove('tick');void wheels[cur].offsetWidth;wheels[cur].classList.add('tick')}cur=(cur+1)%4;e.preventDefault()}
+    else if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();if(S3&&!busy&&s&&!s.done)S3.press('#');tryCode()}
     else if(e.key==='Backspace'){cur=(cur+3)%4;e.preventDefault()}};
   document.addEventListener('keydown',kd);
   tk=setInterval(()=>{if(s&&!s.done)clock()},500);
