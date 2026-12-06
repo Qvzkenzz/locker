@@ -78,8 +78,42 @@ const CFG=window.LOCKER_CONFIG||{};
 const sb=window.supabase&&CFG.url?window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'locker-auth'},realtime:{params:{eventsPerSecond:20}}}):null;
 const emailFor=u=>`${u}@users.locker.invalid`;
 let user=null,data=null,me=null,isAdmin=false,isBanned=false;
-const saveData=()=>store.set('locker:data:'+me,data);
+const saveData=()=>{store.set('locker:data:'+me,data);if(gsReady)clearTimeout(saveData.t),saveData.t=setTimeout(gsPush,1500)};
 const blank=()=>({best:{}});
+/* ---------- game saves follow your account ----------
+   Games save in this browser as usual. Locker copies those saves to the signed-in account
+   (locker_game_saves) and puts them back on any device you log in on. The games themselves don't change. */
+const GSYNC=['DoughEmpire_save','blast_block_v1','flip-out-save-v1','wingbeat.best','wingbeat.settings','omy_save','omy_ach','omy_careers','omy_graves','omy_ribbons','omy_mute'];
+const LOWER_BEST=['memory','react'];   // quick games where a smaller score is better
+let gsMeta={},gsReady=false,gsP=null,gsBusy=false,gsPlayOK=false;   // gsPlayOK: let games open even if the account's saves are slow to arrive
+const gsKeys=()=>[...GSYNC,'quick'];
+const gsLocal=k=>k==='quick'?'locker:data:'+me:k;
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+function mergeBest(a,b){const o={...(a||{})};for(const k in b||{}){const v=b[k];if(typeof v!=='number')continue;
+  o[k]=typeof o[k]!=='number'?v:LOWER_BEST.includes(k)?Math.min(o[k],v):Math.max(o[k],v)}return o}
+function gsPull(){if(gsP)return gsP;gsP=(async()=>{
+  if(!sb||!me){gsReady=true;return}
+  gsMeta=store.get('locker:gsync:'+me,{});const owner=lsGet('locker:gsync-owner');
+  // the shared game slots hold someone else's progress: clear them before this person plays
+  if(owner&&owner!==me)GSYNC.forEach(k=>lsSet(k,null));
+  const {data:rows,error}=await sb.from('locker_game_saves').select('game,data');
+  if(error){gsP=null;return}   // offline: keep playing locally, try again later
+  const server={};(rows||[]).forEach(r=>server[r.game]=r.data);
+  for(const k of gsKeys()){if(!(k in server))continue;const lk=gsLocal(k),local=lsGet(lk);
+    if(k==='quick'){let a={},b={};try{a=JSON.parse(local||'{}')||{}}catch(e){}try{b=JSON.parse(server[k])||{}}catch(e){}
+      data=Object.assign(blank(),a,{best:mergeBest(a.best,b.best)});saveData();gsMeta[k]=server[k];continue}
+    const unsynced=local!=null&&gsMeta[k]!==undefined&&local!==gsMeta[k]&&owner===me;
+    if(unsynced)continue;            // played here since the last upload: keep it, it goes up next
+    if(local!==server[k])lsSet(lk,server[k]);gsMeta[k]=server[k]}
+  lsSet('locker:gsync-owner',me);store.set('locker:gsync:'+me,gsMeta);gsReady=true;gsPush()})();return gsP}
+async function gsPush(){if(!gsReady||gsBusy||!sb||!me)return;gsBusy=true;
+  try{const rows=[];for(const k of gsKeys()){const v=lsGet(gsLocal(k));if(v==null||v===gsMeta[k]||v.length>262144)continue;rows.push({game:k,data:v})}
+    if(rows.length){const {error}=await sb.from('locker_game_saves').upsert(rows,{onConflict:'user_id,game'});
+      if(!error){rows.forEach(r=>gsMeta[r.game]=r.data);store.set('locker:gsync:'+me,gsMeta)}}}
+  catch(e){}finally{gsBusy=false}}
+setInterval(()=>{if(!me)return;if(gsReady)gsPush();else gsPull()},20000);   // uploads only once the account's saves have been fetched
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&me)gsPush()});
 function deviceId(){let d=store.get('locker:device',null);if(!d||!/^[A-Za-z0-9-]{16,64}$/.test(d)){d=(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));store.set('locker:device',d)}return d}
 let checkinT=0;
 async function checkin(extra){try{const {data:{session}}=await sb.auth.getSession();if(session)await callAccount({action:'checkin',deviceId:deviceId(),...(extra||{})},session.access_token)}catch(e){}}
@@ -195,6 +229,7 @@ async function loadMe(animate){
   me=p.id;user={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,created:Date.parse(p.created_at),avatar_path:p.avatar_path||null};
   profiles[me]={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,avatar_path:p.avatar_path||null};
   data=Object.assign(blank(),store.get('locker:data:'+me,{}));
+  gsP=null;gsReady=false;gsPull();
   bumpIdle();maintGate();enter(animate);startCheckins();checkWarnings();startGuard();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
 }
 function enter(animate){
@@ -205,7 +240,7 @@ function enter(animate){
 }
 async function logOut(){
   if(!await ask('Log out?','Your friends and messages stay saved.','Log out'))return;
-  stopGame();closeGame();await pushLogout();
+  stopGame();closeGame();await new Promise(r=>setTimeout(r,80));try{await gsPush()}catch(e){}await pushLogout();
   const w=$('#wipe');w.classList.remove('go');void w.offsetWidth;w.classList.add('go');
   try{await sb.auth.signOut()}catch(e){}
   setTimeout(()=>location.replace(location.pathname),500);
@@ -221,7 +256,7 @@ const PRIVACY=`<h3>Privacy Policy</h3><p class="mut">How Locker uses your info �
 <p><b>What you post:</b> messages, photos, videos, voice notes, polls, stories, group chats you make or join, and reports you send.</p>
 <p><b>Your connections:</b> who you’re friends with, who you’ve blocked or muted, and which messages you’ve read.</p>
 <p><b>Locker AI:</b> your AI chats and how many AI messages you’ve used today.</p>
-<p><b>Games:</b> your Daily Lock results (so they can go on leaderboards). Scores in other games are saved on your own device only.</p>
+<p><b>Games:</b> your Daily Lock results (so they can go on leaderboards), and your saved progress, settings and best scores in Locker’s games, so they follow you to any device you log in on.</p>
 <p><b>Activity and device:</b> when you were last active, and the kind of device you use (for example “Phone · iOS · Safari”).</p>
 <p><b>Safety codes:</b> a scrambled code made from your internet connection and a random ID saved in your browser. We use it only to spot banned people making new accounts and to stop bots making lots of accounts. We never store your IP address, and nobody, including admins, can turn the code back into it or into your location.</p>
 <p><b>Notifications:</b> if you turn them on, your browser gives us a code so we can send you notifications. We don’t get your phone number or email.</p>
@@ -234,7 +269,7 @@ const PRIVACY=`<h3>Privacy Policy</h3><p class="mut">How Locker uses your info �
 <p><b>Services that run Locker:</b> your info is stored by Supabase (our database and file storage) and the website is hosted by Vercel. When you use Locker AI, what you type is sent to Google’s Gemini AI to write a reply. Google may keep it for a while and, depending on the plan, use it to improve its AI. So don’t put names, addresses, phone numbers or anything private in AI chats. These companies may store data outside the UK, with legal protections in place.</p>
 <p><b>When we have to:</b> if someone is in danger, or the law requires it, we may share information with the police or other authorities.</p>
 <h4>5. How long we keep it</h4>
-<p>Stories disappear after 24 hours. Everything else stays until you delete it or delete your account. When you delete your account, we erase your profile, picture, photos, videos and voice notes, friends, AI chats, game results, activity and safety codes, and your messages disappear from chats.</p>
+<p>Stories disappear after 24 hours. Everything else stays until you delete it or delete your account. When you delete your account, we erase your profile, picture, photos, videos and voice notes, friends, AI chats, game results and saves, activity and safety codes, and your messages disappear from chats.</p>
 <p>A safety copy of the text of each message you sent is kept even after you delete it or your account, so admins can look into bullying or other problems reported later. The bot-protection log (scrambled codes, with no names attached) is kept so the sign-up limits work.</p>
 <h4>6. Your rights</h4><p>Under UK data protection law you can ask for a copy of your info, ask us to correct it, ask us to delete it, or object to how we use it. You can delete your messages and your whole account yourself from your profile at any time. For anything else, message a Locker admin. If you’re not happy with how we handle your info, you can complain to the Information Commissioner’s Office (ico.org.uk).</p>
 <h4>7. Under 13s</h4><p>If you’re under 13, a parent or carer must agree to you using Locker before you sign up. Parents or carers can ask us to delete their child’s account.</p>
@@ -253,7 +288,7 @@ const TERMS=`<h3>Terms of Service</h3><p class="mut">Last updated 6 December 202
 <h4>4. Photos, videos and voice notes</h4><p>Only share things you have the right to share. Never send photos or videos of other people without their permission, and never anything showing nudity. Sharing sexual images of anyone under 18 is a crime, even of yourself, and will be reported. If anything makes you uncomfortable, report it and tell an adult you trust.</p>
 <h4>5. Stories, groups and polls</h4><p>Stories are seen by your friends for 24 hours. If you make a group chat, you can delete it, and everything in it goes with it. The same rules apply in groups, stories and polls as everywhere else.</p>
 <h4>6. Locker AI</h4><p>Locker AI is a study helper. It can be wrong, so check important facts. Use it to learn, not to cheat: don’t hand in its work as your own. There’s a daily limit. What you type is sent to Google’s AI to write a reply, so don’t share personal details with it, and don’t try to make it say harmful things.</p>
-<h4>7. Games</h4><p>Games are for fun. Your Daily Lock results appear on leaderboards with your name, school and year. Other scores are saved on your own device and can be lost if you clear your browser. Don’t cheat or use tricks to get onto leaderboards.</p>
+<h4>7. Games</h4><p>Games are for fun. Your Daily Lock results appear on leaderboards with your name, school and year. Your game progress and best scores are saved to your account, so they follow you to other devices. Don’t cheat or use tricks to get onto leaderboards.</p>
 <h4>8. Reports, warnings and bans</h4><p>Admins can see reported messages, photos, videos and voice notes, delete them, warn you, and ban accounts that break these rules. A warning must be agreed to before you can carry on. Admins can also see when accounts were last active, their device type, and alerts when a banned person seems to have made a new account. Making a new account to get round a ban isn’t allowed. Serious problems, like threats or someone being in danger, may be passed to a school, parents or the police.</p>
 <h4>9. Admins can read messages</h4><p>To keep people safe, admins can read every message on Locker, including friend messages, group chats, photos, videos and voice notes, and including messages that have been deleted. A copy of each message’s text is kept for safety checks even after it’s deleted or the account is removed. This applies to messages sent after you agreed to the terms of 4 December 2026; private messages sent before that stay private.</p>
 <h4>10. Don’t break Locker</h4><p>Don’t try to hack Locker, get into other people’s accounts, get round limits or bans, or use bots or scripts. If you find a security problem, tell an admin instead of using it.</p>
@@ -1271,7 +1306,7 @@ function themePicker(){return `<h3>Appearance</h3><div class="themes" id="pTheme
 // Leaving the game screen used to close the game, so a host who went back to the chat to wait for friends
 // lost their room. Now an online game stays connected, with a bar to get back to it.
 const onlineGameActive=()=>Object.keys(roomCache).length>0&&!!$('#pFrame iframe');
-function closeGame(){$('#pFrame').innerHTML='';leaveGameRooms();hideGameBar()}
+function closeGame(){const had=!!$('#pFrame').innerHTML;$('#pFrame').innerHTML='';leaveGameRooms();hideGameBar();if(had)setTimeout(gsPush,50)}
 function showGameBar(){if(!curParty)return;let b=$('#gameBar');
   if(!b){b=document.createElement('div');b.id='gameBar';b.className='gbar';b.setAttribute('role','status');document.body.append(b)}
   b.innerHTML=`<span class="gdot" aria-hidden="true"></span><span class="gt"><b>${esc(curParty.n)}</b><small>Still in your room. Friends can join.</small></span><button class="btn sm" data-gb="back">Back to game</button><button class="ib" data-gb="leave" aria-label="Leave the game">${ico('x')}</button>`;
@@ -1377,6 +1412,7 @@ const GA=k=>(window.GameArt||{})[k]||'';
 for(const g of [...party,...arcade])g.a=GA(g.f)||g.a;for(const k in arts)arts[k]=GA(k)||arts[k];
 let curParty=null;
 function renderPlay(){const g=curParty;$('#pTitle').textContent=g.n;
+  if(!gsReady&&!gsPlayOK&&me){$('#pFrame').innerHTML='';Promise.race([gsPull(),new Promise(r=>setTimeout(r,4000))]).then(()=>{gsPlayOK=true;if(curParty===g&&$('#v-play')?.classList.contains('on'))renderPlay()});return}
   const h=window.__playHash||'';window.__playHash='';if(h||$('#pFrame iframe')?.dataset.f!==g.f){if($('#pFrame').innerHTML)closeGame();$('#pFrame').innerHTML=`<iframe data-f="${g.f}" src="games/${g.f}.html${h?'#'+h:''}" title="${esc(g.n)}" allow="fullscreen; autoplay"></iframe>`}}
 $('#pBack').onclick=()=>go('games');
 $('#pFull').onclick=()=>{const f=$('#pFrame iframe');if(!f)return;const r=f.requestFullscreen||f.webkitRequestFullscreen;if(r)Promise.resolve(r.call(f)).catch(()=>toast('Full screen isn’t available here'));else toast('Full screen isn’t available here')};
