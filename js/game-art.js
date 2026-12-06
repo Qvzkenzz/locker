@@ -167,5 +167,15 @@
     sh(`<path d="M190 18l-26 46h18l-12 42 34-56h-20l12-32z" fill="#ffd447" stroke="${K}" stroke-width="3"/>`) +
     sh(`<rect x="16" y="104" width="62" height="26" rx="13" fill="${K}"/>`, 3) + `<text x="47" y="122" text-anchor="middle" font-size="15" ${F} fill="#7cffb2">212ms</text>`);
 
+  A['dough-empire'] = art('#3b6ea8', 'stars', '#4a7db8',
+    `<path d="M120 70m-58 0a58 58 0 1 0 116 0a58 58 0 1 0-116 0" fill="#ffe9a8" opacity=".25"/>` +
+    sh(`<circle cx="120" cy="70" r="44" fill="#d9a05b" stroke="${K}" stroke-width="3"/>`) +
+    `<path d="M92 52a32 32 0 0 1 22-14" fill="none" stroke="#f2c88a" stroke-width="5"/>` +
+    `<g fill="#4a2a12"><ellipse cx="104" cy="58" rx="7" ry="5.5"/><ellipse cx="136" cy="54" rx="5.5" ry="4.5"/><ellipse cx="140" cy="82" rx="7" ry="6"/><ellipse cx="108" cy="88" rx="6" ry="5"/><ellipse cx="122" cy="70" rx="4.5" ry="3.5"/><ellipse cx="90" cy="74" rx="3.5" ry="3"/></g>` +
+    sh(`<path d="M176 92v40l9-8 6 14 7-3-6-14h13z" fill="${W}" stroke="${K}" stroke-width="3"/>`, 3) +
+    sh(`<circle cx="46" cy="40" r="15" fill="#ffd447" stroke="${K}" stroke-width="3"/>`, 3) +
+    `<g fill="#b9810f"><circle cx="41" cy="36" r="2.6"/><circle cx="51" cy="44" r="2.6"/><circle cx="49" cy="33" r="1.8"/></g>` +
+    `<path d="M196 24l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="${W}"/><path d="M30 104l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="${W}"/>`);
+
   window.GameArt = A;
 })();

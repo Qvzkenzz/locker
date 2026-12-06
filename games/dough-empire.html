@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dough Empire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kavoon&family=Merriweather:ital,wght@0,400;0,700;0,900;1,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, cosy bakery idle game
+   IDEA: a three-panel bakery desk — cookie, factory floor, shop counter
+   PICTURE: the big cookie with turning shine, orbiting cursors, rising milk
+   COLOUR and TYPE: night-blue cookie room, dark wood rails, tan store tiles; Kavoon numbers, Merriweather labels
+   LAYOUT: classic 3 columns on desktop; cookie on top + Store/Bakery tabs on phones */
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font-family:Merriweather,Georgia,serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#topBar{height:32px;background:linear-gradient(#2a2a2a,#050505);border-bottom:1px solid #3a3a3a;display:flex;align-items:center;padding:0 10px;gap:16px;font-size:12px;color:#bbb;white-space:nowrap;overflow:hidden}
+#topBar b{font-family:Kavoon,serif;font-weight:400;font-size:17px;color:#fff;text-shadow:0 1px 2px #000}
+#topBar span{opacity:.7}
+#game{position:absolute;top:32px;left:0;right:0;bottom:0;display:flex}
+#left{position:relative;width:30%;min-width:300px;overflow:hidden;background-color:#27466f;
+ background-image:radial-gradient(ellipse at 50% 55%,rgba(120,170,230,.25),transparent 60%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.03' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .05 0 0 0 0 .12 0 0 0 0 .25 0 0 0 1.1 -.2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E")}
+#lc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
+#bakeryName{position:absolute;top:0;left:0;right:0;padding:7px 8px;text-align:center;background:rgba(0,0,0,.42);font-weight:700;font-size:18px;text-shadow:0 1px 0 #000,0 0 6px #000;cursor:pointer;z-index:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bakeryName:hover{background:rgba(0,0,0,.55)}
+#cookieBox{position:absolute;top:38px;left:0;right:0;padding:4px 6px 6px;text-align:center;background:rgba(0,0,0,.32);z-index:3;pointer-events:none}
+#cnum{font-family:Kavoon,serif;font-size:clamp(20px,2.4vw,28px);line-height:1.15;text-shadow:0 2px 0 #000,0 0 6px #000}
+#cps{font-size:13px;text-shadow:0 1px 0 #000}
+#buffs{position:absolute;top:104px;left:6px;right:6px;display:flex;gap:6px;justify-content:center;z-index:3}
+.buff{width:40px;height:40px;position:relative;border-radius:6px;background:rgba(0,0,0,.45);border:1px solid #ffffff55;display:grid;place-items:center}
+.buff i{position:absolute;left:2px;right:2px;bottom:2px;height:3px;background:#ffd84d;border-radius:2px}
+.vsep{width:16px;flex:none;background:linear-gradient(90deg,#140b04,#4b301a 25%,#7d5631 50%,#4b301a 75%,#140b04);box-shadow:0 0 8px #000;z-index:2}
+#mid{flex:1;position:relative;display:flex;flex-direction:column;background:#0d0b0a}
+#midTop{height:64px;flex:none;display:grid;grid-template-columns:96px 1fr 96px;gap:6px;padding:6px;background:linear-gradient(#000,#1a120c);border-bottom:3px solid #4b301a}
+.mcol{display:flex;flex-direction:column;gap:4px}
+.mbtn{flex:1;border:1px solid #c8a060;border-radius:4px;background:linear-gradient(#8a6136,#5a3c1f);color:#fff;font:700 12px Merriweather,serif;text-shadow:0 1px 0 #000;cursor:pointer;padding:0;position:relative}
+.mbtn:hover{filter:brightness(1.2)}.mbtn.on{background:linear-gradient(#c8954f,#8a6136)}
+.mbtn em{position:absolute;right:-6px;top:-8px;font-style:normal;background:#4bd0ff;color:#002;border-radius:9px;padding:0 5px;font-size:10px;box-shadow:0 0 6px #4bd0ff}
+#ticker{display:grid;place-items:center;text-align:center;font-size:13px;font-style:italic;line-height:1.3;padding:0 6px;cursor:pointer;color:#eee;text-shadow:0 1px 0 #000;transition:opacity .4s;overflow:hidden}
+#rows{flex:1;overflow-y:auto;overflow-x:hidden}
+.row{height:100px;position:relative;overflow:hidden;border-bottom:4px solid #2a1a0d;box-shadow:inset 0 -12px 18px rgba(0,0,0,.45),inset 0 10px 14px rgba(0,0,0,.35)}
+.row svg{position:absolute;filter:drop-shadow(0 3px 2px rgba(0,0,0,.5))}
+.emptyRows{padding:40px 20px;text-align:center;color:#887;font-style:italic;font-size:14px}
+#menu{position:absolute;top:64px;left:0;right:0;bottom:0;background:rgba(10,8,6,.96);overflow-y:auto;padding:18px clamp(12px,3vw,32px) 40px;display:none;z-index:5}
+#menu.open{display:block}
+#menu h2{font:900 26px Merriweather,serif;text-align:center;margin:0 0 12px;text-shadow:0 2px 0 #000}
+#menu h3{font:700 15px Merriweather,serif;margin:20px 0 6px;padding:4px 0;border-bottom:1px solid #ffffff33;color:#ffd99a}
+#menu .ln{font-size:13px;line-height:1.9;color:#ddd}
+#menu .ln b{color:#fff}
+#menu p{font-size:13px;line-height:1.6;color:#ddd}
+.close{position:absolute;top:8px;right:12px;font:700 22px Merriweather;cursor:pointer;color:#ccc;width:36px;height:36px;display:grid;place-items:center}
+.obtn{display:inline-block;margin:4px 6px 4px 0;padding:8px 12px;border:1px solid #c8a060;border-radius:4px;background:linear-gradient(#6a4a2a,#3e2a16);color:#fff;font:700 12px Merriweather;cursor:pointer;text-shadow:0 1px 0 #000}
+.obtn:hover{filter:brightness(1.25)}.obtn.warn{border-color:#e66;background:linear-gradient(#7a2a2a,#3e1616)}
+.obtn.off{opacity:.55}
+.grid{display:flex;flex-wrap:wrap;gap:3px}
+.grid .tile{width:40px;height:40px;cursor:help}
+.grid .tile.no{filter:brightness(.18) saturate(0);}
+textarea{width:100%;height:110px;background:#000;color:#cfc;border:1px solid #555;font:12px monospace;padding:6px;user-select:text;-webkit-user-select:text}
+#right{width:318px;flex:none;display:flex;flex-direction:column;background:#120b06;overflow:hidden}
+#storeTitle{font:900 28px Merriweather,serif;text-align:center;padding:8px 0 6px;background:linear-gradient(#000,#20140a);border-bottom:4px solid #4b301a;text-shadow:0 2px 0 #000,0 0 8px #000}
+#upgrades{display:flex;flex-wrap:wrap;gap:2px;padding:4px;background:#000;max-height:132px;overflow-y:auto;min-height:68px;border-bottom:4px solid #4b301a;align-content:flex-start}
+#upgrades:empty::after{content:'No upgrades available yet';font-size:11px;color:#776;font-style:italic;margin:auto}
+.crate{width:60px;height:60px;display:grid;place-items:center;cursor:pointer;border-radius:4px;background:radial-gradient(circle,#ffffff14,transparent 70%)}
+.crate:hover{background:radial-gradient(circle,#ffe9a855,transparent 70%)}
+.crate.off .tile{filter:brightness(.45)}
+.tile{width:52px;height:52px;border-radius:7px;display:grid;place-items:center;background:radial-gradient(circle at 32% 25%,#ffffff88,transparent 58%),var(--c,#999);border:2px solid #0009;box-shadow:inset 0 -4px 6px #0005,inset 0 2px 2px #fff6}
+.tile svg{width:78%;height:78%}
+#bulk{display:grid;grid-template-columns:1fr 1fr .7fr .7fr .7fr;background:#000;border-bottom:2px solid #4b301a}
+#bulk div{text-align:center;font:700 12px Merriweather;padding:6px 0;cursor:pointer;color:#999}
+#bulk div.on{color:#fff;background:#3b2615;text-shadow:0 0 6px #ffd27a}
+#products{flex:1;overflow-y:auto}
+.product{position:relative;height:64px;display:flex;align-items:center;cursor:pointer;background:linear-gradient(#806046,#5f442d 55%,#53392a);border-top:1px solid #a98260;border-bottom:1px solid #22150b}
+.product:hover{filter:brightness(1.15)}
+.product.off{filter:brightness(.6)}
+.product.locked{cursor:default;filter:brightness(.4)}
+.product.locked.hidden2 .pprice{visibility:hidden}
+.picon{width:64px;height:64px;flex:none;display:grid;place-items:center}
+.picon svg{width:52px;height:52px;filter:drop-shadow(0 2px 2px #0008)}
+.locked .picon svg{filter:brightness(0) opacity(.55)}
+.pname{font:700 20px/1.15 Merriweather,serif;text-shadow:0 1px 0 #000,0 0 4px #000;white-space:nowrap}
+.pprice{font-size:13px;color:#73f06a;text-shadow:0 1px 0 #000;display:flex;align-items:center;gap:3px;white-space:nowrap}
+.product.off .pprice,.sellmode .product .pprice{color:#ff6b6b}
+.sellmode .product .pprice{color:#ffcf5a}
+.powned{position:absolute;right:10px;top:6px;font:900 40px Merriweather,serif;color:#fff;opacity:.25;pointer-events:none}
+#tabs{display:none}
+#tip{position:fixed;z-index:50;max-width:340px;width:max-content;background:rgba(0,0,0,.92);border:1px solid #c8a060;border-radius:4px;box-shadow:0 0 14px #000;padding:8px 10px;font-size:12px;line-height:1.5;display:none;pointer-events:none}
+#tip .th{display:flex;gap:8px;align-items:center}
+#tip .th .tile{width:44px;height:44px;flex:none}
+#tip .tn{font:700 15px Merriweather;flex:1}
+#tip .tt{font-size:11px;opacity:.7}
+#tip .tp{color:#73f06a;font-weight:700;white-space:nowrap}
+#tip .tp.no{color:#ff6b6b}
+#tip .td{border-top:1px solid #ffffff2a;margin-top:6px;padding-top:6px;color:#ddd}
+#tip q{display:block;font-style:italic;color:#bba;margin-top:4px;font-size:11px}
+#tip b{color:#fff}
+#notes{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:40;display:flex;flex-direction:column-reverse;gap:6px;width:min(340px,92vw);pointer-events:none}
+.note{pointer-events:auto;background:rgba(0,0,0,.9);border:1px solid #c8a060;border-radius:5px;padding:8px 10px;display:flex;gap:8px;align-items:center;font-size:12px;box-shadow:0 0 10px #000;animation:nin .3s ease-out;cursor:pointer}
+.note .tile{width:40px;height:40px;flex:none}
+.note b{display:block;font-size:14px}
+@keyframes nin{from{transform:translateY(20px);opacity:0}}
+.shimmer{position:fixed;z-index:30;cursor:pointer;width:96px;height:96px;margin:-48px 0 0 -48px;animation:wob 1.6s ease-in-out infinite;filter:drop-shadow(0 0 10px #ffe36a)}
+.shimmer.small{width:56px;height:56px;margin:-28px 0 0 -28px}
+@keyframes wob{0%,100%{transform:rotate(-8deg) scale(1)}50%{transform:rotate(8deg) scale(1.08)}}
+.popup{position:fixed;z-index:45;pointer-events:none;font:900 15px Merriweather;text-align:center;text-shadow:0 0 4px #000,0 1px 0 #000;color:#fff;transform:translate(-50%,-50%);animation:pup 3s ease-out forwards;width:max-content;max-width:300px}
+@keyframes pup{0%{opacity:0;margin-top:10px}10%{opacity:1}75%{opacity:1}100%{opacity:0;margin-top:-50px}}
+.modal{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:none;place-items:center;padding:16px}
+.modal.open{display:grid}
+.mbox{background:#120b06;border:2px solid #c8a060;border-radius:6px;padding:18px;max-width:420px;width:100%;text-align:center;box-shadow:0 0 30px #000}
+.mbox h3{font:900 20px Merriweather;margin:0 0 10px}
+.mbox p{font-size:13px;line-height:1.6;color:#ddd}
+.mbox input{width:100%;font:16px Merriweather;padding:8px;background:#000;color:#fff;border:1px solid #777;border-radius:4px;user-select:text;-webkit-user-select:text}
+#heaven{position:fixed;inset:0;z-index:55;display:none;overflow-y:auto;background:radial-gradient(ellipse at 50% 0%,#3a2a6a,#0c0820 60%,#050310);padding:20px 16px 60px;text-align:center}
+#heaven.open{display:block}
+#heaven h2{font:400 34px Kavoon;margin:6px 0;text-shadow:0 0 18px #b9a2ff}
+#heaven .chips{font-size:15px;margin-bottom:14px;color:#e8dcff}
+#hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;max-width:980px;margin:0 auto 20px}
+.hup{display:flex;gap:10px;align-items:center;text-align:left;background:rgba(255,255,255,.06);border:1px solid #9a86ff55;border-radius:8px;padding:8px;cursor:pointer}
+.hup .tile{width:48px;height:48px;flex:none}
+.hup.own{border-color:#ffe680;background:rgba(255,230,128,.12)}
+.hup.no{opacity:.45;cursor:default}
+.hup>div>b{display:block;font-size:13px}.hup small b{color:#fff}.hup small{font-size:11px;color:#ccc;line-height:1.35;display:block}
+.hup .hp{font-size:11px;color:#bfa8ff;font-weight:700}
+@media (max-width:820px){
+ .note{padding:5px 8px}.note .tile{width:30px;height:30px}
+ #game{display:grid;grid-template-rows:47% 44px minmax(0,1fr);grid-template-columns:100%}
+ .vsep{display:none}
+ #left{width:auto;min-width:0;grid-row:1}
+ #tabs{display:flex;grid-row:2;background:#000;border-top:3px solid #4b301a;border-bottom:3px solid #4b301a}
+ #tabs div{flex:1;display:grid;place-items:center;font:700 14px Merriweather;color:#999;cursor:pointer}
+ #tabs div.on{color:#fff;background:#3b2615;text-shadow:0 0 6px #ffd27a}
+ #mid,#right{grid-row:3;width:auto}
+ #game.t-store #mid{display:none}#game.t-bakery #right{display:none}
+ #storeTitle{display:none}
+ #topBar span{display:none}
+ #buffs{top:96px}
+ .pname{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){.shimmer{animation:none}}
+</style>
+</head>
+<body>
+<div id="topBar"><b id="gname">Dough Empire</b><span>An idle bakery game</span><span id="ver">v1.0</span></div>
+<div id="game" class="t-store">
+ <div id="left">
+  <canvas id="lc"></canvas>
+  <div id="bakeryName"></div>
+  <div id="cookieBox"><div id="cnum">0 cookies</div><div id="cps">per second: 0</div></div>
+  <div id="buffs"></div>
+ </div>
+ <div class="vsep"></div>
+ <div id="mid">
+  <div id="midTop">
+   <div class="mcol"><button class="mbtn" data-m="options">Options</button><button class="mbtn" data-m="stats">Stats</button></div>
+   <div id="ticker"></div>
+   <div class="mcol"><button class="mbtn" data-m="info">Info</button><button class="mbtn" id="legacyBtn">Legacy</button></div>
+  </div>
+  <div id="rows"></div>
+  <div id="menu"></div>
+ </div>
+ <div class="vsep"></div>
+ <div id="tabs"><div data-t="store" class="on">Store</div><div data-t="bakery">Bakery</div></div>
+ <div id="right">
+  <div id="storeTitle">Store</div>
+  <div id="upgrades"></div>
+  <div id="bulk"><div data-b="buy" class="on">Buy</div><div data-b="sell">Sell</div><div data-n="1" class="on">1</div><div data-n="10">10</div><div data-n="100">100</div></div>
+  <div id="products"></div>
+ </div>
+</div>
+<div id="tip"></div>
+<div id="notes"></div>
+<div class="modal" id="modal"><div class="mbox" id="mbox"></div></div>
+<div id="heaven"></div>
+<script>
+{
+const GAME_NAME='Dough Empire';
+const SAVE_KEY=GAME_NAME.replace(/\W/g,'')+'_save';
+let S=null;
+const FPS=30; // original engine runs logic at 30 fps (Documented)
+const CONFIG={
+ priceIncrease:1.15,   // wiki: Building (Documented)
+ sellRate:0.25,        // wiki: 25% of displayed price (Documented)
+ gcMin:300,gcMax:900,  // s, wiki: Golden Cookie (Documented)
+ gcLife:13,            // s on screen (Documented)
+ frenzyMult:7,frenzyDur:77,       // Documented
+ clickFrenzyMult:777,clickFrenzyDur:13, // Documented
+ luckyBankPct:.15,luckySecs:900,luckyFlat:13, // Documented
+ bSpecialDur:30,stormDur:7,chainMinBaked:1e5, // Documented
+ milkPerAch:.04,       // 4% milk per achievement (Documented)
+ prestigeDiv:1e12,     // prestige = cbrt(baked/1e12) (Documented)
+ autosave:60           // s (Documented)
+};
+document.getElementById('gname').textContent=GAME_NAME;document.title=GAME_NAME;
+
+/* ---------- seeded rng ---------- */
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let rnd=Math.random;
+const choose=a=>a[Math.floor(rnd()*a.length)];
+
+/* ---------- icons (original drawings) ---------- */
+const sv=(inner,s)=>`<svg viewBox="0 0 48 48" width="${s||48}" height="${s||48}">${inner}</svg>`;
+const ck=(f,s,c)=>`<circle cx="24" cy="24" r="20" fill="${f}" stroke="${s}" stroke-width="2"/><circle cx="20" cy="18" r="11" fill="#fff" opacity=".12"/><g fill="${c}"><ellipse cx="16" cy="16" rx="3.4" ry="2.6"/><ellipse cx="30" cy="14" rx="2.6" ry="2.2"/><ellipse cx="32" cy="29" rx="3.4" ry="2.8"/><ellipse cx="18" cy="31" rx="2.8" ry="2.3"/><ellipse cx="25" cy="23" rx="2.2" ry="1.8"/><ellipse cx="11" cy="24" rx="1.8" ry="1.5"/></g>`;
+const IC={
+cursor:`<path d="M15 5 L15 38 L23 31 L28 43 L33 41 L28 29 L38 29 Z" fill="#fff" stroke="#222" stroke-width="2.5" stroke-linejoin="round"/>`,
+grandma:`<circle cx="24" cy="19" r="13" fill="#c9c9cf"/><circle cx="24" cy="7" r="5.5" fill="#d8d8de"/><circle cx="24" cy="23" r="10" fill="#f2c9a0"/><circle cx="20" cy="22" r="3.3" fill="#fff" fill-opacity=".4" stroke="#333" stroke-width="1.5"/><circle cx="28" cy="22" r="3.3" fill="#fff" fill-opacity=".4" stroke="#333" stroke-width="1.5"/><path d="M23.3 22h1.4" stroke="#333"/><path d="M20 28.5q4 3 8 0" stroke="#a55" stroke-width="1.6" fill="none"/><circle cx="16.5" cy="26" r="1.8" fill="#f59a9a" opacity=".6"/><circle cx="31.5" cy="26" r="1.8" fill="#f59a9a" opacity=".6"/><path d="M9 47q15-20 30 0z" fill="#3f8f8a"/><path d="M19 37l5 5 5-5" stroke="#f4f0e0" stroke-width="2" fill="none"/>`,
+farm:`<rect x="2" y="30" width="44" height="16" rx="2" fill="#6b4a26"/><path d="M2 35h44M2 40h44" stroke="#4e341a" stroke-width="1.5"/><path d="M24 31V15" stroke="#3a7d22" stroke-width="3"/><path d="M24 25q-9-1-11-8q8 0 11 8zM24 22q9-1 11-8q-8 0-11 8z" fill="#5cbf4a"/><circle cx="24" cy="12" r="8" fill="#d39a55" stroke="#9a6430" stroke-width="2"/><circle cx="21" cy="10" r="1.6" fill="#4a2a12"/><circle cx="27" cy="14" r="1.6" fill="#4a2a12"/><circle cx="26" cy="9" r="1.1" fill="#4a2a12"/>`,
+mine:`<path d="M3 45 L13 17 L26 8 L41 18 L46 45Z" fill="#8a8a8f" stroke="#4a4a50" stroke-width="2"/><path d="M15 45q9-20 18 0z" fill="#1b1b1f"/><path d="M15 45h18" stroke="#6b4a26" stroke-width="3"/><circle cx="17" cy="27" r="2.6" fill="#d39a55"/><circle cx="34" cy="31" r="2.2" fill="#d39a55"/><circle cx="28" cy="18" r="1.8" fill="#4a2a12"/><path d="M33 4 l9 9" stroke="#8a5a2b" stroke-width="3"/><path d="M36 2q7 2 9 9" stroke="#ccc" stroke-width="3" fill="none"/>`,
+factory:`<rect x="4" y="22" width="40" height="22" fill="#9a7a62" stroke="#4a3a30" stroke-width="2"/><path d="M4 22l10-8v8l10-8v8l10-8v8" fill="#9a7a62" stroke="#4a3a30" stroke-width="2" stroke-linejoin="round"/><rect x="36" y="5" width="6" height="17" fill="#6b5244" stroke="#4a3a30"/><circle cx="40" cy="3" r="3" fill="#ddd" opacity=".8"/><circle cx="44" cy="1" r="2" fill="#ddd" opacity=".6"/><g fill="#ffd36b"><rect x="9" y="29" width="7" height="7"/><rect x="20.5" y="29" width="7" height="7"/><rect x="32" y="29" width="7" height="7"/></g>`,
+bank:`<path d="M3 18 L24 5 L45 18Z" fill="#ead690" stroke="#8a7330" stroke-width="2" stroke-linejoin="round"/><rect x="5" y="18" width="38" height="4" fill="#d9c070" stroke="#8a7330"/><g fill="#f3e8bf" stroke="#8a7330"><rect x="8" y="22" width="5" height="16"/><rect x="17" y="22" width="5" height="16"/><rect x="26" y="22" width="5" height="16"/><rect x="35" y="22" width="5" height="16"/></g><rect x="3" y="38" width="42" height="6" fill="#d9c070" stroke="#8a7330"/><circle cx="24" cy="13" r="3.2" fill="#d39a55" stroke="#8a5a2b"/>`,
+temple:`<path d="M5 44h38v-6H5zM9 38h30v-7H9zM13 31h22v-7H13zM17 24h14v-7H17z" fill="#d8a94a" stroke="#7a5a1a" stroke-width="1.5"/><rect x="21" y="34" width="6" height="10" fill="#3a2a10"/><circle cx="24" cy="10" r="5" fill="#fff0a0"/><circle cx="24" cy="10" r="8" fill="#fff0a0" opacity=".3"/>`,
+wizard:`<rect x="16" y="21" width="16" height="24" fill="#7a68d8" stroke="#2e2470" stroke-width="2"/><path d="M11 23 L24 1 L37 23Z" fill="#3b2f8f" stroke="#1d1650" stroke-width="2" stroke-linejoin="round"/><path d="M24 9l1.6 3.2 3.4.5-2.5 2.3.6 3.4-3.1-1.6-3.1 1.6.6-3.4-2.5-2.3 3.4-.5z" fill="#ffeb6b"/><rect x="21" y="28" width="6" height="8" rx="3" fill="#ffd36b"/><path d="M16 45h16" stroke="#2e2470" stroke-width="3"/>`,
+shipment:`<path d="M24 2q12 10 8 30h-16q-4-20 8-30z" fill="#e4e4ea" stroke="#555" stroke-width="2"/><circle cx="24" cy="16" r="4.2" fill="#5ab0e6" stroke="#555" stroke-width="1.5"/><path d="M16 25l-7 11h7zM32 25l7 11h-7z" fill="#d84a3a" stroke="#7a2a20"/><path d="M19 33q5 16 10 0z" fill="#ff9a2e"/><path d="M21.5 33q2.5 9 5 0z" fill="#ffe35a"/>`,
+alchemy:`<path d="M19 4h10v12l11 22q2 6-4 6H12q-6 0-4-6l11-22z" fill="#dff0ff" fill-opacity=".55" stroke="#4a5570" stroke-width="2"/><path d="M13.5 29h21l4.5 9q1 3-3 3H12q-4 0-3-3z" fill="#ffcf1a"/><circle cx="22" cy="23" r="2" fill="#ffcf1a"/><circle cx="27" cy="18" r="1.5" fill="#ffcf1a"/><path d="M18 4h12" stroke="#4a5570" stroke-width="3"/>`,
+portal:`<ellipse cx="24" cy="24" rx="16" ry="21" fill="#25073f" stroke="#b44fff" stroke-width="4"/><ellipse cx="24" cy="24" rx="16" ry="21" fill="none" stroke="#e9b4ff" stroke-width="1" opacity=".7"/><path d="M24 24m-9 0a9 9 0 1 0 9-9a6 6 0 1 1-4 6" fill="none" stroke="#e08cff" stroke-width="2.6"/>`,
+timemachine:`<circle cx="24" cy="24" r="19" fill="#f4e7c5" stroke="#8a6a2a" stroke-width="4"/><g stroke="#8a6a2a" stroke-width="2"><path d="M24 7v4M24 37v4M7 24h4M37 24h4"/></g><path d="M24 24V12M24 24l9 5" stroke="#333" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="24" r="2.6" fill="#c33"/>`,
+antimatter:`<circle cx="24" cy="24" r="7" fill="#7ab0ff"/><circle cx="22" cy="22" r="2.5" fill="#fff" opacity=".7"/><g fill="none" stroke="#a8d4ff" stroke-width="2"><ellipse cx="24" cy="24" rx="21" ry="7"/><ellipse cx="24" cy="24" rx="21" ry="7" transform="rotate(60 24 24)"/><ellipse cx="24" cy="24" rx="21" ry="7" transform="rotate(-60 24 24)"/></g>`,
+prism:`<path d="M2 26l18-4" stroke="#fff" stroke-width="2.5"/><path d="M20 5L38 42H2Z" fill="#e6ffff" fill-opacity=".55" stroke="#8ab" stroke-width="2" stroke-linejoin="round"/><path d="M27 21l20-5" stroke="#ff5a5a" stroke-width="2.5"/><path d="M28 23l19-2" stroke="#ffd84a" stroke-width="2.5"/><path d="M28.5 25.5l18.5 2" stroke="#5ad46a" stroke-width="2.5"/><path d="M29 28l18 6" stroke="#5a8aff" stroke-width="2.5"/>`,
+luck:`<g fill="#3cb043" stroke="#1f6b25" stroke-width="1.5"><circle cx="17" cy="16" r="8"/><circle cx="31" cy="16" r="8"/><circle cx="17" cy="30" r="8"/><circle cx="31" cy="30" r="8"/></g><circle cx="24" cy="23" r="3" fill="#1f6b25"/><path d="M26 28q4 9 13 16" stroke="#1f6b25" stroke-width="3" fill="none"/>`,
+fractal:`<path d="M24 3L46 43H2Z" fill="#ff7aa8" stroke="#8a2a50" stroke-width="1.5"/><path d="M24 43L13 23H35Z" fill="#2a1a33"/><path d="M13 43l-5.5-10h11zM35 43l-5.5-10h11zM24 23l-5.5-10h11z" fill="#2a1a33"/>`,
+console:`<rect x="3" y="7" width="42" height="31" rx="3" fill="#0d110d" stroke="#777" stroke-width="2"/><path d="M9 16l6 5-6 5" stroke="#3f3" stroke-width="2.5" fill="none"/><rect x="18" y="24" width="10" height="3" fill="#3f3"/><rect x="17" y="38" width="14" height="5" fill="#666"/><rect x="11" y="43" width="26" height="3" rx="1" fill="#555"/>`,
+universe:`<circle cx="24" cy="24" r="21" fill="#120a2a" stroke="#6b5bd6" stroke-width="2"/><ellipse cx="24" cy="24" rx="14" ry="5" transform="rotate(-25 24 24)" fill="#c9b6ff" opacity=".65"/><circle cx="24" cy="24" r="3.6" fill="#fff"/><g fill="#fff"><circle cx="12" cy="13" r="1"/><circle cx="35" cy="35" r="1"/><circle cx="35" cy="11" r="1.3"/><circle cx="10" cy="33" r=".9"/></g>`,
+brain:`<path d="M10 29q-7-12 6-19q4-6 10-2q8-4 12 4q8 6 0 16q-2 8-12 6q-10 4-16-5z" fill="#f4a6c0" stroke="#a04060" stroke-width="2"/><path d="M18 13q4 6 0 12M28 11q-3 8 3 14M14 24q8 2 12-2M30 30q-3-4 4-6" stroke="#a04060" stroke-width="1.5" fill="none"/><rect x="14" y="38" width="20" height="6" rx="2" fill="#777"/>`,
+mirror:`<rect x="9" y="2" width="30" height="44" rx="15" fill="#a8dcef" stroke="#c9a24a" stroke-width="4"/><path d="M15 14l6-6M15 21l12-12" stroke="#fff" stroke-width="2" opacity=".6"/><circle cx="24" cy="21" r="6" fill="#35596b"/><path d="M13 42q11-19 22 0z" fill="#35596b"/>`,
+cookie:ck('#d39a55','#9a6430','#4a2a12'),
+golden:ck('#f6c945','#b8860b','#b9810f')+`<path d="M38 6l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="#fff"/>`,
+kitten:`<path d="M7 41V12l9 9h16l9-9v29q0 6-6 6H13q-6 0-6-6z" fill="#e9a65a" stroke="#7a4a1a" stroke-width="2" stroke-linejoin="round"/><circle cx="18" cy="30" r="2.6"/><circle cx="30" cy="30" r="2.6"/><path d="M22 35l2 2 2-2" stroke="#000" fill="none" stroke-width="1.6"/><path d="M8 33h7M8 37h7M33 33h7M33 37h7" stroke="#7a4a1a"/>`,
+halo:ck('#f4e6c8','#c9a86a','#8a6a3a')+`<ellipse cx="24" cy="5" rx="12" ry="3.5" fill="none" stroke="#ffe680" stroke-width="2.5"/>`,
+trophy:`<path d="M14 6h20v10q0 12-10 12T14 16z" fill="#ffd34a" stroke="#9a6a10" stroke-width="2"/><path d="M14 9H7q0 9 8 10M34 9h7q0 9-8 10" fill="none" stroke="#9a6a10" stroke-width="2.5"/><rect x="21" y="28" width="6" height="8" fill="#e0b030"/><rect x="14" y="36" width="20" height="6" rx="1" fill="#8a5a2b"/>`,
+milk:`<path d="M15 6h18v6l4 6v26H11V18l4-6z" fill="#fff" stroke="#8aa" stroke-width="2"/><rect x="11" y="24" width="26" height="10" fill="#5ab0e6"/>`
+};
+const tile=(k,col,s)=>`<div class="tile" style="--c:${col}">${sv(IC[k]||k,s)}</div>`;
+const CK12=`<svg viewBox="0 0 48 48" width="13" height="13">${IC.cookie}</svg>`;
+
+/* ---------- numbers ---------- */
+const NM=['','',' million',' billion',' trillion',' quadrillion',' quintillion',' sextillion',' septillion',' octillion',' nonillion',' decillion',' undecillion',' duodecillion',' tredecillion',' quattuordecillion',' quindecillion'];
+const NS=['','',' M',' B',' T',' Qa',' Qi',' Sx',' Sp',' Oc',' No',' Dc',' UnD',' DoD',' TrD',' QaD',' QiD'];
+function fmt(n,dec){
+ if(!isFinite(n))return 'Infinity';if(n<0)return '-'+fmt(-n,dec);
+ if(n<1e6){if(dec&&n<1e6){const v=Math.round(n*10)/10;return v.toLocaleString('en-US',{maximumFractionDigits:1})}return Math.floor(n).toLocaleString('en-US')}
+ let e=Math.floor(Math.log10(n)/3);let v=n/Math.pow(1000,e);if(v>=999.9995){e++;v/=1000}
+ if(e>=NM.length)return n.toExponential(3).replace('+','');
+ return v.toFixed(3).replace(/\.?0+$/,'')+((S&&S.opt&&S.opt.short)?NS:NM)[e];
+}
+const pct=n=>(Math.round(n*10)/10)+'%';
+
+/* ---------- buildings (numbers Documented, names partly renamed) ---------- */
+const BD=[
+['Cursor',15,.1,'cursor','Taps the cookie for you every ten seconds.','#000'],
+['Grandma',100,1,'grandma','A sweet old baker who works for compliments.','#7a5236'],
+['Farm',1100,8,'farm','Grows cookie plants from cookie seeds.','#5b7a2f'],
+['Mine',12000,47,'mine','Digs cookie dough and chocolate ore out of the ground.','#4b4b52'],
+['Factory',130000,260,'factory','Turns out huge batches by the crate.','#555c66'],
+['Bank',1.4e6,1400,'bank','Grows cookies through careful interest.','#6a5a3a'],
+['Temple',2e7,7800,'temple','Full of old cookie relics that bake on their own.','#8a7140'],
+['Wizard tower',3.3e8,44000,'wizard','Calls up cookies with long, odd spells.','#3a2f6a'],
+['Shipment',5.1e9,260000,'shipment','Brings fresh cookies from a far-off cookie planet.','#0b0b2a'],
+['Alchemy lab',7.5e10,1.6e6,'alchemy','Turns gold into cookies.','#2f4f3a'],
+['Portal',1e12,1e7,'portal','Opens a door to a world made of dough.','#2a0a3a'],
+['Time machine',1.4e13,6.5e7,'timemachine','Fetches cookies from the past before anyone ate them.','#4a3a2a'],
+['Antimatter condenser',1.7e14,4.3e8,'antimatter','Packs the very fabric of space into cookies.','#0a1a3a'],
+['Prism',2.1e15,2.9e9,'prism','Bends light into cookies.','#2c3b5a'],
+['Luck engine',2.6e16,2.1e10,'luck','Bakes cookies out of pure good luck.','#1f4a2a'],
+['Fractal mill',3.1e17,1.5e11,'fractal','Every cookie holds a smaller cookie inside it.','#3a1a3a'],
+['Code terminal',7.1e19,1.1e12,'console','Types cookies straight into being.','#0a0a0a'],
+['Pocket universe',1.2e22,8.3e12,'universe','A whole universe that only makes cookies.','#120a2a'],
+['Brain oven',1.9e24,6.4e13,'brain','A giant mind that thinks cookies into being.','#4a2a3a'],
+['Mirror self',5.4e26,5.1e14,'mirror','A copy of you who bakes just as hard as you.','#2a3a4a']
+];
+const PL={Factory:'Factories','Mirror self':'Mirror selves'};
+const B=BD.map((a,i)=>({id:i,name:a[0],base:a[1],cps:a[2],icon:a[3],desc:a[4],bg:a[5],plural:PL[a[0]]||a[0]+'s',tiers:[],gtype:null}));
+
+/* ---------- upgrades ---------- */
+const UP=[],UPN={};
+function addU(u){u.pool=u.pool||'';UP.push(u);UPN[u.name]=u;return u}
+const TIER_UNLOCK=[1,5,25,50,100,150,200,250,300,350];
+const TIER_PRICE=[10,50,500,5e4,5e6,5e8,5e11,5e14,5e17,5e20];
+const TIER_COL=['#cfcfcf','#e0679a','#4f7fe6','#e8a33a','#f0cf45','#8a5c34','#3fd1a0','#d4485f','#5bbf5f','#a58cf0'];
+const ADJ=['Sturdy','Polished','Reinforced','Gilded','Enchanted','Quantum','Hyperforged','Mythic','Cosmic','Eternal'];
+const NOUN=[0,'rolling pins','hoes','drills','conveyor belts','vaults','altars','wands','thrusters','crucibles','gateframes','gears','magnets','lenses','horseshoes','iterators','compilers','star maps','neurons','reflections'];
+for(let i=1;i<B.length;i++)for(let t=0;t<10;t++){const b=B[i];const n=ADJ[t]+' '+NOUN[i];b.tiers.push(n);
+ addU({name:n,price:b.base*TIER_PRICE[t],icon:tile(b.icon,TIER_COL[t]),desc:`${b.plural} are <b>twice</b> as efficient.`,unlock:()=>S.amount[i]>=TIER_UNLOCK[t]})}
+const CUR=[['Stronger fingertips',100,1,2],['Wrist stretches',500,1,2],['Two-handed tapping',1e4,10,2],['Many-finger method',1e5,25,'add'],['Megahand',1e7,50,5],['Gigahand',1e8,100,10],['Terahand',1e9,150,20],['Petahand',1e10,200,20],['Exahand',1e13,250,20],['Zettahand',1e16,300,20],['Yottahand',1e19,350,20],['Ronnahand',1e22,400,20],['Quettahand',1e25,450,20]];
+CUR.forEach((c,k)=>addU({name:c[0],price:c[1],icon:tile('cursor',TIER_COL[k%10]),
+ desc:c[3]===2?'The mouse and cursors are <b>twice</b> as efficient.':c[3]==='add'?'The mouse and cursors gain <b>+0.1</b> cookies for each non-cursor building owned.':`Many-finger method bonus <b>×${c[3]}</b>.`,
+ unlock:()=>S.amount[0]>=c[2]}));
+const GT=['Field','Tunnel','Assembly','Teller','Chanting','Spellcaster','Astronaut','Gilded','Void','Future','Inverted','Prismatic','Fortunate','Recursive','Coder','Multiverse','Thinking','Twin'];
+const GTYPES=[];
+for(let i=2;i<B.length;i++){const b=B[i];const n=GT[i-2]+' grandmas';b.gtype=n;const per=i-1;
+ GTYPES.push(addU({name:n,price:b.base*50,icon:tile('grandma',TIER_COL[(i)%10]),desc:`Grandmas are <b>twice</b> as efficient. ${b.plural} gain <b>+1% CpS</b> per ${per===1?'grandma':per+' grandmas'}.`,unlock:()=>S.amount[i]>=15&&S.amount[1]>=1}))}
+const MICE=['Plastic mouse','Iron mouse','Steel mouse','Titanium mouse','Cobalt mouse','Tungsten mouse','Diamond mouse','Starmetal mouse','Neutronium mouse','Voidglass mouse','Chronosteel mouse','Omnialloy mouse'];
+MICE.forEach((n,k)=>addU({name:n,price:5e4*Math.pow(100,k),icon:tile('cursor',TIER_COL[(k+3)%10]),desc:'Clicking gains <b>+1% of your CpS</b>.',unlock:()=>S.handmade>=1e3*Math.pow(100,k)}));
+const KIT=[['Helper kittens',9e6,.5,.1],['Worker kittens',9e9,1,.125],['Engineer kittens',9e13,2,.15],['Overseer kittens',9e16,3,.175],['Manager kittens',9e20,4,.2],['Accountant kittens',9e23,5,.2],['Specialist kittens',9e26,6,.2],['Expert kittens',9e29,7,.2],['Consultant kittens',9e32,8,.2],['Deputy kittens',9e35,9,.175],['Marketing kittens',9e38,10,.15],['Analyst kittens',9e41,11,.125],['Executive kittens',9e44,12,.115]]
+ .map((k,j)=>addU({name:k[0],price:k[1],f:k[3],icon:tile('kitten',TIER_COL[j%10]),desc:`You gain <b>more CpS</b> the more milk you have. (×${k[3]} per milk rank)`,unlock:()=>milkRank()>=k[2]}));
+const FL=['Plain cookies','Sugar cookies','Oatmeal raisin cookies','Peanut butter cookies','Coconut cookies','White chocolate cookies','Macadamia nut cookies','Double-chip cookies','Snickerdoodles','Shortbread biscuits','Gingersnaps','Butter cookies','Lemon crinkles','Almond biscotti','Pecan sandies','Molasses cookies','Thumbprint cookies','Linzer cookies','Matcha cookies','Red velvet cookies','Salted caramel cookies','Espresso cookies','Pistachio cookies','Sprinkle cookies','Black-and-white cookies','Florentines','Alfajores','Spiced windmill biscuits','Amaretti','Syrup waffle cookies','Madeleines','Rugelach','Butter snowballs','Pepper nut cookies','Oat-and-syrup biscuits','Crumbly almond polvorones','Brown butter cookies','Mint chip cookies','Hazelnut cookies','Maple cookies'];
+const FLAV=FL.map((n,k)=>{const price=k===0?999999:(k%2?5:10)*Math.pow(10,6+Math.floor((k-1)/2));const pct=k<4?1:k<10?2:k<20?3:k<30?4:5;
+ const hue=(k*47)%360;return addU({name:n,price,pct,icon:tile(ck(`hsl(${hue},45%,62%)`,`hsl(${hue},40%,35%)`,`hsl(${(hue+180)%360},35%,25%)`),'#d8c3a0'),desc:`Cookie production multiplier <b>+${pct}%</b>.`,unlock:()=>S.earned>=price/20})});
+addU({name:'Lucky day',price:777777777,icon:tile('golden','#ffe9a0'),desc:'Golden cookies appear <b>twice as often</b> and stay <b>twice as long</b>.',unlock:()=>S.gc>=7});
+addU({name:'Serendipity',price:77777777777,icon:tile('golden','#ffd060'),desc:'Golden cookies appear <b>twice as often</b> and stay <b>twice as long</b>.',unlock:()=>S.gc>=27});
+addU({name:'Get lucky',price:77777777777777,icon:tile('golden','#ffb030'),desc:'Golden cookie effects last <b>twice as long</b>.',unlock:()=>S.gc>=77});
+const HV=[['Ancestry',1,'Unlocks the power of your <b>prestige level</b>: each level gives <b>+1% CpS</b>.',null],
+['Cloud cookies',3,'Cookie production multiplier <b>+10%</b>.','Ancestry'],
+['Dream gates',1,'While the game is closed, you keep baking at <b>5%</b> of your CpS for up to <b>1 hour</b>.','Ancestry'],
+['Sky luck',77,'Golden cookies appear <b>5%</b> more often.','Ancestry'],
+["Beginner's box",50,'You start every run with <b>10 cursors</b>.','Cloud cookies'],
+['Long fortune',777,'Golden cookie effects last <b>10%</b> longer.','Sky luck'],
+["Beginner's oven",5000,'You start every run with <b>5 grandmas</b>.',"Beginner's box"],
+['Firm fate',7777,'Golden cookies stay <b>5%</b> longer.','Long fortune'],
+['Haloed mitts',55555,'Cookies per click <b>+10%</b>.','Cloud cookies'],
+['Star dough',99999,'Cookie production multiplier <b>+10%</b>.','Haloed mitts']];
+HV.forEach(h=>addU({name:h[0],price:h[1],pool:'prestige',req:h[3],icon:tile('halo','#cdbbff'),desc:h[2],unlock:()=>false}));
+
+/* ---------- achievements ---------- */
+const ACH=[],ACHN={};
+function addA(name,desc,icon,check){const a={name,desc,icon,check};ACH.push(a);ACHN[name]=a}
+const roman=n=>['I','II','III','IV','V','VI','VII','VIII','IX','X'][n]||n;
+const BAKED=['First crumb','Kitchen hobbyist','Rising dough','Corner bakery','Busy ovens','Flour power','Town favourite','Regional supplier','National treasure','Continental crust',"World's bakery",'Orbital ovens','Solar bakehouse','Galactic griddle','Universal batter','Infinite icing','Crumbs of creation','Cosmic confection','The great bake','Dough without end','Beyond the oven','Bake of ages','Batch eternal','Oven of everything','Last crumb standing','Sweet singularity','Endless dozen','Sugar horizon','Crust of reality','The hunger ends','The final cookie'];
+const bakedT=[1,1e3,1e5];for(let e=6;e<=33;e++)bakedT.push(Math.pow(10,e));
+bakedT.forEach((t,k)=>addA(BAKED[k],`Bake <b>${fmt(t)}</b> cookie${t>1?'s':''} in one ascension.`,'cookie',()=>S.earned>=t));
+const CPSN=['Steady trickle','Gentle stream','Busy kitchen','Production line','Cookie river','Cookie flood','Cookie ocean','Cookie tide','Cookie front','Cookie hurricane','Cookie monsoon','Cookie avalanche','Cookie quake','Cookie eruption','Cookie supernova','Cookie quasar','Cookie big bang','Cookie multiverse','Cookie torrent','Cookie cascade','Cookie deluge','Cookie overflow','Cookie infinity','Cookie absolute','Cookie omega'];
+CPSN.forEach((n,k)=>{const t=Math.pow(10,k);addA(n,`Bake <b>${fmt(t)}</b> cookie${t>1?'s':''} per second.`,'milk',()=>cps>=t)});
+['Sore finger','Tap master','Click hero','Hand of plenty','Ten-finger fury','Speed tapper','Click legend','Fingers of steel','Click deity','Tap eternal','Hand of the cosmos','The one true click'].forEach((n,k)=>{const t=1e3*Math.pow(100,k);addA(n,`Make <b>${fmt(t)}</b> cookies from clicking.`,'cursor',()=>S.handmade>=t)});
+[[1,'First poke'],[1000,'Determined poker'],[10000,'Unstoppable poker']].forEach(c=>addA(c[1],`Click the cookie <b>${fmt(c[0])}</b> time${c[0]>1?'s':''}.`,'cursor',()=>S.clicks>=c[0]));
+[[1,'Shiny find'],[7,'Lucky streak'],[27,'Fortune follows'],[77,'Golden touch'],[777,'Midas baker'],[7777,'Made of gold']].forEach(c=>addA(c[1],`Click <b>${fmt(c[0])}</b> golden cookie${c[0]>1?'s':''}.`,'golden',()=>S.gc>=c[0]));
+[[100,'Small business'],[500,'Growing empire'],[1000,'Industrial district'],[2000,'Cookie city'],[3000,'Cookie metropolis'],[4000,'Cookie nation'],[5000,'Cookie planet'],[7500,'Cookie cosmos']].forEach(c=>addA(c[1],`Own <b>${fmt(c[0])}</b> buildings.`,'factory',()=>totalB()>=c[0]));
+[[20,'Tinkerer'],[50,'Improver'],[100,'Innovator'],[200,'Visionary'],[300,'Master of upgrades']].forEach(c=>addA(c[1],`Buy <b>${c[0]}</b> upgrades.`,'trophy',()=>S.ups.filter(n=>UPN[n]&&UPN[n].pool!=='prestige').length>=c[0]));
+[[1,'Rebirth'],[5,'Old soul'],[10,'Seasoned spirit'],[25,'Many lives'],[50,'Endless return']].forEach(c=>addA(c[1],`Ascend <b>${c[0]}</b> time${c[0]>1?'s':''}.`,'halo',()=>S.ascensions>=c[0]));
+addA('Name it yours','Give your bakery a name.','trophy',()=>S.flags.renamed);
+addA('Second thoughts','Sell a building.','trophy',()=>S.flags.sold);
+addA('News hound','Click the news ticker <b>50</b> times.','trophy',()=>S.tickerClicks>=50);
+addA('Tidy saver','Save the game by hand from Options.','trophy',()=>S.flags.saved);
+addA('Bulk buyer','Buy <b>100</b> buildings at once.','trophy',()=>S.flags.bulk100);
+const BT=[1,50,100,150,200,250,300,350,400,500],TITLES=['Starter','Enthusiast','Collector','Devotee','Magnate','Baron','Tycoon','Mogul','Overlord','Legend'];
+B.forEach(b=>BT.forEach((t,k)=>addA(`${b.name} ${TITLES[k]}`,`Have <b>${t}</b> ${t===1?b.name.toLowerCase():b.plural.toLowerCase()}.`,b.icon,()=>S.amount[b.id]>=t)));
+
+/* ---------- state ---------- */
+const NAMES1=['Maple','Butter','Crumbly','Golden','Sunny','Toasty','Honey','Velvet','Cinnamon','Sprinkle'];
+const NAMES2=['Hollow','Lane','Corner','Meadow','Hill','Brook','Oven','Pantry','Hearth','Kitchen'];
+function fresh(){return{v:1,cookies:0,earned:0,reset:0,handmade:0,clicks:0,gc:0,gcRun:0,amount:B.map(()=>0),made:B.map(()=>0),ups:[],unl:[],ach:[],prestige:0,chips:0,ascensions:0,start:Date.now(),fullStart:Date.now(),lastSave:Date.now(),name:choose(NAMES1)+' '+choose(NAMES2),opt:{fancy:1,particles:1,numbers:1,short:0,sound:1},tickerClicks:0,flags:{}}}
+let owned=new Set(),achSet=new Set(),unlSet=new Set();
+let buffs=[];let cps=0,cpsRaw=0,globalMult=1,clickVal=1,bCps=B.map(()=>0);
+const has=n=>owned.has(n);
+const totalB=()=>S.amount.reduce((a,b)=>a+b,0);
+const milkRank=()=>achSet.size*CONFIG.milkPerAch;
+
+/* ---------- core formulas ---------- */
+function compute(){
+ const non=totalB()-S.amount[0];
+ let cm=1,addMult=1,hasAdd=false;
+ CUR.forEach((c,k)=>{if(!has(c[0]))return;if(k<3)cm*=2;else if(c[3]==='add')hasAdd=true;else addMult*=c[3]});
+ const add=hasAdd?.1*addMult:0;
+ let bm=B.map(()=>1),gm=1,clm=1;
+ for(const f of buffs){if(f.type==='frenzy')gm*=f.mult;else if(f.type==='bspecial')bm[f.b]*=f.mult;else if(f.type==='click')clm*=f.mult}
+ bCps=B.map((b,i)=>{let c;
+  if(i===0)c=.1*cm+add*non;
+  else{c=b.cps*Math.pow(2,b.tiers.filter(has).length);
+   if(i===1){for(const g of GTYPES)if(has(g.name))c*=2}
+   else if(has(b.gtype))c*=1+.01*S.amount[1]/(i-1);}
+  return c*bm[i]});
+ let m=1;for(const f of FLAV)if(has(f.name))m*=1+f.pct/100;
+ if(has('Ancestry'))m*=1+S.prestige*.01;
+ if(has('Cloud cookies'))m*=1.1;if(has('Star dough'))m*=1.1;
+ const milk=milkRank();for(const k of KIT)if(has(k.name))m*=1+milk*k.f;
+ m*=gm;globalMult=m;
+ cpsRaw=B.reduce((a,b,i)=>a+S.amount[i]*bCps[i],0);cps=cpsRaw*m;
+ let click=1*cm+add*non;
+ const mice=MICE.filter(has).length;click+=cps*.01*mice;
+ if(has('Haloed mitts'))click*=1.1;
+ clickVal=click*clm;
+}
+const priceOf=(i,n)=>Math.ceil(B[i].base*Math.pow(CONFIG.priceIncrease,n));
+function sumPrice(i,cnt){let s=0;for(let k=0;k<cnt;k++)s+=priceOf(i,S.amount[i]+k);return s}
+function sellValue(i,cnt){let s=0,a=S.amount[i];for(let k=0;k<cnt&&a>0;k++,a--)s+=Math.floor(priceOf(i,a)*CONFIG.sellRate);return s}
+let bulkMode='buy',bulkN=1;
+function buyB(i){
+ if(bulkMode==='sell'){const n=Math.min(bulkN,S.amount[i]);if(n<1)return;const v=sellValue(i,n);S.cookies+=v;S.amount[i]-=n;S.flags.sold=1;snd('sell');afterBuy();return}
+ const p=sumPrice(i,bulkN);if(S.cookies<p)return;S.cookies-=p;S.amount[i]+=bulkN;if(bulkN===100)S.flags.bulk100=1;snd('buy');afterBuy();
+}
+function afterBuy(){compute();renderRows();checkUnlocks();updateStore(true)}
+function buyU(n){const u=UPN[n];if(!u||has(n)||S.cookies<u.price)return;S.cookies-=u.price;owned.add(n);S.ups.push(n);snd('buy');hideTip();compute();renderUpgrades();updateStore(true)}
+function earn(n){S.cookies+=n;S.earned+=n}
+
+/* ---------- unlocks & achievements ---------- */
+function checkUnlocks(){let ch=false;for(const u of UP){if(u.pool||has(u.name)||unlSet.has(u.name))continue;if(u.unlock()){unlSet.add(u.name);S.unl.push(u.name);ch=true}}if(ch)renderUpgrades()}
+function checkAch(){for(const a of ACH)if(!achSet.has(a.name)&&a.check())win(a.name)}
+function win(n){if(achSet.has(n))return;achSet.add(n);S.ach.push(n);const a=ACHN[n];note(tile(a.icon,'#e8d7b0'),'Achievement unlocked',a.name);snd('ach');compute()}
+
+/* ---------- golden cookies ---------- */
+let gcT=0,shimmers=[],lastEff='',chain=null,stormT=0;
+function gcTimes(){let mn=CONFIG.gcMin,mx=CONFIG.gcMax;let f=1;if(has('Lucky day'))f*=.5;if(has('Serendipity'))f*=.5;if(has('Sky luck'))f*=.95;return[mn*f,mx*f]}
+function gcLife(){let l=CONFIG.gcLife;if(has('Lucky day'))l*=2;if(has('Serendipity'))l*=2;if(has('Firm fate'))l*=1.05;return l}
+function effDur(d){if(has('Get lucky'))d*=2;if(has('Long fortune'))d*=1.1;return d}
+function spawnShimmer(kind,life){
+ const g=document.getElementById('game').getBoundingClientRect();
+ const el=document.createElement('div');el.className='shimmer'+(kind==='storm'?' small':'');el.innerHTML=sv(IC.golden,'100%');
+ const x=g.left+40+rnd()*(g.width-80),y=g.top+40+rnd()*(g.height-80);el.style.left=x+'px';el.style.top=y+'px';el.style.opacity=0;
+ const sh={el,kind,age:0,life:life||gcLife()};
+ el.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();popShimmer(sh,e.clientX,e.clientY)});
+ document.body.appendChild(el);shimmers.push(sh);if(kind==='golden')snd('gold');return sh;
+}
+function removeShimmer(sh){sh.el.remove();shimmers=shimmers.filter(s=>s!==sh)}
+function popShimmer(sh,x,y){
+ removeShimmer(sh);snd('gclick');
+ if(sh.kind==='storm'){const v=Math.max(10,cps*60*Math.floor(rnd()*7+1));earn(v);popup(x,y,'+'+fmt(v)+' cookies!');return}
+ if(sh.kind==='chain'){chainStep(x,y);return}
+ S.gc++;S.gcRun++;
+ const list=['frenzy','lucky'];
+ if(rnd()<.1)list.push('click');
+ if(rnd()<.03&&S.earned>=CONFIG.chainMinBaked)list.push('chain');
+ if(rnd()<.03&&S.earned>=CONFIG.chainMinBaked)list.push('storm');
+ if(rnd()<.0001)list.push('blab');
+ if(rnd()<.25&&totalB()>=10&&S.amount.some(a=>a>=10))list.push('bspecial');
+ if(lastEff&&rnd()<.8&&list.includes(lastEff)&&list.length>1)list.splice(list.indexOf(lastEff),1);
+ const e=choose(list);lastEff=e;
+ if(e==='frenzy'){const d=effDur(CONFIG.frenzyDur);addBuff({type:'frenzy',name:'Sugar rush',mult:CONFIG.frenzyMult,t:d,max:d,desc:'Cookie production ×7'});popup(x,y,`Sugar rush!<br><small>Cookie production ×7 for ${Math.round(d)} seconds!</small>`)}
+ else if(e==='lucky'){const v=Math.min(S.cookies*CONFIG.luckyBankPct,cps*CONFIG.luckySecs)+CONFIG.luckyFlat;earn(v);popup(x,y,`Jackpot!<br><small>+${fmt(v)} cookies!</small>`)}
+ else if(e==='click'){const d=effDur(CONFIG.clickFrenzyDur);addBuff({type:'click',name:'Click blitz',mult:CONFIG.clickFrenzyMult,t:d,max:d,desc:'Clicking power ×777'});popup(x,y,`Click blitz!<br><small>Clicking power ×777 for ${Math.round(d)} seconds!</small>`)}
+ else if(e==='bspecial'){const opts=B.filter(b=>S.amount[b.id]>=10);const b=choose(opts);const mult=1+S.amount[b.id]/10;const d=effDur(CONFIG.bSpecialDur);
+  addBuff({type:'bspecial',b:b.id,name:'Building boom: '+b.plural,mult,t:d,max:d,desc:`${b.plural} produce ×${fmt(mult,1)} for a while`,icon:b.icon});popup(x,y,`Building boom!<br><small>${b.plural} ×${fmt(mult,1)} for ${Math.round(d)} seconds!</small>`)}
+ else if(e==='storm'){stormT=CONFIG.stormDur;popup(x,y,'Cookie rain!<br><small>Catch the falling cookies!</small>')}
+ else if(e==='chain'){chain={n:0};chainStep(x,y)}
+ else popup(x,y,'The cookie just winks at you.');
+}
+function chainStep(x,y){
+ chain.n++;const base=Math.pow(10,Math.max(0,Math.floor(Math.log10(Math.max(1,S.earned))-10)));
+ const v=Number('7'.repeat(chain.n))*base,cap=Math.min(cps*21600,S.cookies*.5);
+ if(v>=cap||rnd()<.01||chain.n>15){const pay=Math.max(13,Math.min(v,cap));earn(pay);popup(x,y,`Cookie chain over.<br><small>+${fmt(pay)} cookies!</small>`);chain=null;return}
+ earn(v);popup(x,y,`Cookie chain<br><small>+${fmt(v)} cookies!</small>`);setTimeout(()=>{if(chain)spawnShimmer('chain',6)},900);
+}
+function addBuff(f){buffs=buffs.filter(b=>!(b.type===f.type&&b.b===f.b));buffs.push(f);compute();renderBuffs()}
+function renderBuffs(){const el=document.getElementById('buffs');el.innerHTML=buffs.map((f,k)=>`<div class="buff" data-k="${k}">${sv(IC[f.icon||(f.type==='click'?'cursor':'golden')],30)}<i style="width:${Math.max(0,f.t/f.max*36)}px"></i></div>`).join('');
+ el.querySelectorAll('.buff').forEach(d=>bindTip(d,()=>{const f=buffs[+d.dataset.k];return f?`<div class="th"><div class="tn">${f.name}</div></div><div class="td">${f.desc}.<br><b>${Math.ceil(f.t)}</b> seconds left.</div>`:''}))}
+
+/* ---------- loop ---------- */
+let T=0,lastNow=performance.now(),acc=0;
+function tick(){
+ const g=cps/FPS;earn(g);for(let i=0;i<B.length;i++)S.made[i]+=S.amount[i]*bCps[i]*globalMult/FPS;
+ if(buffs.length){let ch=false;for(const f of buffs)f.t-=1/FPS;const n=buffs.length;buffs=buffs.filter(f=>f.t>0);if(buffs.length!==n){compute();renderBuffs()}else if(T%6===0)document.querySelectorAll('#buffs .buff i').forEach((el,k)=>{const f=buffs[k];if(f)el.style.width=Math.max(0,f.t/f.max*36)+'px'})}
+ for(const s of shimmers.slice()){s.age+=1/FPS;const fade=Math.min(1,s.age/.6,(s.life-s.age)/1);s.el.style.opacity=Math.max(0,fade);if(s.age>=s.life){removeShimmer(s);if(s.kind==='chain'&&chain){chain=null}}}
+ if(!shimmers.some(s=>s.kind==='golden')&&!chain){gcT+=1/FPS;const[mn,mx]=gcTimes();if(gcT>mn){const ch=Math.pow(Math.max(0,(gcT-mn)/(mx-mn)),5);if(rnd()<ch){gcT=0;spawnShimmer('golden')}}}
+ if(stormT>0){stormT-=1/FPS;if(T%4===0)spawnShimmer('storm',2.5)}
+ T++;
+ if(T%FPS===0){checkAch();checkUnlocks();if(document.getElementById('menu').classList.contains('open')&&curMenu==='stats')openMenu('stats',true);updateLegacy()}
+ if(T%6===0)updateStore(false);
+ if(T%(FPS*CONFIG.autosave)===0)save(false);
+}
+function logic(){const now=performance.now();acc+=Math.min(3600,(now-lastNow)/1000);lastNow=now;
+ let n=Math.floor(acc*FPS);if(n>FPS*2){const bulk=n-FPS;const sec=bulk/FPS;earn(cps*sec);for(let i=0;i<B.length;i++)S.made[i]+=S.amount[i]*bCps[i]*globalMult*sec;for(const f of buffs)f.t-=sec;gcT+=sec;acc-=sec;n=FPS}
+ for(let k=0;k<n;k++){tick();acc-=1/FPS}}
+setInterval(logic,1000/FPS);
+
+/* ---------- left canvas ---------- */
+const lc=document.getElementById('lc'),cx=lc.getContext('2d');
+let W=0,H=0,DPR=1,ckX=0,ckY=0,ckR=100,ckScale=1,ckTarget=1,hover=false,press=false;
+const parts=[],nums=[];
+function makeCookie(size){const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d');const r=size/2*.95,m=size/2;const R=mulberry(7);
+ g.beginPath();for(let a=0;a<=Math.PI*2+.01;a+=.05){const rr=r*(1+.018*Math.sin(a*7)+.012*Math.sin(a*13+1));g.lineTo(m+Math.cos(a)*rr,m+Math.sin(a)*rr)}g.closePath();
+ const gr=g.createRadialGradient(m*.8,m*.72,r*.1,m,m,r);gr.addColorStop(0,'#f2c88a');gr.addColorStop(.65,'#d29a55');gr.addColorStop(.93,'#a96d33');gr.addColorStop(1,'#7c4d22');g.fillStyle=gr;g.fill();
+ g.save();g.clip();for(let k=0;k<900;k++){const a=R()*Math.PI*2,d=Math.sqrt(R())*r;g.fillStyle=R()<.5?'rgba(120,70,30,.22)':'rgba(255,230,180,.18)';g.beginPath();g.arc(m+Math.cos(a)*d,m+Math.sin(a)*d,R()*size*.006+1,0,7);g.fill()}
+ for(let k=0;k<16;k++){const a=R()*Math.PI*2,d=Math.sqrt(R())*r*.78,x=m+Math.cos(a)*d,y=m+Math.sin(a)*d,s=size*(.035+R()*.03);g.save();g.translate(x,y);g.rotate(R()*6);g.beginPath();for(let q=0;q<7;q++){const aa=q/7*Math.PI*2,rr=s*(.75+R()*.4);g.lineTo(Math.cos(aa)*rr,Math.sin(aa)*rr*.85)}g.closePath();g.fillStyle='#3d1f0c';g.fill();g.fillStyle='rgba(255,255,255,.18)';g.beginPath();g.arc(-s*.3,-s*.3,s*.3,0,7);g.fill();g.restore()}
+ g.restore();return c}
+const COOKIE=makeCookie(512);
+const SMALL=makeCookie(64);
+function resize(){const r=lc.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;lc.width=W*DPR;lc.height=H*DPR;
+ const top=Math.min(150,H*.28);ckR=Math.max(50,Math.min(128,W*.3,(H-top)*.32));ckX=W/2;ckY=top+(H-top)*.47;renderRows()}
+window.addEventListener('resize',resize);
+const curPath=new Path2D('M0 -11 L0 11 L5 6.5 L8.5 14 L11.5 12.5 L8 5 L14 5 Z');
+const MILKC=['#f6f6f0','#f6f6f0','#7a4528','#f08aa0','#f3a65a','#d8b06a','#9fd47a','#c6a8ff','#5ab8e6','#f4e070','#ff7a5a','#e0e0ff','#fff6c0','#ffd8f0'];
+function draw(now){requestAnimationFrame(draw);if(!W)resize();const t=now/1000;
+ cx.setTransform(DPR,0,0,DPR,0,0);cx.clearRect(0,0,W,H);
+ const fancy=S.opt.fancy;
+ // falling background cookies
+ if(fancy&&S.opt.particles&&cps>0&&parts.length<120&&rnd()<Math.min(.5,Math.log10(cps+1)*.06))parts.push({x:rnd()*W,y:-20,vx:0,vy:1+rnd()*2,r:6+rnd()*10,rot:rnd()*6,vr:(rnd()-.5)*.1,bg:1,life:999});
+ for(const p of parts)if(p.bg){cx.save();cx.globalAlpha=.55;cx.translate(p.x,p.y);cx.rotate(p.rot);cx.drawImage(SMALL,-p.r,-p.r,p.r*2,p.r*2);cx.restore()}
+ // shine
+ if(fancy){cx.save();cx.translate(ckX,ckY);for(let L=0;L<2;L++){cx.save();cx.rotate(t*(L?-.15:.25));const rays=L?10:14,len=ckR*(L?2.1:2.5);const gr=cx.createRadialGradient(0,0,ckR*.5,0,0,len);gr.addColorStop(0,`rgba(255,250,220,${L?.32:.42})`);gr.addColorStop(1,'rgba(255,250,220,0)');cx.fillStyle=gr;cx.beginPath();for(let k=0;k<rays;k++){const a=k/rays*Math.PI*2,w=Math.PI/rays*.55;cx.moveTo(0,0);cx.arc(0,0,len,a-w,a+w)}cx.fill();cx.restore()}cx.restore()}
+ // cursors
+ const n=Math.min(S.amount[0],400);
+ for(let k=0;k<n;k++){const ring=Math.floor(k/50),idx=k%50,inRing=Math.min(50,n-ring*50);const a=idx/inRing*Math.PI*2+t*.04*(ring%2?-1:1)+ring*.3;
+  const wave=Math.max(0,Math.sin(t*1.6-idx*.35))**8*6;const rr=ckR+18+ring*20-wave;
+  cx.save();cx.translate(ckX+Math.cos(a)*rr,ckY+Math.sin(a)*rr);cx.rotate(a-Math.PI/2);cx.scale(.9,.9);cx.fillStyle='#fff';cx.strokeStyle='#222';cx.lineWidth=1.6;cx.lineJoin='round';cx.fill(curPath);cx.stroke(curPath);cx.restore()}
+ // cookie
+ ckScale+=(ckTarget-ckScale)*.25;const s=ckR*2*ckScale*(1+Math.sin(t*2)*.008);
+ cx.save();cx.shadowColor='rgba(0,0,0,.45)';cx.shadowBlur=18;cx.shadowOffsetY=6;cx.drawImage(COOKIE,ckX-s/2,ckY-s/2,s,s);cx.restore();
+ // crumbs & numbers
+ for(let k=parts.length-1;k>=0;k--){const p=parts[k];p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;if(!p.bg){p.vy+=.35;p.life--;cx.save();cx.globalAlpha=Math.min(1,p.life/20);cx.translate(p.x,p.y);cx.rotate(p.rot);cx.drawImage(SMALL,-p.r,-p.r,p.r*2,p.r*2);cx.restore()}if(p.y>H+30||p.life<=0)parts.splice(k,1)}
+ // milk
+ const mr=milkRank();const mh=H*Math.min(.3,.03+mr*.022);const mc=MILKC[Math.min(MILKC.length-1,Math.floor(mr))];
+ for(let L=0;L<2;L++){cx.beginPath();cx.moveTo(0,H);for(let x=0;x<=W+10;x+=10)cx.lineTo(x,H-mh+Math.sin(x/40+t*(L?1.3:-1)+L)*4-L*4);cx.lineTo(W,H);cx.closePath();cx.fillStyle=mc;cx.globalAlpha=L?.95:.5;cx.fill();cx.globalAlpha=1}
+ cx.font='700 18px Merriweather, serif';cx.textAlign='center';
+ for(let k=nums.length-1;k>=0;k--){const q=nums[k];q.life-=1/60;q.y-=1.1;if(q.life<=0){nums.splice(k,1);continue}cx.globalAlpha=Math.min(1,q.life*1.5);cx.lineWidth=4;cx.strokeStyle='rgba(0,0,0,.7)';cx.strokeText(q.txt,q.x,q.y);cx.fillStyle='#fff';cx.fillText(q.txt,q.x,q.y)}cx.globalAlpha=1;
+ // text
+ document.getElementById('cnum').innerHTML=fmt(S.cookies)+(Math.floor(S.cookies)===1?' cookie':' cookies');
+ document.getElementById('cps').textContent='per second: '+fmt(cps,1);
+ if(T%15===0)document.title=fmt(S.cookies)+' cookies - '+GAME_NAME;
+}
+const inCookie=(x,y)=>Math.hypot(x-ckX,y-ckY)<ckR*ckScale;
+lc.addEventListener('pointermove',e=>{const r=lc.getBoundingClientRect();hover=inCookie(e.clientX-r.left,e.clientY-r.top);lc.style.cursor=hover?'pointer':'default';if(!press)ckTarget=hover?1.05:1});
+lc.addEventListener('pointerleave',()=>{hover=false;press=false;ckTarget=1});
+lc.addEventListener('pointerdown',e=>{const r=lc.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;if(!inCookie(x,y))return;e.preventDefault();press=true;ckTarget=.97;clickCookie(x,y)});
+lc.addEventListener('pointerup',()=>{press=false;ckTarget=hover?1.05:1});
+function clickCookie(x,y){const v=clickVal;earn(v);S.handmade+=v;S.clicks++;snd('click');
+ if(S.opt.numbers)nums.push({x:x+(rnd()-.5)*20,y:y-10,txt:'+'+fmt(v,1),life:1.2});
+ if(S.opt.particles)for(let k=0;k<3;k++)parts.push({x,y,vx:(rnd()-.5)*6,vy:-3-rnd()*4,r:4+rnd()*5,rot:rnd()*6,vr:(rnd()-.5)*.3,life:60});}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMenu();hideTip()}});
+
+/* ---------- store ---------- */
+const prodEl=document.getElementById('products');
+function buildProducts(){prodEl.innerHTML=B.map(b=>`<div class="product" data-i="${b.id}"><div class="picon">${sv(IC[b.icon])}</div><div><div class="pname">${b.name}</div><div class="pprice">${CK12}<span>${fmt(b.base)}</span></div></div><div class="powned"></div></div>`).join('');
+ prodEl.querySelectorAll('.product').forEach(el=>{const i=+el.dataset.i;el.addEventListener('click',()=>{if(el._held){el._held=false;return}if(el.classList.contains('locked'))return;buyB(i)});bindTip(el,()=>prodTip(i),true)})}
+function isUnlocked(i){return S.amount[i]>0||S.earned>=B[i].base||(i>0&&S.amount[i-1]>0&&S.earned>=B[i].base)}
+function updateStore(){
+ let lockedShown=0;
+ prodEl.querySelectorAll('.product').forEach(el=>{const i=+el.dataset.i,b=B[i];const un=isUnlocked(i);
+  let show=un;if(!un&&lockedShown<2){show=true;lockedShown++}
+  el.style.display=show?'':'none';el.classList.toggle('locked',!un);el.classList.toggle('hidden2',!un&&lockedShown===2);
+  el.querySelector('.pname').textContent=un?b.name:'???';
+  const p=bulkMode==='sell'?sellValue(i,Math.min(bulkN,S.amount[i])):sumPrice(i,bulkN);
+  el.querySelector('.pprice span').textContent=fmt(p);el.querySelector('.powned').textContent=S.amount[i]||'';
+  el.classList.toggle('off',un&&(bulkMode==='buy'?S.cookies<p:S.amount[i]<1))});
+ document.querySelectorAll('#upgrades .crate').forEach(c=>c.classList.toggle('off',S.cookies<UPN[c.dataset.n].price));
+}
+function renderUpgrades(){const el=document.getElementById('upgrades');const list=UP.filter(u=>!u.pool&&unlSet.has(u.name)&&!has(u.name)).sort((a,b)=>a.price-b.price);
+ el.innerHTML=list.map(u=>`<div class="crate" data-n="${u.name.replace(/"/g,'&quot;')}">${u.icon}</div>`).join('');
+ el.querySelectorAll('.crate').forEach(c=>{c.addEventListener('click',()=>{if(c._held){c._held=false;return}buyU(c.dataset.n)});bindTip(c,()=>upTip(UPN[c.dataset.n]),true)});updateStore()}
+document.getElementById('bulk').addEventListener('click',e=>{const d=e.target.closest('div[data-b],div[data-n]');if(!d)return;
+ if(d.dataset.b){bulkMode=d.dataset.b;document.querySelectorAll('#bulk [data-b]').forEach(x=>x.classList.toggle('on',x===d));document.getElementById('right').classList.toggle('sellmode',bulkMode==='sell')}
+ else{bulkN=+d.dataset.n;document.querySelectorAll('#bulk [data-n]').forEach(x=>x.classList.toggle('on',x===d))}updateStore()});
+function prodTip(i){const b=B[i];if(!isUnlocked(i))return `<div class="th"><div class="tn">???</div></div>`;
+ const p=bulkMode==='sell'?sellValue(i,Math.min(bulkN,S.amount[i])):sumPrice(i,bulkN);const each=bCps[i]*globalMult,tot=each*S.amount[i];
+ return `<div class="th">${tile(b.icon,b.bg==='#000'?'#555':b.bg)}<div class="tn">${b.name}<div class="tt">[owned: ${S.amount[i]}]${bulkN>1?` · ×${bulkN}`:''}</div></div><div class="tp ${bulkMode==='buy'&&S.cookies<p?'no':''}">${bulkMode==='sell'?'Sell for ':''}${CK12} ${fmt(p)}</div></div>
+ <div class="td"><q>${b.desc}</q>${S.amount[i]?`<div>• each ${b.name.toLowerCase()} produces <b>${fmt(each,1)}</b> cookies per second</div><div>• ${S.amount[i]} ${S.amount[i]===1?b.name.toLowerCase():b.plural.toLowerCase()} producing <b>${fmt(tot,1)}</b> cookies per second (<b>${pct(cps?tot/cps*100:0)}</b> of total CpS)</div><div>• <b>${fmt(S.made[i])}</b> cookies baked so far</div>`:`<div>• each ${b.name.toLowerCase()} produces <b>${fmt(each||b.cps*globalMult,1)}</b> cookies per second</div>`}</div>`}
+function upTip(u){if(!u)return '';return `<div class="th">${u.icon}<div class="tn">${u.name}<div class="tt">[${u.pool==='prestige'?'Heavenly':'Upgrade'}]${has(u.name)?' · owned':''}</div></div><div class="tp ${S.cookies<u.price&&!u.pool?'no':''}">${u.pool?'':CK12} ${fmt(u.price)}${u.pool?' chips':''}</div></div><div class="td">${u.desc}</div>`}
+
+/* ---------- tooltips ---------- */
+const tip=document.getElementById('tip');let tipEl=null,tipFn=null;
+function bindTip(el,fn,store){
+ el.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')showTip(el,fn,store)});
+ el.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hideTip()});
+ let tm;el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;tm=setTimeout(()=>{el._held=true;showTip(el,fn,store);if(navigator.vibrate)try{navigator.vibrate(10)}catch(x){}},380)});
+ const end=()=>{clearTimeout(tm);if(el._held)setTimeout(hideTip,1600)};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+ el.addEventListener('contextmenu',e=>e.preventDefault());
+}
+function showTip(el,fn,store){tipEl=el;tipFn=fn;tip.innerHTML=fn();tip.style.display='block';placeTip()}
+function placeTip(){if(!tipEl)return;const r=tipEl.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight,vw=innerWidth,vh=innerHeight;let x,y;
+ const R=document.getElementById('right').getBoundingClientRect();
+ if(vw>820&&tipEl.closest('#right')){x=R.left-tw-12;y=Math.min(Math.max(8,r.top),vh-th-8)}
+ else{x=Math.min(Math.max(8,r.left+r.width/2-tw/2),vw-tw-8);y=r.top-th-8;if(y<8)y=Math.min(vh-th-8,r.bottom+8)}
+ tip.style.left=x+'px';tip.style.top=y+'px'}
+function hideTip(){tip.style.display='none';tipEl=null}
+setInterval(()=>{if(tipEl&&tipFn&&tip.style.display==='block'){if(!document.body.contains(tipEl))return hideTip();tip.innerHTML=tipFn();placeTip()}},500);
+
+/* ---------- building rows ---------- */
+function renderRows(){const el=document.getElementById('rows');if(!el||!S)return;const w=el.clientWidth||600;let h='';
+ for(let i=1;i<B.length;i++){const a=S.amount[i];if(!a)continue;const b=B[i];const R=mulberry(i*99);const cap=Math.min(a,Math.floor((w-30)/30));let sp='';
+  for(let k=0;k<cap;k++){const x=10+k*((w-60)/Math.max(1,cap-1||1))*(cap>1?1:0)+R()*8,y=22+R()*30,s=34+R()*8;sp+=`<svg viewBox="0 0 48 48" width="${s}" height="${s}" style="left:${x}px;top:${y}px">${IC[b.icon]}</svg>`}
+  h+=`<div class="row" data-i="${i}" style="background:linear-gradient(${b.bg},#000c),repeating-linear-gradient(90deg,#ffffff08 0 2px,transparent 2px 40px),${b.bg}">${sp}</div>`}
+ el.innerHTML=h||`<div class="emptyRows">Your buildings will show up here once you buy them. Click the big cookie to get started!</div>`;
+ el.querySelectorAll('.row').forEach(r=>bindTip(r,()=>prodTip(+r.dataset.i)))}
+
+/* ---------- news ---------- */
+const NEWS=[
+[()=>true,['You feel like making cookies. But nobody wants to eat your cookies.','Your first batch goes straight to the bin. Your dog seems grateful.','You bake a cookie. It tastes fine. You bake another.']],
+[()=>S.earned>=100,['Word gets around: your cookies are "pretty okay".','Your family has started asking for cookies at every meal.']],
+[()=>S.earned>=1e4,['Local paper: "New bakery smells nice, says passer-by".','Neighbours report hearing the oven door at all hours.']],
+[()=>S.amount[1]>0,['News: area grandmas spotted swapping recipes in secret.','Grandma asks for a raise. In sprinkles.','Study finds grandmas bake 40% faster when nobody is watching.']],
+[()=>S.amount[2]>0,['Farmers report cookie sprouts appearing in nearby fields.','Scientists puzzled: why do the crops smell of vanilla?']],
+[()=>S.amount[3]>0,['Miners strike rich vein of raw cookie dough.','Chocolate ore prices hit an all-time low.']],
+[()=>S.amount[4]>0,['Factory whistle now plays a little jingle about biscuits.','Union demands fewer crumbs on the factory floor.']],
+[()=>S.amount[5]>0,['Banks now accept cookies as legal tender. Mostly.','Economists warn of a coming cookie bubble.']],
+[()=>S.amount[6]>0,['Archaeologists dig up a cookie that is somehow still warm.','Temple monks chant the sacred recipe, all 4,000 verses.']],
+[()=>S.amount[7]>0,['Wizard mispronounces spell, accidentally makes a biscuit.','New spellbook rises to the top of the charts: "Charms for Crumbs".']],
+[()=>S.amount[8]>0,['First cargo of cookies from the cookie planet lands safely.','Astronauts complain that space cookies float away.']],
+[()=>S.amount[10]>0,['Visitors from the dough dimension ask for directions to the oven.']],
+[()=>S.amount[11]>0,['Man from next Tuesday says the cookies will be amazing.']],
+[()=>cps>=1e6,['Cookie output now visible from orbit.','Global milk supply under heavy strain, experts say.']],
+[()=>cps>=1e9,['Scientists confirm there are now more cookies than stars.','Cookies have started to form their own weather.']],
+[()=>buffs.length>0,['Something golden is happening at your bakery!']]];
+let newsT=0,lastNews='';
+function nextNews(){const pool=[];NEWS.forEach(n=>{if(n[0]())pool.push(...n[1])});let m=choose(pool);for(let k=0;k<5&&m===lastNews;k++)m=choose(pool);lastNews=m;
+ const el=document.getElementById('ticker');el.style.opacity=0;setTimeout(()=>{el.textContent=m;el.style.opacity=1},400)}
+document.getElementById('ticker').addEventListener('click',()=>{S.tickerClicks++;nextNews()});
+setInterval(nextNews,10000);
+
+/* ---------- menus ---------- */
+let curMenu='';const menuEl=document.getElementById('menu');
+document.querySelectorAll('.mbtn[data-m]').forEach(b=>b.addEventListener('click',()=>curMenu===b.dataset.m?closeMenu():openMenu(b.dataset.m)));
+function closeMenu(){curMenu='';menuEl.classList.remove('open');document.querySelectorAll('.mbtn').forEach(b=>b.classList.remove('on'))}
+const dt=ms=>{const s=Math.floor(ms/1000),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return(d?d+' day'+(d>1?'s':'')+', ':'')+(h?h+' hour'+(h>1?'s':'')+', ':'')+m+' minute'+(m!==1?'s':'')};
+function openMenu(m,refresh){curMenu=m;menuEl.classList.add('open');document.querySelectorAll('.mbtn').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+ const scroll=menuEl.scrollTop;let h=`<div class="close" id="mclose">×</div>`;
+ if(m==='options'){const o=S.opt,tg=(k,l,d)=>`<div class="ln"><span class="obtn ${o[k]?'':'off'}" data-o="${k}">${l} ${o[k]?'ON':'OFF'}</span> <span style="font-size:12px;color:#aaa">${d}</span></div>`;
+  h+=`<h2>Options</h2><h3>General</h3><span class="obtn" id="oSave">Save</span><span class="obtn" id="oExp">Export save</span><span class="obtn" id="oImp">Import save</span><br><span class="obtn warn" id="oWipe">Wipe save</span><span style="font-size:12px;color:#aaa"> Deletes all progress, including achievements.</span>
+  <h3>Settings</h3>${tg('fancy','Fancy graphics','shine and falling cookies')}${tg('particles','Particles','crumbs when clicking')}${tg('numbers','Numbers','floating numbers when clicking')}${tg('short','Short numbers','1.5 M instead of 1.5 million')}${tg('sound','Sound','clicks, chimes and fanfares')}
+  <div id="oArea"></div>`}
+ if(m==='stats'){const upN=UP.filter(u=>!u.pool);const upO=upN.filter(u=>has(u.name)).length;
+  h+=`<h2>Statistics</h2><h3>General</h3><div class="ln">Cookies in bank: <b>${fmt(S.cookies)}</b><br>Cookies baked (this ascension): <b>${fmt(S.earned)}</b><br>Cookies baked (all time): <b>${fmt(S.earned+S.reset)}</b>${S.reset?`<br>Cookies forfeited by ascending: <b>${fmt(S.reset)}</b>`:''}<br>Run started: <b>${dt(Date.now()-S.start)}</b> ago<br>Buildings owned: <b>${fmt(totalB())}</b><br>Cookies per second: <b>${fmt(cps,1)}</b> <small>(multiplier: ${pct(globalMult*100)})</small><br>Cookies per click: <b>${fmt(clickVal,1)}</b><br>Cookie clicks: <b>${fmt(S.clicks)}</b><br>Hand-made cookies: <b>${fmt(S.handmade)}</b><br>Golden cookie clicks: <b>${fmt(S.gc)}</b></div>
+  ${S.prestige?`<h3>Special</h3><div class="ln">Prestige level: <b>${fmt(S.prestige)}</b> at ${has('Ancestry')?'<b>+'+fmt(S.prestige)+'%</b> CpS':'0% CpS (buy Ancestry)'}<br>Heavenly chips: <b>${fmt(S.chips)}</b><br>Ascensions: <b>${S.ascensions}</b></div>`:''}
+  <h3>Upgrades unlocked: ${upO}/${upN.length} (${pct(upO/upN.length*100)})</h3><div class="grid">${upN.filter(u=>has(u.name)).map(u=>`<span data-u="${u.name.replace(/"/g,'&quot;')}">${u.icon}</span>`).join('')||'<span style="font-size:12px;color:#888">None yet.</span>'}</div>
+  ${UP.some(u=>u.pool&&has(u.name))?`<h3>Heavenly upgrades</h3><div class="grid">${UP.filter(u=>u.pool&&has(u.name)).map(u=>`<span data-u="${u.name}">${u.icon}</span>`).join('')}</div>`:''}
+  <h3>Achievements: ${achSet.size}/${ACH.length} (${pct(achSet.size/ACH.length*100)})</h3><div class="ln">Milk: <b>${Math.round(milkRank()*100)}%</b></div><div class="grid">${ACH.map(a=>`<span data-a="${a.name.replace(/"/g,'&quot;')}">${tile(achSet.has(a.name)?a.icon:'trophy','#e8d7b0')}</span>`).join('')}</div>`}
+ if(m==='info')h+=`<h2>Info</h2><h3>About</h3><p><b>${GAME_NAME}</b> is an idle bakery game. Click the big cookie to bake. Spend cookies on buildings that bake for you, and on upgrades that make everything faster. Keep an eye out for golden cookies — click them quickly for big boosts.</p><p>When you've baked a lot, open <b>Legacy</b> to ascend: you start over, but gain prestige levels and heavenly chips that make every later run faster.</p><p>The game saves itself every minute in this browser. Use Options → Export to keep a backup.</p><h3>Credits</h3><p>A fan remake of the classic idle game <i>Cookie Clicker</i> by Orteil and Opti. All art, writing, sound and code here are new.</p><h3>Version history</h3><p><b>1.0</b> — 20 buildings, ${UP.length} upgrades, ${ACH.length} achievements, golden cookies, milk and kittens, ascension.</p>`;
+ menuEl.innerHTML=h;if(refresh)menuEl.scrollTop=scroll;
+ document.getElementById('mclose').onclick=closeMenu;
+ menuEl.querySelectorAll('[data-u]').forEach(e=>bindTip(e,()=>upTip(UPN[e.dataset.u])));
+ menuEl.querySelectorAll('[data-a]').forEach(e=>bindTip(e,()=>{const a=ACHN[e.dataset.a],w=achSet.has(a.name);return `<div class="th">${tile(w?a.icon:'trophy','#e8d7b0')}<div class="tn">${w?a.name:'???'}<div class="tt">[Achievement]${w?' · unlocked':' · locked'}</div></div></div><div class="td">${a.desc}</div>`}));
+ if(m==='options'){
+  menuEl.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{S.opt[b.dataset.o]=S.opt[b.dataset.o]?0:1;openMenu('options',true);updateStore()});
+  document.getElementById('oSave').onclick=()=>save(true);
+  document.getElementById('oExp').onclick=()=>{const a=document.getElementById('oArea');a.innerHTML=`<h3>Export</h3><textarea readonly id="expT">${exportSave()}</textarea><span class="obtn" id="cpy">Copy</span>`;document.getElementById('cpy').onclick=()=>{try{navigator.clipboard.writeText(exportSave()).then(()=>note('','Copied','Save copied to clipboard.'),()=>{document.getElementById('expT').select()})}catch(e){document.getElementById('expT').select()}}};
+  document.getElementById('oImp').onclick=()=>{const a=document.getElementById('oArea');a.innerHTML=`<h3>Import</h3><textarea id="impT" placeholder="Paste your save here"></textarea><span class="obtn" id="impGo">Load</span>`;document.getElementById('impGo').onclick=()=>{if(importSave(document.getElementById('impT').value))closeMenu();else note('','Import failed','That save code could not be read.')}};
+  document.getElementById('oWipe').onclick=()=>modal(`<h3>Wipe save?</h3><p>This deletes everything: cookies, buildings, upgrades, achievements and prestige. It cannot be undone.</p><span class="obtn warn" id="w1">Yes, wipe it</span><span class="obtn" data-x>Cancel</span>`,()=>{document.getElementById('w1').onclick=()=>{try{localStorage.removeItem(SAVE_KEY)}catch(e){}apply(fresh());closeModal();closeMenu();note('','Save wiped','Fresh start!')}});
+ }}
+
+/* ---------- modal / legacy / heaven ---------- */
+const modalEl=document.getElementById('modal'),mbox=document.getElementById('mbox');
+function modal(html,after){mbox.innerHTML=html;modalEl.classList.add('open');mbox.querySelectorAll('[data-x]').forEach(b=>b.onclick=closeModal);if(after)after()}
+function closeModal(){modalEl.classList.remove('open')}
+modalEl.addEventListener('click',e=>{if(e.target===modalEl)closeModal()});
+document.getElementById('bakeryName').addEventListener('click',()=>modal(`<h3>Name your bakery</h3><p>What should your bakery be called?</p><input id="nm" maxlength="28" value="${S.name.replace(/"/g,'&quot;')}"><br><br><span class="obtn" id="nmOk">Confirm</span><span class="obtn" id="nmR">Random</span><span class="obtn" data-x>Cancel</span>`,()=>{
+ const i=document.getElementById('nm');i.focus();document.getElementById('nmR').onclick=()=>{i.value=choose(NAMES1)+' '+choose(NAMES2)};
+ const ok=()=>{const v=i.value.trim().slice(0,28);if(v){S.name=v;S.flags.renamed=1;setName()}closeModal()};document.getElementById('nmOk').onclick=ok;i.onkeydown=e=>{if(e.key==='Enter')ok()}}));
+function setName(){document.getElementById('bakeryName').textContent=S.name+"'s bakery"}
+const prestigeFor=c=>Math.floor(Math.cbrt(c/CONFIG.prestigeDiv));
+function updateLegacy(){const gain=prestigeFor(S.reset+S.earned)-S.prestige;const b=document.getElementById('legacyBtn');b.innerHTML='Legacy'+(gain>=1?`<em>+${fmt(gain)}</em>`:'')}
+document.getElementById('legacyBtn').addEventListener('click',()=>{const all=S.reset+S.earned,tot=prestigeFor(all),gain=tot-S.prestige;const next=Math.pow(tot+1,3)*CONFIG.prestigeDiv;
+ if(gain<1){modal(`<h3>Legacy</h3><p>You need to bake <b>${fmt(Math.max(0,Math.pow(S.prestige+1,3)*CONFIG.prestigeDiv-all))}</b> more cookies (all time) to earn your next prestige level.</p><p>Prestige levels are earned once you have baked <b>1 trillion</b> cookies in total.</p><span class="obtn" data-x>Back</span>`);return}
+ modal(`<h3>Ascend?</h3><p>Your bakery, buildings, upgrades and cookies will be reset. You keep your achievements.</p><p>You will gain <b>${fmt(gain)}</b> prestige level${gain>1?'s':''} and heavenly chip${gain>1?'s':''}.<br><small>Next level at ${fmt(next)} cookies baked all time.</small></p><span class="obtn" id="asc">Ascend</span><span class="obtn" data-x>Cancel</span>`,()=>{document.getElementById('asc').onclick=()=>{closeModal();ascend()}})});
+function ascend(){const tot=prestigeFor(S.reset+S.earned),gain=tot-S.prestige;S.prestige=tot;S.chips+=gain;S.ascensions++;S.reset+=S.earned;
+ S.cookies=0;S.earned=0;S.handmade=0;S.clicks=0;S.gcRun=0;S.amount=B.map(()=>0);S.made=B.map(()=>0);
+ S.ups=S.ups.filter(n=>UPN[n]&&UPN[n].pool);S.unl=[];owned=new Set(S.ups);unlSet=new Set();buffs=[];shimmers.slice().forEach(removeShimmer);chain=null;stormT=0;S.start=Date.now();
+ checkAch();save(false);openHeaven()}
+function openHeaven(){const h=document.getElementById('heaven');
+ h.innerHTML=`<h2>Heavenly bakery</h2><div class="chips">Prestige level <b>${fmt(S.prestige)}</b> · Heavenly chips: <b>${fmt(S.chips)}</b></div><div id="hgrid">${UP.filter(u=>u.pool).map(u=>{const own=has(u.name),can=!own&&(!u.req||has(u.req));return `<div class="hup ${own?'own':can?'':'no'}" data-h="${u.name.replace(/"/g,'&quot;')}">${u.icon}<div><b>${u.name}</b><small>${u.desc}</small><span class="hp">${own?'Owned':fmt(u.price)+(u.price===1?' chip':' chips')+(u.req&&!has(u.req)?' · needs '+u.req:'')}</span></div></div>`}).join('')}</div><span class="obtn" id="reinc" style="font-size:16px;padding:12px 24px">Reincarnate</span>`;
+ h.classList.add('open');h.querySelectorAll('.hup').forEach(e=>e.onclick=()=>{const u=UPN[e.dataset.h];if(has(u.name)||(u.req&&!has(u.req)))return;if(S.chips<u.price){note('','Not enough chips',`${u.name} costs ${fmt(u.price)} heavenly chips.`);return}S.chips-=u.price;owned.add(u.name);S.ups.push(u.name);snd('ach');openHeaven()});
+ document.getElementById('reinc').onclick=()=>{h.classList.remove('open');if(has("Beginner's box"))S.amount[0]=10;if(has("Beginner's oven"))S.amount[1]=5;compute();renderRows();renderUpgrades();checkUnlocks();updateLegacy();save(false);note(tile('halo','#cdbbff'),'Reincarnated','A new run begins. Good luck!')}}
+
+/* ---------- notes / popups ---------- */
+function note(icon,title,text){const d=document.createElement('div');d.className='note';d.innerHTML=`${icon||''}<div><b>${title}</b>${text}</div>`;d.onclick=()=>d.remove();const n=document.getElementById('notes');n.appendChild(d);while(n.children.length>(innerWidth<=820?2:3))n.firstChild.remove();setTimeout(()=>d.remove(),5000)}
+function popup(x,y,html){const d=document.createElement('div');d.className='popup';d.innerHTML=html;d.style.left=Math.min(Math.max(x,150),innerWidth-150)+'px';d.style.top=y+'px';document.body.appendChild(d);setTimeout(()=>d.remove(),3000)}
+
+/* ---------- sound (synthesized) ---------- */
+let AC=null;
+function snd(k){if(!S||!S.opt.sound)return;try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime;
+ const tone=(f,st,d,type,v)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t+st);g.gain.setValueAtTime(0,t+st);g.gain.linearRampToValueAtTime(v||.12,t+st+.01);g.gain.exponentialRampToValueAtTime(.0001,t+st+d);o.connect(g).connect(AC.destination);o.start(t+st);o.stop(t+st+d+.05)};
+ if(k==='click'){const len=.06,buf=AC.createBuffer(1,AC.sampleRate*len,AC.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=buf;f.type='bandpass';f.frequency.value=900+Math.random()*700;f.Q.value=2;g.gain.value=.5;s.connect(f).connect(g).connect(AC.destination);s.start()}
+ else if(k==='buy'){tone(880,0,.08,'triangle',.1);tone(1320,.06,.12,'triangle',.1)}
+ else if(k==='sell'){tone(660,0,.08,'triangle',.1);tone(440,.06,.12,'triangle',.1)}
+ else if(k==='gold'){[1046,1318,1568,2093].forEach((f,i)=>tone(f,i*.07,.4,'sine',.06))}
+ else if(k==='gclick'){[784,988,1175,1568,1976].forEach((f,i)=>tone(f,i*.04,.25,'triangle',.07))}
+ else if(k==='ach'){tone(523,0,.15,'square',.05);tone(659,.12,.15,'square',.05);tone(784,.24,.35,'square',.05)}
+}catch(e){}}
+
+/* ---------- save ---------- */
+function save(manual){if(!S)return;try{S.lastSave=Date.now();localStorage.setItem(SAVE_KEY,JSON.stringify(S));if(manual){S.flags.saved=1;note('','Game saved','')}}catch(e){if(manual)note('','Could not save','This browser blocked saving.')}}
+function exportSave(){S.lastSave=Date.now();return btoa(unescape(encodeURIComponent(JSON.stringify(S))))}
+function importSave(str){try{const o=JSON.parse(decodeURIComponent(escape(atob(str.trim()))));if(!o||!Array.isArray(o.amount))return false;apply(o);save(false);note('','Save imported','Welcome back!');return true}catch(e){return false}}
+function apply(o){const f=fresh();S=Object.assign(f,o);S.opt=Object.assign(f.opt,o.opt||{});S.flags=Object.assign({},o.flags||{});
+ S.amount=B.map((b,i)=>+(o.amount&&o.amount[i])||0);S.made=B.map((b,i)=>+(o.made&&o.made[i])||0);
+ S.ups=(o.ups||[]).filter(n=>UPN[n]);S.ach=(o.ach||[]).filter(n=>ACHN[n]);S.unl=(o.unl||[]).filter(n=>UPN[n]);
+ owned=new Set(S.ups);achSet=new Set(S.ach);unlSet=new Set(S.unl);buffs=[];
+ compute();setName();renderRows();renderUpgrades();renderBuffs();checkUnlocks();updateLegacy();updateStore()}
+let loaded=null;try{const s=localStorage.getItem(SAVE_KEY);if(s)loaded=JSON.parse(s)}catch(e){}
+buildProducts();apply(loaded||fresh());
+if(loaded&&has('Dream gates')){const away=Math.min(3600,(Date.now()-(loaded.lastSave||Date.now()))/1000);if(away>60){const v=cps*.05*away;earn(v);note(tile('halo','#cdbbff'),'Welcome back!',`While you were away, you baked <b>${fmt(v)}</b> cookies.`)}}
+window.addEventListener('beforeunload',()=>save(false));
+window.addEventListener('pagehide',()=>save(false)); // also fires when Locker closes the game's frame
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save(false)});
+/* tabs (phone) */
+document.getElementById('tabs').addEventListener('click',e=>{const d=e.target.closest('[data-t]');if(!d)return;document.querySelectorAll('#tabs div').forEach(x=>x.classList.toggle('on',x===d));const g=document.getElementById('game');g.classList.toggle('t-store',d.dataset.t==='store');g.classList.toggle('t-bakery',d.dataset.t==='bakery');setTimeout(renderRows,0)});
+nextNews();requestAnimationFrame(draw);
+/* test hooks */
+if(/[?&]test=1/.test(location.search)||window.__TEST){rnd=mulberry(1234);window.__game={get S(){return S},compute,fmt,priceOf,sumPrice,sellValue,buyB,buyU,earn,spawnShimmer,popShimmer,get cps(){return cps},get clickVal(){return clickVal},get bCps(){return bCps},UP,ACH,B,checkUnlocks,checkAch,openMenu,openHeaven,ascend,prestigeFor,get shimmers(){return shimmers},get buffs(){return buffs},setBulk:(m,n)=>{bulkMode=m;bulkN=n}}}
+}
+</script>
+</body>
+</html>
