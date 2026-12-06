@@ -230,7 +230,7 @@ async function loadMe(animate){
   profiles[me]={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,avatar_path:p.avatar_path||null};
   data=Object.assign(blank(),store.get('locker:data:'+me,{}));
   gsP=null;gsReady=false;gsPull();
-  bumpIdle();maintGate();enter(animate);preloadSafe3d();startCheckins();checkWarnings();startGuard();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
+  bumpIdle();maintGate();enter(animate);preloadSafe3d();loadInbox();startCheckins();checkWarnings();startGuard();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
 }
 function enter(animate){
   const swap=()=>{document.body.classList.remove('boot');$('#auth').style.display='none';$('#app').classList.add('show');window.__stopDots();fillMe();go(location.hash.slice(1)||'home');setTimeout(()=>chatInit(),200)};
@@ -332,7 +332,7 @@ function renderHome(){
   const games=party.filter(g=>g.f!=='fake-artist').concat(party.filter(g=>g.f==='fake-artist')).slice(0,4);
   $('#v-home').innerHTML=`
     <header class="hmtop"><span class="logo hmlogo"><b></b>Locker</span>
-      <div class="hmacts"><button class="hmbtn" data-go="profile" data-notif aria-label="Notification settings">${ico('bell')}</button><button class="hmme" data-go="profile" aria-label="Your profile">${avatar(me)}</button></div></header>
+      <div class="hmacts"><button class="hmbtn bell" id="hmBell" data-inbox aria-label="Notifications">${ico('bell')}</button><button class="hmme" data-go="profile" aria-label="Your profile">${avatar(me)}</button></div></header>
     <div class="hmhi"><p>${hi} · ${esc(user.year)} · ${esc(user.school)}</p><h1>Hey <span class="nm">${first}</span></h1></div>
     <div class="hmgrid">
       <div class="hmmain">
@@ -346,6 +346,7 @@ function renderHome(){
     </div>`;
   $('#v-home').onclick=e=>{const T=e.target;let el;
     if(el=T.closest('[data-play]')){curParty=party.find(g=>g.f===el.dataset.play);return go('play')}
+    if(T.closest('[data-inbox]'))return openInbox();
     if(T.closest('[data-daily]'))return openDaily();
     if(T.closest('[data-addstory]'))return addStorySheet();
     if(el=T.closest('[data-story]'))return openStories(el.dataset.story);
@@ -353,7 +354,7 @@ function renderHome(){
     if(el=T.closest('[data-msg]'))return openRoomKey(dKey(el.dataset.msg));
     if(T.closest('[data-yronline]')){go('chat');return chatReady&&onlineSheet()}
     if(el=T.closest('[data-go]')){go(el.dataset.go);if(el.hasAttribute('data-notif'))setTimeout(()=>{const p=$('#pNotif');if(p)p.scrollIntoView({behavior:'smooth',block:'start'})},350)}};
-  homeLive();dlCard($('#hmDaily'));
+  homeLive();dlCard($('#hmDaily'));drawBell();
 }
 function roomName(k){return isC(k)?(groups[k.slice(2)]||{}).name||'Group':pname(k.slice(2).split(':').find(x=>x!==me))}
 function homeLive(){
@@ -734,8 +735,55 @@ function markRead(k){const r=store.get(readKey(),{});r[k]=Date.now();store.set(r
 function ago(t){const d=(Date.now()-t)/6e4;return d<1?'now':d<60?Math.floor(d)+'m':d<1440?Math.floor(d/60)+'h':new Date(t).toLocaleDateString([],{day:'numeric',month:'short'})}
 function preview(k){const l=lastMsg[k];if(!l)return null;const body=l.kind==='poll'?'Poll: '+l.t:l.kind==='invite'?'Game invite · '+gameOf(l.meta&&l.meta.g).n:l.kind==='image'?'Photo'+(l.t?' · '+l.t:''):l.kind==='video'?'Video'+(l.t?' · '+l.t:''):l.kind==='voice'?'Voice note · '+fmtDur(l.meta&&l.meta.d):l.t;return (l.by===me?'You: ':isG(k)||isC(k)?pname(l.by).split(' ')[0]+': ':'')+body}
 const chatVisible=()=>$('#v-chat').classList.contains('on')&&document.visibilityState==='visible';
-function navBadge(){const c=!!user&&chatReady?pendIn().length+myRooms().filter(k=>isUnread(k)&&!isMuted(k)&&!(curRoom&&curRoom.k===k&&chatVisible())).length:0;$('#navBadge').classList.toggle('on',c>0);setUnreadCount(c)}
+function navBadge(){const c=!!user&&chatReady?pendIn().length+myRooms().filter(k=>isUnread(k)&&!isMuted(k)&&!(curRoom&&curRoom.k===k&&chatVisible())).length:0;$('#navBadge').classList.toggle('on',c>0);setUnreadCount(c);drawBell()}
 let typingTick=0;
+/* ---------- notification inbox (the bell on Home) and admin announcements ----------
+   The bell lists announcements, friend requests and unread chats. Its red count is everything new since you last
+   opened it (announcements) plus anything still waiting (requests, unread chats). Announcements come from
+   locker_announcements, which only lets each person see the ones sent to everyone or to their year. */
+let inbox={ann:[],seen:0,ready:false},annChan=null;
+const annNew=()=>inbox.ann.filter(a=>Date.parse(a.created_at)>inbox.seen);
+function bellItems(){const ready=!!user&&typeof chatReady!=='undefined'&&chatReady;
+  return {rq:ready?pendIn():[],un:ready?myRooms().filter(k=>isUnread(k)&&!isMuted(k)).sort((a,b)=>(lastMsg[b]||{}).at-(lastMsg[a]||{}).at):[]}}
+function bellCount(){const {rq,un}=bellItems();return annNew().length+rq.length+un.length}
+function drawBell(){const b=$('#hmBell');if(!b)return;const n=bellCount();let i=b.querySelector('i');
+  if(!i){i=document.createElement('i');b.append(i)}i.textContent=n>99?'99+':n;b.classList.toggle('has',n>0);b.setAttribute('aria-label',n?`Notifications, ${n} new`:'Notifications')}
+async function loadInbox(){if(!sb||!me)return;
+  const since=new Date(Date.now()-30*864e5).toISOString();
+  const [a,st]=await Promise.all([sb.from('locker_announcements').select('*').gte('created_at',since).order('created_at',{ascending:false}).limit(30),
+    sb.from('locker_inbox_state').select('seen_at').maybeSingle()]);
+  inbox.ann=a.data||[];inbox.seen=st.data?Date.parse(st.data.seen_at):Date.now()-3*864e5;inbox.ready=true;drawBell();
+  // something was announced while you were away (in the last 3 days): show the newest one once
+  const fresh=annNew().filter(x=>Date.now()-Date.parse(x.created_at)<3*864e5)[0];if(fresh)setTimeout(()=>annPop(fresh),1500);
+  if(!annChan)annChan=sb.channel('locker-ann-'+me)
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'locker_announcements'},p=>{const x=p.new;if(!x||inbox.ann.some(y=>y.id===x.id))return;inbox.ann.unshift(x);drawBell();refreshInbox();if(x.created_by!==me)annPop(x)})
+    .on('postgres_changes',{event:'DELETE',schema:'public',table:'locker_announcements'},p=>{inbox.ann=inbox.ann.filter(y=>y.id!==(p.old&&p.old.id));drawBell();refreshInbox()})
+    .subscribe()}
+function markInboxSeen(){inbox.seen=Date.now();drawBell();if(sb&&me)sb.from('locker_inbox_state').upsert({user_id:me,seen_at:new Date().toISOString()}).then(()=>{},()=>{})}
+const annWho=a=>a.audience==='all'?'Everyone':a.audience.replace(/^year:/,'');
+function annPop(a){if(!user||$('#annPop')||document.querySelector('.gate'))return;
+  const d=document.createElement('div');d.className='dlg annpop';d.id='annPop';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
+  d.innerHTML=`<div><span class="annic">${ico('bell')}</span><small class="annby">Announcement from Locker · ${esc(ago(Date.parse(a.created_at)))}</small><h3>${esc(a.title)}</h3><p class="annbody">${esc(a.body)}</p><div class="ctr"><button class="btn" data-x>Got it</button></div></div>`;
+  d.onclick=e=>{if(e.target.closest('[data-x]')){d.remove();markInboxSeen()}};document.body.append(d);d.querySelector('[data-x]').focus()}
+let inboxEl=null;
+function inboxHtml(){const {rq,un}=bellItems(),newIds=new Set(annNew().map(a=>a.id));
+  const row=(attrs,icon,title,sub,when,isNew)=>`<button class="inrow${isNew?' new':''}" ${attrs}><span class="inic">${icon}</span><span class="intx"><b>${title}</b><small>${sub}</small></span>${when?`<span class="inwhen">${esc(when)}</span>`:''}</button>`;
+  let h='';
+  if(inbox.ann.length)h+=`<div class="inlab">Announcements</div>`+inbox.ann.map(a=>`<div class="inann${newIds.has(a.id)?' new':''}"><span class="inic">${ico('bell')}</span><div class="intx"><b>${esc(a.title)}</b><p>${esc(a.body)}</p><small>${esc(ago(Date.parse(a.created_at)))}${isAdmin?' · To '+esc(annWho(a)):''}</small></div>${isAdmin?`<button class="ib" data-anndel="${a.id}" aria-label="Delete announcement">${ico('trash')}</button>`:''}</div>`).join('');
+  if(rq.length)h+=`<div class="inlab">Friend requests</div>`+rq.map(f=>row(`data-go="chat"`,avatar(f.requester),`${esc(pname(f.requester))}`,'Wants to be your friend',ago(Date.parse(f.created_at)),true)).join('');
+  if(un.length)h+=`<div class="inlab">Unread chats</div>`+un.map(k=>row(`data-room="${esc(k)}"`,isC(k)?ico('chat'):avatar(k.slice(2).split(':').find(x=>x!==me)),esc(roomName(k)),esc(preview(k)||'New message'),lastMsg[k]?ago(lastMsg[k].at):'',true)).join('');
+  if(!h)h=`<div class="inempty">${ico('check')}<b>You’re all caught up</b><small>New messages, friend requests and announcements show up here.</small></div>`;
+  return h}
+function refreshInbox(){if(inboxEl&&inboxEl.isConnected)inboxEl.querySelector('.inlist').innerHTML=inboxHtml()}
+function openInbox(){if(inboxEl&&inboxEl.isConnected)return;
+  inboxEl=sheetUp(`<h3>Notifications</h3><div class="inlist">${inboxHtml()}</div><div class="ctr"><button class="btn ghost sm" data-nset>${ico('bell')} Notification settings</button><button class="btn sm" data-x>Done</button></div>`,'inbox');
+  markInboxSeen();
+  inboxEl.onclick=async e=>{const d=inboxEl;if(closeOn(d,e))return;let el;
+    if(el=e.target.closest('[data-anndel]')){if(!await ask('Delete this announcement?','It disappears for everyone.','Delete'))return;
+      const {error}=await sb.from('locker_announcements').delete().eq('id',+el.dataset.anndel);if(error)return toast('Couldn’t delete it. Try again.');inbox.ann=inbox.ann.filter(a=>a.id!==+el.dataset.anndel);refreshInbox();drawBell();return}
+    if(el=e.target.closest('[data-room]')){d.remove();return openRoomKey(el.dataset.room)}
+    if(e.target.closest('[data-go]')){d.remove();return go('chat')}
+    if(e.target.closest('[data-nset]')){d.remove();go('profile');setTimeout(()=>{const p=$('#pNotif');if(p)p.scrollIntoView({behavior:'smooth',block:'start'})},350)}}}
 function drawTyping(){const t=$('#cTyping');if(!curRoom){t.classList.remove('on');return}
   const now=Date.now();Object.keys(typingIn).forEach(id=>{if(typingIn[id].until<now)delete typingIn[id]});
   clearTimeout(typingTick);if(Object.keys(typingIn).length)typingTick=setTimeout(drawTyping,1000);
@@ -1630,11 +1678,11 @@ let adminTab='reports',adminShowResolved=false,adminBans=new Map(),adminUserQ=''
 async function adminLoadBans(){const {data}=await sb.from('locker_bans').select('*');adminBans=new Map((data||[]).map(b=>[b.user_id,b]))}
 async function renderAdmin(box){
   box.innerHTML=`<div class="astats" id="aStats">${['People','Joined this week','Open reports','Banned'].map(l=>`<div class="stat"><small>${l}</small><b>–</b></div>`).join('')}</div>
-  <div class="atabs" role="tablist"><button data-at="reports" class="${adminTab==='reports'?'on':''}">Reports</button><button data-at="alerts" class="${adminTab==='alerts'?'on':''}">Alerts</button><button data-at="chats" class="${adminTab==='chats'?'on':''}">Chats</button><button data-at="people" class="${adminTab==='people'?'on':''}">People</button></div>
+  <div class="atabs" role="tablist"><button data-at="reports" class="${adminTab==='reports'?'on':''}">Reports</button><button data-at="alerts" class="${adminTab==='alerts'?'on':''}">Alerts</button><button data-at="chats" class="${adminTab==='chats'?'on':''}">Chats</button><button data-at="people" class="${adminTab==='people'?'on':''}">People</button><button data-at="announce" class="${adminTab==='announce'?'on':''}">Announce</button></div>
   <div id="aBody"><div class="mempty" style="padding:30px"><div class="spin"></div></div></div>`;
   box.querySelector('.atabs').onclick=e=>{const b=e.target.closest('[data-at]');if(!b)return;adminTab=b.dataset.at;renderAdmin(box)};
   await adminLoadBans();adminStats();
-  adminTab==='reports'?adminReports():adminTab==='alerts'?adminAlerts():adminTab==='chats'?adminChats():adminPeople();
+  adminTab==='reports'?adminReports():adminTab==='alerts'?adminAlerts():adminTab==='chats'?adminChats():adminTab==='announce'?adminAnnounce():adminPeople();
 }
 async function adminStats(){
   const week=new Date(Date.now()-7*864e5).toISOString();
@@ -1712,6 +1760,23 @@ async function adminPeopleList(){
     await adminLoadBans();adminStats();adminPeopleList()});
 }
 
+function adminAnnounce(){const body=$('#aBody');if(!body)return;
+  const years=[...new Set(Object.values(YEARS_BY).flat())];
+  body.innerHTML=`<div class="annform"><p class="cempty" style="text-align:left;padding:0 0 10px">Sends a notification that pops up for everyone you choose, straight away if they’re using Locker, or next time they open it. It also stays in their notifications for 30 days.</p>
+    <div class="field"><label for="anT">Title</label><input class="inp" id="anT" maxlength="80" placeholder="e.g. New game added!"></div>
+    <div class="field"><label for="anB">Message</label><textarea class="inp" id="anB" maxlength="1000" rows="4" placeholder="What do you want to tell people?"></textarea></div>
+    <div class="field"><label for="anA">Send to</label><select class="inp" id="anA"><option value="all">Everyone</option>${years.map(y=>`<option value="year:${esc(y)}">${esc(y)} only</option>`).join('')}</select></div>
+    <div class="ctr"><button class="btn" id="anGo">${ico('bell')} Send announcement</button></div></div>
+    <div class="inlab" style="margin-top:18px">Sent in the last 30 days</div><div id="anList" class="inlist"></div>`;
+  const list=()=>{const l=$('#anList');if(!l)return;l.innerHTML=inbox.ann.length?inbox.ann.map(a=>`<div class="inann"><span class="inic">${ico('bell')}</span><div class="intx"><b>${esc(a.title)}</b><p>${esc(a.body)}</p><small>${esc(ago(Date.parse(a.created_at)))} · To ${esc(annWho(a))}</small></div><button class="ib" data-anndel="${a.id}" aria-label="Delete announcement">${ico('trash')}</button></div>`).join(''):'<p class="cempty">Nothing sent yet.</p>'};list();
+  $('#anList').onclick=async e=>{const el=e.target.closest('[data-anndel]');if(!el)return;if(!await ask('Delete this announcement?','It disappears for everyone.','Delete'))return;
+    const {error}=await sb.from('locker_announcements').delete().eq('id',+el.dataset.anndel);if(error)return toast('Couldn’t delete it. Try again.');inbox.ann=inbox.ann.filter(a=>a.id!==+el.dataset.anndel);list();drawBell()};
+  $('#anGo').onclick=async()=>{const t=$('#anT').value.trim(),b=$('#anB').value.trim(),a=$('#anA').value,btn=$('#anGo');
+    if(!t||!b)return toast('Add a title and a message.');
+    if(!await ask('Send this announcement?',`It will pop up for ${a==='all'?'everyone on Locker':a.slice(5)+' straight away'}.`,'Send'))return;
+    btn.disabled=true;const {data,error}=await sb.from('locker_announcements').insert({title:t,body:b,audience:a}).select().single();btn.disabled=false;
+    if(error)return toast('Couldn’t send it. Try again.');
+    if(!inbox.ann.some(y=>y.id===data.id))inbox.ann.unshift(data);$('#anT').value='';$('#anB').value='';list();drawBell();toast('Announcement sent')}}
 async function adminAlerts(){
   const body=$('#aBody');if(!body)return;
   const {data,error}=await sb.rpc('locker_admin_alerts');if(!$('#aBody')||adminTab!=='alerts')return;
