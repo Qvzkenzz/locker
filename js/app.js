@@ -2011,3 +2011,14 @@ function dailyGame(el){
 /* ---------- bridge for js/ai.js ---------- */
 window.LockerApp={sb,CFG,esc,ico,toast,ask,promptText,store,go,avatar:id=>avatar(id),get user(){return user},get admin(){return isAdmin},nation(){return user?nationOf(user.school,user.year):'S'}};
 }
+
+/* ---------- testing is over: the old test address points people to the real site ---------- */
+(function(){
+  if(location.hostname!=='lockertester321.vercel.app')return;
+  const go='https://getlocker.vercel.app/';
+  const show=()=>{if(document.getElementById('movedBox'))return;
+    const d=document.createElement('div');d.id='movedBox';d.className='moved';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','movedT');
+    d.innerHTML=`<div class="movedc"><div class="movedi" aria-hidden="true">🎉</div><h2 id="movedT">Testing is over</h2><p>Thanks for helping test Locker! The real site is now live at <b>getlocker.vercel.app</b>. Your account, chats and streaks are all there. Just sign in with the same username and password.</p><a class="movedb" href="${go}">Go to the new site</a></div>`;
+    document.body.append(d);setTimeout(()=>d.querySelector('.movedb').focus(),50)};
+  if(document.body)show();else document.addEventListener('DOMContentLoaded',show);
+})();

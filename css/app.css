@@ -1045,3 +1045,14 @@ html.lite .gblur i:nth-child(1),html.lite .gblur i:nth-child(3){display:none}
     height:calc(100vh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));
     height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)))}
 }
+
+/* notice on the old test address */
+.moved{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:20px;background:rgba(10,10,12,.55);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);animation:movedIn .3s ease both}
+.movedc{width:min(100%,400px);padding:28px 24px 24px;border-radius:24px;background:#fff;color:#111;text-align:center;box-shadow:0 30px 80px -20px rgba(0,0,0,.45)}
+[data-theme="dark"] .movedc{background:#1c1c21;color:#f3f3f5}
+.movedi{font-size:44px;line-height:1;margin-bottom:10px}
+.movedc h2{margin:0 0 8px;font-size:24px;font-weight:800;letter-spacing:-.02em}
+.movedc p{margin:0 0 20px;font-size:15px;line-height:1.5;opacity:.8}
+.movedb{display:block;padding:14px 18px;border-radius:14px;background:#22c55e;color:#fff;font-weight:750;font-size:16px;text-decoration:none;box-shadow:0 4px 0 #15803d}
+.movedb:active{transform:translateY(2px);box-shadow:0 2px 0 #15803d}
+@keyframes movedIn{from{opacity:0}}
