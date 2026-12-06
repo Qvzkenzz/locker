@@ -442,7 +442,7 @@ function tick(){
  if(T%6===0)updateStore(false);
  if(T%(FPS*CONFIG.autosave)===0)save(false);
 }
-function logic(){const now=performance.now();acc+=Math.min(3600,(now-lastNow)/1000);lastNow=now;
+function logic(){if(hiddenAt&&!document.hidden)return resumeFromHidden();const now=performance.now();acc+=Math.min(3600,(now-lastNow)/1000);lastNow=now;
  let n=Math.floor(acc*FPS);if(n>FPS*2){const bulk=n-FPS;const sec=bulk/FPS;earn(cps*sec);for(let i=0;i<B.length;i++)S.made[i]+=S.amount[i]*bCps[i]*globalMult*sec;for(const f of buffs)f.t-=sec;gcT+=sec;acc-=sec;n=FPS}
  for(let k=0;k<n;k++){tick();acc-=1/FPS}}
 setInterval(logic,1000/FPS);
@@ -662,12 +662,24 @@ let loaded=null;try{const s=localStorage.getItem(SAVE_KEY);if(s)loaded=JSON.pars
 buildProducts();apply(loaded||fresh());
 /* offline earnings: your bakery keeps baking while the game is closed, at part of your normal speed */
 function offlineRate(){return has('Dream gates')?{rate:.5,hours:24}:{rate:.25,hours:8}}
+function bakeAway(secs,rate){if(cps<=0||secs<=0)return 0;const v=cps*rate*secs;earn(v);for(let i=0;i<B.length;i++)S.made[i]+=S.amount[i]*bCps[i]*globalMult*rate*secs;S.offline=(S.offline||0)+v;return v}
+function welcome(away,v,o,full){if(v<1)return;
+  modal(`<div style="width:72px;margin:0 auto 6px">${sv(IC.cookie,72)}</div><h3>Welcome back!</h3><p>You were away for <b>${dt(away*1000)}</b>.<br>While you were gone, your bakery baked</p><div style="font:400 30px Kavoon,serif;margin:4px 0 10px;text-shadow:0 2px 0 #000">${fmt(v)} cookies</div>${full?`<p style="font-size:12px;color:#aaa">The game stayed open, so your bakery kept baking at full speed.</p>`:`<p style="font-size:12px;color:#aaa">Your bakery bakes at <b>${Math.round(o.rate*100)}%</b> speed while you're away, for up to <b>${o.hours} hours</b>.${away>o.hours*3600?` You were away longer than that, so the rest went unbaked.`:''}${has('Dream gates')?'':` The <b>Dream gates</b> heavenly upgrade raises this to 50% for up to 24 hours.`}</p>`}<span class="obtn" data-x style="font-size:15px;padding:10px 22px">Collect</span>`);snd('ach');save(false)}
+// the game was closed: bake for the time since it last saved
 if(loaded&&loaded.lastSave){const away=(Date.now()-loaded.lastSave)/1000,o=offlineRate(),secs=Math.min(o.hours*3600,Math.max(0,away));
- if(secs>=60&&cps>0){const v=cps*o.rate*secs;earn(v);for(let i=0;i<B.length;i++)S.made[i]+=S.amount[i]*bCps[i]*globalMult*o.rate*secs;S.offline=(S.offline||0)+v;
-  modal(`<div style="width:72px;margin:0 auto 6px">${sv(IC.cookie,72)}</div><h3>Welcome back!</h3><p>You were away for <b>${dt(away*1000)}</b>.<br>While you were gone, your bakery baked</p><div style="font:400 30px Kavoon,serif;margin:4px 0 10px;text-shadow:0 2px 0 #000">${fmt(v)} cookies</div><p style="font-size:12px;color:#aaa">Your bakery bakes at <b>${Math.round(o.rate*100)}%</b> speed while you're away, for up to <b>${o.hours} hours</b>.${away>o.hours*3600?` You were away longer than that, so the rest went unbaked.`:''}${has('Dream gates')?'':` The <b>Dream gates</b> heavenly upgrade raises this to 50% for up to 24 hours.`}</p><span class="obtn" data-x style="font-size:15px;padding:10px 22px">Collect</span>`);snd('ach');save(false)}}
+ if(secs>=60)welcome(away,bakeAway(secs,o.rate),o)}
+/* the game was left open in the background (another app or tab, or the phone locked). Phones freeze the page,
+   so nothing bakes; computers keep it running at full speed. Either way, when you come back you get at least the
+   offline amount for the time you were gone, and the same welcome-back screen. */
+let hiddenAt=0,hiddenBase=0;
+function resumeFromHidden(){if(!hiddenAt)return;const away=(Date.now()-hiddenAt)/1000,got=Math.max(0,S.earned-hiddenBase);hiddenAt=0;lastNow=performance.now();acc=0;
+  if(away<60){const miss=cps*away-got;if(miss>0)earn(miss);return}   // a quick look away: full speed, no fuss
+  const o=offlineRate(),due=cps*o.rate*Math.min(o.hours*3600,away);
+  const extra=due>got&&cps>0?bakeAway((due-got)/(cps*o.rate),o.rate):0;
+  welcome(away,got+extra,o,extra<=0)}
 window.addEventListener('beforeunload',()=>save(false));
 window.addEventListener('pagehide',()=>save(false)); // also fires when Locker closes the game's frame
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save(false)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save(false);if(!hiddenAt){hiddenAt=Date.now();hiddenBase=S.earned}}else resumeFromHidden()});
 /* tabs (phone) */
 document.getElementById('tabs').addEventListener('click',e=>{const d=e.target.closest('[data-t]');if(!d)return;document.querySelectorAll('#tabs div').forEach(x=>x.classList.toggle('on',x===d));const g=document.getElementById('game');g.classList.toggle('t-store',d.dataset.t==='store');g.classList.toggle('t-bakery',d.dataset.t==='bakery');setTimeout(renderRows,0)});
 nextNews();requestAnimationFrame(draw);
