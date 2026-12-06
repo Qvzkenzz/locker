@@ -230,7 +230,7 @@ async function loadMe(animate){
   profiles[me]={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,avatar_path:p.avatar_path||null};
   data=Object.assign(blank(),store.get('locker:data:'+me,{}));
   gsP=null;gsReady=false;gsPull();
-  bumpIdle();maintGate();enter(animate);startCheckins();checkWarnings();startGuard();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
+  bumpIdle();maintGate();enter(animate);preloadSafe3d();startCheckins();checkWarnings();startGuard();if(!p.terms_accepted_at||Date.parse(p.terms_accepted_at)<Date.parse(TERMS_DATE))setTimeout(()=>askTerms(!!p.terms_accepted_at),1200);return true;
 }
 function enter(animate){
   const swap=()=>{document.body.classList.remove('boot');$('#auth').style.display='none';$('#app').classList.add('show');window.__stopDots();fillMe();go(location.hash.slice(1)||'home');setTimeout(()=>chatInit(),200)};
@@ -1924,6 +1924,12 @@ function dlCard(el){if(!el)return;
   el.innerHTML=`<button class="hmdl ${cls}" data-daily type="button"><span class="dlart">${SAFE_ART(s.solved)}${cls==='new'||cls==='go'?'<i class="dlping"></i>':''}</span><span class="tx"><small>Daily Lock #${s.no}${s.streak&&!(s.done&&!s.solved)?` <span class="dlstk">${FLAME}${s.streak}</span>`:''}</small><b>${title}</b><span class="sub">${esc(sub)}</span></span><span class="go">${cta}${ico('arrow')}</span></button>`;
 }
 
+/* the 3D safe is a big file (three.js), so it downloads in the background after login and is ready when Daily Lock opens */
+let safe3dP=null,can3dV=null;
+const can3d=()=>{if(can3dV===null){if(/[?&]safe3d=0/.test(location.search))return can3dV=false;
+  try{const c=document.createElement('canvas');can3dV=!!(window.WebGLRenderingContext&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){can3dV=false}}return can3dV};
+function loadSafe3d(){if(!safe3dP)safe3dP=import(new URL('js/safe3d.js?v=3',document.baseURI).href).catch(e=>{safe3dP=null;throw e});return safe3dP}
+function preloadSafe3d(){if(!can3d())return;const go=()=>loadSafe3d().catch(()=>{});window.requestIdleCallback?requestIdleCallback(go,{timeout:5000}):setTimeout(go,2500)}
 function dailyGame(el){
   const strip=[0,1,2,3,4,5,6,7,8,9,0].map(d=>`<i>${d}</i>`).join('');
   const handle=`<svg viewBox="0 0 100 100" aria-hidden="true"><g class="dspin">${[0,45,90,135].map(a=>`<g transform="rotate(${a} 50 50)"><path d="M50 6v88" stroke="#17171a" stroke-width="11" stroke-linecap="round"/><path d="M50 6v88" stroke="#ffcf33" stroke-width="5.5" stroke-linecap="round"/></g>`).join('')}${[0,45,90,135,180,225,270,315].map(a=>`<circle cx="${50+44*Math.sin(a*Math.PI/180)}" cy="${50-44*Math.cos(a*Math.PI/180)}" r="6" fill="#ffcf33" stroke="#17171a" stroke-width="3.5"/>`).join('')}<circle cx="50" cy="50" r="18" fill="#ffcf33" stroke="#17171a" stroke-width="4"/><circle cx="50" cy="50" r="7" fill="#17171a"/></g></svg>`;
@@ -1947,8 +1953,11 @@ function dailyGame(el){
   const wv=[1,2,3,4],snapT=[0,0,0,0];let s=dlToday()?DL.st:null,busy=false,cur=0,scope='school',tk=0,alive=true,S3=null,entry='';
   /* the real 3D safe (js/safe3d.js, three.js); the flat safe stays if a device can't draw it */
   const sync3=()=>{if(!S3||!s)return;S3.setState({last:s.guesses[s.guesses.length-1]||null,solved:s.solved,done:s.done,code:s.code})};
-  if(!/[?&]safe3d=0/.test(location.search))import(new URL('js/safe3d.js?v=3',document.baseURI).href).then(mod=>{if(!alive)return;S3=mod.mountSafe($('#d3'),{onKey:k=>pad(k),onHandle:()=>tryCode()});if(!S3)return;st.classList.add('is3d');st.parentElement.classList.add('dl3d');sync3();
-    if(s&&$('#dTip'))$('#dTip').textContent=tipText()}).catch(e=>console.warn('3D safe off:',e&&e.message));
+  let wait3=false;
+  const flat=()=>{wait3=false;st.classList.remove('is3d','d3wait');st.parentElement.classList.remove('dl3d');if(s&&$('#dTip'))$('#dTip').textContent=tipText()};
+  if(can3d()){wait3=true;st.classList.add('is3d','d3wait');st.parentElement.classList.add('dl3d');
+    loadSafe3d().then(mod=>{if(!alive)return;S3=mod.mountSafe($('#d3'),{onKey:k=>pad(k),onHandle:()=>tryCode()});if(!S3)return flat();wait3=false;st.classList.remove('d3wait');sync3();
+      if(s&&$('#dTip'))$('#dTip').textContent=tipText()}).catch(e=>{console.warn('3D safe off:',e&&e.message);if(alive)flat()})}
   const tipText=()=>`${S3?'Type the code on the keypad and press ENTER.':'Tap a number to turn it up one. Swipe down on it to go back.'}${s&&s.repeats?' Numbers can repeat.':' The code never repeats a number.'}`;
   /* the 3D safe's keypad: 0-9 type, * rubs out, # tries */
   function pad(k){if(busy||!s||s.done)return;
@@ -2008,7 +2017,7 @@ function dailyGame(el){
       :`<li class="dbe">Nobody’s cracked it yet${sc==='year'?' in your year':''}. Be the first!</li>`}
   $('#dSeg').onclick=e=>{const b=e.target.closest('[data-s]');if(!b||b.dataset.s===scope)return;$$('#dSeg button').forEach(x=>x.classList.toggle('on',x===b));board(b.dataset.s)};
 
-  async function tryCode(){if(busy||!s||s.done)return;
+  async function tryCode(){if(busy||!s||s.done||wait3)return;
     for(let i=0;i<4;i++)snapNow(i);
     const g=S3?entry:wv.join('');
     if(S3&&g.length<4){S3.flash(g?'4 DIGITS':'TYPE CODE');buzz([10,30,10]);return}
@@ -2030,7 +2039,7 @@ function dailyGame(el){
     busy=false;$$('[data-dlcard]').forEach(dlCard)}
   $('#dGo').onclick=tryCode;$('#dHandle').onclick=tryCode;
 
-  const kd=e=>{if(!alive||e.target.closest('input,textarea,[contenteditable]'))return;
+  const kd=e=>{if(!alive||wait3||e.target.closest('input,textarea,[contenteditable]'))return;
     if(S3&&/^[0-9]$/.test(e.key)){e.preventDefault();if(busy||!s||s.done)return;S3.press(e.key);pad(e.key)}
     else if(S3&&e.key==='Backspace'){e.preventDefault();if(busy||!s||s.done)return;S3.press('*');pad('*')}
     else if(/^[0-9]$/.test(e.key)){if(busy||!s||s.done)return;const n=+e.key;if(n!==wv[cur]){wv[cur]=n;paint(cur,1);wheels[cur].classList.remove('tick');void wheels[cur].offsetWidth;wheels[cur].classList.add('tick')}cur=(cur+1)%4;e.preventDefault()}

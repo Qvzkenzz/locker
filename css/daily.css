@@ -203,3 +203,9 @@
 .dleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .dleg .g{background:#22c55e}.dleg .a{background:#ffcf33}.dleg .x{background:#8a8f96}
 @media (max-width:420px){.qg.dl3d .d3{height:min(72svh,640px)}.is3d .dleg{gap:9px;font-size:11px;padding:6px 11px}.qg.dl3d .qs{padding:5px 10px 6px}.qg.dl3d .qs b{font-size:17px}}
+
+/* while the 3D safe is still downloading: the dark studio with a small spinner, never the flat safe */
+.qstage.d3wait .d3::before{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid rgba(255,255,255,.16);border-top-color:rgba(255,255,255,.85);animation:d3spin .8s linear infinite;z-index:2}
+.qstage.d3wait .dleg{opacity:0}
+@keyframes d3spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.qstage.d3wait .d3::before{animation-duration:2.4s}}
