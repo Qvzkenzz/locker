@@ -682,6 +682,30 @@ function resumeFromHidden(){if(!hiddenAt)return;const away=(Date.now()-hiddenAt)
 window.addEventListener('beforeunload',()=>save(false));
 window.addEventListener('pagehide',()=>save(false)); // also fires when Locker closes the game's frame
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save(false);if(!hiddenAt){hiddenAt=Date.now();hiddenBase=S.earned}}else resumeFromHidden()});
+/* secret admin cheats: only Locker admins can open this. Hold the cookie counter for 2 seconds, or type "dough".
+   Everyone else gets nothing, and nothing on screen hints that it exists. */
+function isAdm(){try{return window.parent!==window&&!!window.parent.LockerApp&&window.parent.LockerApp.admin===true}catch(e){return false}}
+function cheatRefresh(){owned=new Set(S.ups);achSet=new Set(S.ach);compute();renderRows();renderUpgrades();checkUnlocks();updateLegacy();updateStore(true);save(false)}
+function parseAmt(t){const m=String(t).trim().toLowerCase().replace(/,/g,'').match(/^([\d.]+)\s*(k|m|b|t|qa|qi)?$/);if(!m)return NaN;return parseFloat(m[1])*({k:1e3,m:1e6,b:1e9,t:1e12,qa:1e15,qi:1e18}[m[2]]||1)}
+const CHEATS=[
+ ['Cookies',[['+1 hour of baking',()=>earn(Math.max(cps,1)*3600)],['+1 day of baking',()=>earn(Math.max(cps,1)*86400)],['×10 cookies',()=>earn(Math.max(S.cookies,100)*9)]]],
+ ['Buildings',[['+1 of each',()=>S.amount=S.amount.map(n=>n+1)],['+10 of each',()=>S.amount=S.amount.map(n=>n+10)],['+100 of each',()=>S.amount=S.amount.map(n=>n+100)]]],
+ ['Upgrades',[['Unlock all upgrades',()=>UP.forEach(u=>{if(!u.pool&&!S.ups.includes(u.name))S.ups.push(u.name)})],['Unlock all heavenly upgrades',()=>UP.forEach(u=>{if(u.pool&&!S.ups.includes(u.name))S.ups.push(u.name)})],['+1,000 heavenly chips',()=>{S.chips+=1000}]]],
+ ['Golden cookies',[['Spawn a golden cookie',()=>{closeModal();spawnShimmer('golden')}],['Spawn 10',()=>{closeModal();for(let i=0;i<10;i++)spawnShimmer('golden')}]]],
+ ['Achievements',[['Unlock all achievements',()=>ACH.forEach(a=>{if(!S.ach.includes(a.name))S.ach.push(a.name)})]]]];
+function openCheats(){if(!isAdm())return;
+ modal(`<h3>🛡️ Admin cheats</h3><p style="font-size:12px;color:#aaa">Only Locker admins can see this.</p>
+  <div style="text-align:left;max-height:60vh;overflow:auto">${CHEATS.map((g,gi)=>`<div style="margin:8px 0 2px;font-weight:700">${g[0]}</div>${g[1].map((c,ci)=>`<span class="obtn" data-c="${gi}.${ci}">${c[0]}</span>`).join('')}`).join('')}
+  <div style="margin:8px 0 2px;font-weight:700">Set cookies to</div><input id="chAmt" placeholder="e.g. 5000, 2.5m, 1t" style="width:150px;padding:7px;border-radius:4px;border:1px solid #c8a060;background:#1c130b;color:#fff"> <span class="obtn" id="chSet">Set</span></div>
+  <span class="obtn" data-x style="margin-top:10px">Close</span>`,()=>{
+   mbox.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{if(!isAdm())return closeModal();const [gi,ci]=b.dataset.c.split('.').map(Number),c=CHEATS[gi][1][ci];c[1]();cheatRefresh();note('','Cheat used',c[0])});
+   document.getElementById('chSet').onclick=()=>{if(!isAdm())return closeModal();const v=parseAmt(document.getElementById('chAmt').value);if(!(v>=0)||!isFinite(v))return note('','Cheat','Type a number like 5000 or 2.5m');S.cookies=v;if(S.earned<v)S.earned=v;cheatRefresh();note('','Cheat used','Cookies set to '+fmt(v))}})}
+(()=>{const box=document.getElementById('cookieBox');let t=0;
+ if(isAdm())Object.assign(box.style,{pointerEvents:'auto',userSelect:'none',webkitUserSelect:'none',webkitTouchCallout:'none'});   // the counter normally ignores touches
+ const start=()=>{clearTimeout(t);if(isAdm())t=setTimeout(openCheats,2000)},stop=()=>clearTimeout(t);
+ box.addEventListener('pointerdown',start);['pointerup','pointerleave','pointercancel'].forEach(e=>box.addEventListener(e,stop));
+ box.addEventListener('contextmenu',e=>{if(isAdm())e.preventDefault()});
+ let typed='';document.addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;typed=(typed+(e.key||'')).slice(-5).toLowerCase();if(typed==='dough'){typed='';openCheats()}})})();
 /* tabs (phone) */
 document.getElementById('tabs').addEventListener('click',e=>{const d=e.target.closest('[data-t]');if(!d)return;document.querySelectorAll('#tabs div').forEach(x=>x.classList.toggle('on',x===d));const g=document.getElementById('game');g.classList.toggle('t-store',d.dataset.t==='store');g.classList.toggle('t-bakery',d.dataset.t==='bakery');setTimeout(renderRows,0)});
 nextNews();requestAnimationFrame(draw);
