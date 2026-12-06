@@ -302,6 +302,7 @@ function renderHome(){
       <div class="hmmain">
         <div id="hmStories" class="hmstories"></div>
         <div id="hmUnread"></div>
+        <div id="hmDaily" class="hmdaily" data-dlcard></div>
         <div class="hmsec"><h2>Play together</h2><button class="lnk" data-go="games">All games</button></div>
         <div class="hmgames">${games.map((g,i)=>`<button class="hmg" style="--i:${i}" data-play="${g.f}"><span class="art">${g.a}</span><span class="t"><b>${esc(g.n)}</b><small>${esc(g.d)}</small></span></button>`).join('')}</div>
       </div>
@@ -309,13 +310,14 @@ function renderHome(){
     </div>`;
   $('#v-home').onclick=e=>{const T=e.target;let el;
     if(el=T.closest('[data-play]')){curParty=party.find(g=>g.f===el.dataset.play);return go('play')}
+    if(T.closest('[data-daily]'))return openDaily();
     if(T.closest('[data-addstory]'))return addStorySheet();
     if(el=T.closest('[data-story]'))return openStories(el.dataset.story);
     if(el=T.closest('[data-room]'))return openRoomKey(el.dataset.room);
     if(el=T.closest('[data-msg]'))return openRoomKey(dKey(el.dataset.msg));
     if(T.closest('[data-yronline]')){go('chat');return chatReady&&onlineSheet()}
     if(el=T.closest('[data-go]')){go(el.dataset.go);if(el.hasAttribute('data-notif'))setTimeout(()=>{const p=$('#pNotif');if(p)p.scrollIntoView({behavior:'smooth',block:'start'})},350)}};
-  homeLive();
+  homeLive();dlCard($('#hmDaily'));
 }
 function roomName(k){return isC(k)?(groups[k.slice(2)]||{}).name||'Group':pname(k.slice(2).split(':').find(x=>x!==me))}
 function homeLive(){
@@ -1377,6 +1379,8 @@ $('#pBack').onclick=()=>go('games');
 $('#pFull').onclick=()=>{const f=$('#pFrame iframe');if(!f)return;const r=f.requestFullscreen||f.webkitRequestFullscreen;if(r)Promise.resolve(r.call(f)).catch(()=>toast('Full screen isn’t available here'));else toast('Full screen isn’t available here')};
 function showGameList(){
   stopGame();$('#gStage').classList.remove('on');$('#gList').style.display='';
+  let gd=$('#gDaily');if(!gd){gd=document.createElement('div');gd.id='gDaily';gd.className='gdaily';gd.dataset.dlcard='';$('#gList .lead').after(gd);gd.onclick=e=>{if(e.target.closest('[data-daily]'))openGame(DAILYG)}}
+  dlCard(gd);
   $('#gGrid').innerHTML=games.map((g,i)=>{const b=best(g.k);return `<button class="tile gcard" style="--i:${i}" data-g="${i}"><div class="art">${arts[g.k]}</div><div><h3>${g.n}</h3><p>${g.d}${b!=null?` · Best ${bestLabel[g.k](b)}`:''}</p></div></button>`}).join('');
   $$('#gGrid [data-g]').forEach(b=>b.onclick=()=>openGame(games[b.dataset.g]));
   const card=(list,off,tag)=>list.map((g,i)=>`<button class="tile gcard" style="--i:${i+off}" data-${tag}="${i}"><div class="art">${g.a}</div>${ico('arrow','i arr')}<div><h3>${g.n}</h3><p>${g.d}</p></div></button>`).join('');
@@ -1847,6 +1851,159 @@ renderForm();
   sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&user)location.replace(location.pathname)});
 })();
 addEventListener('online',()=>{if(user&&chatReady&&curRoom)openRoom(curRoom,true)});
+
+/* ---------- Daily Lock: one safe, one secret 4-digit code a day, the same for everyone ----------
+   The code only lives on the server (locker_daily_* in Supabase), so nobody can peek. Tap a dial to
+   turn it up one (swipe down to turn it back), pull the handle to try. The lamps on the door light
+   green for a right number in the right spot and amber for a right number in the wrong spot. */
+const DL={st:null,at:0,loading:null};
+const ukDay=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const ukLeft=()=>{const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'}).formatToParts(new Date()),g=t=>+((p.find(x=>x.type===t)||{}).value||0);return Math.max(60,86400-(g('hour')*3600+g('minute')*60+g('second')))};
+const dlLeft=()=>{const s=ukLeft(),h=s/3600|0,m=Math.floor(s%3600/60);return h?`${h}h ${m}m`:`${Math.max(1,m)}m`};
+const dlClock=ms=>{const s=Math.max(0,Math.floor((ms||0)/1000));return `${s/60|0}:${String(s%60).padStart(2,'0')}`};
+const dlToday=()=>DL.st&&DL.st.day===ukDay();
+async function dlLoad(start){const {data,error}=await sb.rpc('locker_daily_state',{start:!!start});if(error)throw error;DL.st=data;DL.at=Date.now();return data}
+const SAFE_ART=open=>`<svg class="dlsvg" viewBox="0 0 120 100" aria-hidden="true"><rect x="16" y="6" width="88" height="82" rx="15" fill="#34405a" stroke="#17171a" stroke-width="4"/>${open
+  ?`<rect x="26" y="16" width="68" height="62" rx="9" fill="#ffcf33" stroke="#17171a" stroke-width="3"/><circle cx="52" cy="58" r="8" fill="#ffe680" stroke="#17171a" stroke-width="3"/><circle cx="68" cy="54" r="8" fill="#ffe680" stroke="#17171a" stroke-width="3"/><circle cx="60" cy="44" r="8" fill="#ffe680" stroke="#17171a" stroke-width="3"/><path d="M26 16 4 24v46l22 8z" fill="#55688f" stroke="#17171a" stroke-width="3" stroke-linejoin="round"/>`
+  :`<rect x="25" y="15" width="70" height="64" rx="10" fill="#55688f" stroke="#17171a" stroke-width="3"/><circle cx="60" cy="47" r="18" fill="#ffcf33" stroke="#17171a" stroke-width="3.5"/><circle cx="60" cy="47" r="6" fill="#17171a"/><path d="M60 29v7M60 58v7M42 47h7M71 47h7" stroke="#17171a" stroke-width="3" stroke-linecap="round"/><circle cx="34" cy="24" r="2.5" fill="#17171a"/><circle cx="86" cy="24" r="2.5" fill="#17171a"/><circle cx="34" cy="70" r="2.5" fill="#17171a"/><circle cx="86" cy="70" r="2.5" fill="#17171a"/>`}<rect x="26" y="87" width="16" height="9" rx="3" fill="#17171a"/><rect x="78" y="87" width="16" height="9" rx="3" fill="#17171a"/></svg>`;
+const FLAME='<svg class="dlfl" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z" fill="#ff7a1a" stroke="#17171a" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+arts.daily=`<span class="gart" style="background:#ffe48a">${SAFE_ART(false)}</span>`;
+const DAILYG={k:'daily',n:'Daily Lock',f:dailyGame};
+function openDaily(){if(!$('#v-games').classList.contains('on'))go('games');openGame(DAILYG)}
+
+/* the card on the homepage and at the top of Games */
+function dlCard(el){if(!el)return;
+  const s=dlToday()?DL.st:null;
+  if(!s||Date.now()-DL.at>60000){
+    if(!DL.loading)DL.loading=dlLoad(false).then(()=>{DL.loading=null;$$('[data-dlcard]').forEach(dlCard)}).catch(()=>{DL.loading=null;$$('[data-dlcard]').forEach(c=>{if(!dlToday())c.innerHTML=''})});
+    if(!s){el.innerHTML=`<div class="hmdl wait"><span class="dlart">${SAFE_ART(false)}</span><span class="tx"><small>Daily Lock</small><b>Getting today’s safe…</b></span></div>`;return}
+  }
+  const n=s.guesses.length,left=s.max-n;let cls,title,sub,cta;
+  if(s.solved){cls='won';title=`Cracked in ${n} ${n===1?'try':'tries'}!`;sub=`${dlClock(s.elapsed)}${s.rank?` · #${s.rank} at your school`:''} · New safe in ${dlLeft()}`;cta='Results'}
+  else if(s.done){cls='lost';title='Locked out today';sub=`The code was ${s.code} · New safe in ${dlLeft()}`;cta='See it'}
+  else if(n){cls='go';title=`${left} ${left===1?'try':'tries'} left. Keep going`;sub=`You’re ${n} ${n===1?'try':'tries'} in. Don’t lose your streak`;cta='Carry on'}
+  else{cls='new';title='Crack today’s safe';sub=s.played?`${s.played} at your school ${s.played===1?'has':'have'} cracked it`:'Be the first at your school to crack it';cta='Play'}
+  el.innerHTML=`<button class="hmdl ${cls}" data-daily type="button"><span class="dlart">${SAFE_ART(s.solved)}${cls==='new'||cls==='go'?'<i class="dlping"></i>':''}</span><span class="tx"><small>Daily Lock #${s.no}${s.streak&&!(s.done&&!s.solved)?` <span class="dlstk">${FLAME}${s.streak}</span>`:''}</small><b>${title}</b><span class="sub">${esc(sub)}</span></span><span class="go">${cta}${ico('arrow')}</span></button>`;
+}
+
+function dailyGame(el){
+  const strip=[0,1,2,3,4,5,6,7,8,9,0].map(d=>`<i>${d}</i>`).join('');
+  const handle=`<svg viewBox="0 0 100 100" aria-hidden="true"><g class="dspin">${[0,45,90,135].map(a=>`<g transform="rotate(${a} 50 50)"><path d="M50 6v88" stroke="#17171a" stroke-width="11" stroke-linecap="round"/><path d="M50 6v88" stroke="#ffcf33" stroke-width="5.5" stroke-linecap="round"/></g>`).join('')}${[0,45,90,135,180,225,270,315].map(a=>`<circle cx="${50+44*Math.sin(a*Math.PI/180)}" cy="${50-44*Math.cos(a*Math.PI/180)}" r="6" fill="#ffcf33" stroke="#17171a" stroke-width="3.5"/>`).join('')}<circle cx="50" cy="50" r="18" fill="#ffcf33" stroke="#17171a" stroke-width="4"/><circle cx="50" cy="50" r="7" fill="#17171a"/></g></svg>`;
+  el.innerHTML=qShell('daily',[['Tries left','dLeft','8'],['Time','dTime','0:00'],['Streak','dStr','0']],'',
+    `<div class="dsafe" id="dSafe">
+      <div class="dvault" aria-hidden="true"><div class="dloot">${[0,1,2,3,4,5].map(i=>`<i style="--i:${i}"></i>`).join('')}</div><b>Cracked!</b></div>
+      <div class="ddoor" id="dDoor">
+        <span class="dhinge h1"></span><span class="dhinge h2"></span>
+        <div class="dlamps" id="dLamps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="dwin">${[0,1,2,3].map(i=>`<button class="dwheel" data-w="${i}" type="button"><span class="dstrip" style="--i:0">${strip}</span></button>`).join('')}</div>
+        <button class="dhandle" id="dHandle" type="button" aria-label="Pull the handle to try this code">${handle}</button>
+        <span class="dplate">LOCKER</span>
+      </div>
+      <div class="dfeet" aria-hidden="true"><i></i><i></i></div>
+    </div>`,
+    `<button class="qbtn dgo" id="dGo" type="button">${ico('key')}Try this code</button>
+    <p class="hint" id="dTip">Tap a number to turn it up one. Swipe down on it to go back. The code never repeats a number.</p>
+    <div class="dres" id="dRes" hidden></div>
+    <div class="dpanel"><div class="dph"><b>Your tries</b><span class="dkey"><span><i class="g"></i>Right spot</span><span><i class="a"></i>Wrong spot</span></span></div><div class="dlog" id="dLog"></div></div>
+    <div class="dpanel"><div class="dph"><b>Notes</b><small>Tap to cross a number out, again to star it</small></div><div class="dnotes" id="dNotes"></div></div>
+    <div class="dpanel"><div class="dph"><b>Today’s best</b><div class="qseg" id="dSeg"><button class="on" data-s="school" type="button">School</button><button data-s="year" type="button">${esc(user.year)}</button></div></div><ol class="dboard" id="dBoard"></ol></div>`);
+  const st=el.querySelector('.qstage'),fx=st.querySelector('.qfx'),door=$('#dDoor'),safe=$('#dSafe'),wheels=[...el.querySelectorAll('.dwheel')];
+  const wv=[1,2,3,4],snapT=[0,0,0,0];let s=dlToday()?DL.st:null,busy=false,cur=0,scope='school',tk=0,alive=true;
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
+
+  /* dials: a strip 0-9 plus a second 0, so 9 -> 0 keeps rolling the same way, then snaps back */
+  function snapNow(i){if(snapT[i]){clearTimeout(snapT[i]);snapT[i]=0;const sp=wheels[i].firstElementChild;sp.style.transition='none';sp.style.setProperty('--i',wv[i]);void sp.offsetWidth;sp.style.transition=''}}
+  function paint(i,dir){snapNow(i);const sp=wheels[i].firstElementChild,v=wv[i];
+    if(dir===1&&v===0){sp.style.setProperty('--i',10);snapT[i]=setTimeout(()=>snapNow(i),280)}
+    else if(dir===-1&&v===9){sp.style.transition='none';sp.style.setProperty('--i',10);void sp.offsetWidth;sp.style.transition='';sp.style.setProperty('--i',9)}
+    else sp.style.setProperty('--i',v);
+    wheels[i].setAttribute('aria-label',`Number ${i+1} is ${v}. Tap to turn it up one`)}
+  function turn(i,dir){if(busy||!s||s.done)return;wv[i]=(wv[i]+dir+10)%10;paint(i,dir);buzz(6);
+    const w=wheels[i];w.classList.remove('tick');void w.offsetWidth;w.classList.add('tick')}
+  function setAll(code,roll){[...String(code)].forEach((d,i)=>{const n=+d;if(roll&&n!==wv[i]){wv[i]=n;paint(i,1)}else{wv[i]=n;paint(i,0)}})}
+  let ptr=0;
+  wheels.forEach((w,i)=>{let y0=null,id=null;
+    w.addEventListener('pointerdown',e=>{ptr=Date.now();y0=e.clientY;id=e.pointerId;try{w.setPointerCapture(id)}catch(_){}});
+    w.addEventListener('pointerup',e=>{if(y0==null)return;const dy=e.clientY-y0;y0=null;if(dy>16)turn(i,-1);else if(dy<-16||Math.abs(dy)<12)turn(i,1)});
+    w.addEventListener('pointercancel',()=>{y0=null});
+    w.addEventListener('click',e=>{if(e.detail===0)turn(i,1)});
+    w.addEventListener('keydown',e=>{if(e.key==='ArrowUp'){e.preventDefault();turn(i,1)}else if(e.key==='ArrowDown'){e.preventDefault();turn(i,-1)}});
+    w.addEventListener('focus',()=>{if(Date.now()-ptr>400)cur=i})});
+
+  /* lamps, tries, notes, result */
+  const pinCls=(p,k)=>k<p[0]?'g':k<p[0]+p[1]?'a':'';
+  function lamps(p,anim){const L=[...$('#dLamps').children];
+    if(!anim){L.forEach((l,k)=>l.className=p?pinCls(p,k):'');return Promise.resolve()}
+    L.forEach(l=>l.className='');return (async()=>{for(let k=0;k<4;k++){await wait(170);const c=pinCls(p,k);L[k].className=c?c+' on':'off'}})()}
+  const pinsHtml=p=>[0,1,2,3].map(k=>`<i class="${pinCls(p,k)}"></i>`).join('');
+  function log(newest){const n=s.guesses.length;
+    $('#dLog').innerHTML=s.guesses.map((x,i)=>`<div class="dgr${newest&&i===n-1?' new':''}${x.p[0]===4?' win':''}"><span class="dno">${i+1}</span><span class="ddg">${[...x.g].map(d=>`<b>${d}</b>`).join('')}</span><span class="dpin" aria-hidden="true">${pinsHtml(x.p)}</span><span class="dsr">${x.p[0]} in the right spot, ${x.p[1]} in the wrong spot</span></div>`).join('')
+      +Array.from({length:s.done?0:s.max-n},(_,k)=>`<div class="dgr empty"><span class="dno">${n+k+1}</span><span class="ddg"><b></b><b></b><b></b><b></b></span><span class="dpin"><i></i><i></i><i></i><i></i></span></div>`).join('')}
+  const NK=()=>'locker-dl-notes-'+s.day;
+  function notes(){let v='..........';try{v=(localStorage.getItem(NK())||v).padEnd(10,'.')}catch(e){}
+    $('#dNotes').innerHTML=[1,2,3,4,5,6,7,8,9,0].map(d=>`<button type="button" data-n="${d}" class="${v[d]==='x'?'no':v[d]==='y'?'yes':''}" aria-label="${d}${v[d]==='x'?', crossed out':v[d]==='y'?', starred':''}">${d}</button>`).join('');}
+  $('#dNotes').onclick=e=>{const b=e.target.closest('[data-n]');if(!b||!s)return;const d=+b.dataset.n;let v='..........';try{v=(localStorage.getItem(NK())||v).padEnd(10,'.')}catch(_){}
+    const nx=v[d]==='.'?'x':v[d]==='x'?'y':'.';v=v.slice(0,d)+nx+v.slice(d+1);try{localStorage.setItem(NK(),v)}catch(_){}notes();buzz(5)};
+  function stats(){qSet('dLeft',s.solved||!s.done?s.max-s.guesses.length:0);qSet('dStr',s.done&&!s.solved?0:s.streak||0);clock()}
+  function clock(){const t=$('#dTime');if(!t)return;const ms=s.elapsed==null?0:s.elapsed+(s.done?0:Date.now()-DL.at);const v=dlClock(ms);if(t.textContent!==v)t.textContent=v}
+  function result(){const r=$('#dRes'),n=s.guesses.length;if(!s.done){r.hidden=true;return}
+    r.hidden=false;r.className='dres '+(s.solved?'won':'lost');
+    r.innerHTML=s.solved
+      ?`<b>Cracked it in ${n} ${n===1?'try':'tries'}!</b><p>${dlClock(s.elapsed)}${s.rank?` · #${s.rank} at your school`:''}${s.streak>1?` · ${s.streak} day streak`:''}</p><div class="qrow"><button class="qbtn sm" id="dShare" type="button">Share</button></div><small>New safe in ${dlLeft()}</small>`
+      :`<b>Locked out!</b><p>The code was <span class="dcode">${[...s.code].map(d=>`<i>${d}</i>`).join('')}</span></p><div class="qrow"><button class="qbtn sm alt" id="dShare" type="button">Share</button></div><small>New safe in ${dlLeft()}. Your streak starts again tomorrow.</small>`;
+    $('#dShare').onclick=share}
+  async function share(){const n=s.guesses.length,rows=s.guesses.map(x=>[0,1,2,3].map(k=>({g:'🟢',a:'🟡','':'⚪'})[pinCls(x.p,k)]).join('')).join('\n');
+    const txt=`Locker Daily Lock #${s.no}\n${s.solved?`Cracked in ${n}/${s.max} · ${dlClock(s.elapsed)}`:`Locked out ${s.max}/${s.max}`}\n${rows}`;
+    try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
+    try{await navigator.clipboard.writeText(txt);toast('Copied. Paste it to your friends')}catch(e){toast('Couldn’t copy that here')}}
+  function render(){
+    if(!s)return;stats();log(false);notes();result();
+    const last=s.guesses[s.guesses.length-1];lamps(last&&last.p,false);
+    if(s.done&&s.code)setAll(s.code,false);else if(last)setAll(last.g,false);else setAll('1234',false);
+    door.classList.add('still');safe.classList.toggle('open',!!s.solved);safe.classList.toggle('lost',!!(s.done&&!s.solved));void door.offsetWidth;door.classList.remove('still');
+    $('#dGo').disabled=!!s.done;$('#dTip').hidden=!!s.done;$('#dHandle').disabled=!!s.done;
+    wheels.forEach(w=>w.disabled=!!s.done)}
+  async function board(sc){scope=sc;const ol=$('#dBoard');if(!ol)return;ol.innerHTML='<li class="dbe">Loading…</li>';
+    const {data,error}=await sb.rpc('locker_daily_board',{scope:sc});if(!alive||scope!==sc||!$('#dBoard'))return;
+    if(error){ol.innerHTML='<li class="dbe">Couldn’t load the leaderboard.</li>';return}
+    ol.innerHTML=(data||[]).length?data.map((r,i)=>`<li class="${r.id===me?'me':''}"><span class="rk">${i<3?`<i class="m${i}">${i+1}</i>`:i+1}</span><div class="av${r.avatar_path?' pic':''}">${esc(initials(r.name))}${r.avatar_path?`<img data-avp="${esc(r.avatar_path)}" alt="">`:''}</div><span class="nm"><b>${esc(r.name)}${r.id===me?' (you)':''}</b><small>@${esc(r.username)}${sc==='school'?' · '+esc(r.year):''}</small></span><span class="sc"><b>${r.tries} ${r.tries===1?'try':'tries'}</b><small>${dlClock(r.ms)}</small></span></li>`).join('')
+      :`<li class="dbe">Nobody’s cracked it yet${sc==='year'?' in your year':''}. Be the first!</li>`}
+  $('#dSeg').onclick=e=>{const b=e.target.closest('[data-s]');if(!b||b.dataset.s===scope)return;$$('#dSeg button').forEach(x=>x.classList.toggle('on',x===b));board(b.dataset.s)};
+
+  async function tryCode(){if(busy||!s||s.done)return;
+    for(let i=0;i<4;i++)snapNow(i);
+    const g=wv.join('');
+    if(s.guesses.some(x=>x.g===g)){qShake(door);toast('You’ve already tried that code');return}
+    busy=true;cur=0;safe.classList.add('trying');buzz(12);const t0=performance.now(),day=s.day;
+    let res;try{const {data,error}=await sb.rpc('locker_daily_guess',{g});if(error)throw error;res=data}
+    catch(e){busy=false;safe.classList.remove('trying');return toast('That didn’t go through. Check your connection and try again.')}
+    await wait(Math.max(0,700-(performance.now()-t0)));if(!alive)return;
+    safe.classList.remove('trying');DL.st=s=res;DL.at=Date.now();
+    const last=s.guesses[s.guesses.length-1];
+    if(s.day!==day||!last||last.g!==g){busy=false;render();return}
+    await lamps(last.p,true);if(!alive)return;
+    stats();log(true);
+    if(s.solved){safe.classList.add('open');buzz([20,40,60]);await wait(380);if(!alive)return;qConfetti(fx,110);
+      const [x,y]=qAt(fx,door);qBurst(fx,x,y,['#ffcf33','#ffe680','#ff9f43'],22,120);result();board(scope);$('#dGo').disabled=true;$('#dTip').hidden=true;wheels.forEach(w=>w.disabled=true);$('#dHandle').disabled=true}
+    else if(s.done){safe.classList.add('lost');qShake(door);buzz([40,60,40]);await wait(500);if(!alive)return;setAll(s.code,true);result();$('#dGo').disabled=true;$('#dTip').hidden=true;wheels.forEach(w=>w.disabled=true);$('#dHandle').disabled=true}
+    else{qShake(door);const [x,y]=qAt(fx,$('#dLamps'));if(last.p[0]+last.p[1])qBurst(fx,x,y,['#22c55e','#ffb020'],8,50)}
+    busy=false;$$('[data-dlcard]').forEach(dlCard)}
+  $('#dGo').onclick=tryCode;$('#dHandle').onclick=tryCode;
+
+  const kd=e=>{if(!alive||e.target.closest('input,textarea,[contenteditable]'))return;
+    if(/^[0-9]$/.test(e.key)){if(busy||!s||s.done)return;const n=+e.key;if(n!==wv[cur]){wv[cur]=n;paint(cur,1);wheels[cur].classList.remove('tick');void wheels[cur].offsetWidth;wheels[cur].classList.add('tick')}cur=(cur+1)%4;e.preventDefault()}
+    else if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();tryCode()}
+    else if(e.key==='Backspace'){cur=(cur+3)%4;e.preventDefault()}};
+  document.addEventListener('keydown',kd);
+  tk=setInterval(()=>{if(s&&!s.done)clock()},500);
+  cleanup=()=>{alive=false;clearInterval(tk);document.removeEventListener('keydown',kd);snapT.forEach(clearTimeout)};
+
+  if(s)render();else{qSet('dLeft','–');safe.classList.add('loading')}
+  dlLoad(true).then(d=>{if(!alive)return;const first=!s;if(busy)return;s=d;safe.classList.remove('loading');if(first)render();else stats();$$('[data-dlcard]').forEach(dlCard)})
+    .catch(()=>{if(!alive)return;safe.classList.remove('loading');toast('Couldn’t open today’s safe. Check your connection.')});
+  board('school');
+}
 
 /* ---------- bridge for js/ai.js ---------- */
 window.LockerApp={sb,CFG,esc,ico,toast,ask,promptText,store,go,avatar:id=>avatar(id),get user(){return user},get admin(){return isAdmin},nation(){return user?nationOf(user.school,user.year):'S'}};
