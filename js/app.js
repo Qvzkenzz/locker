@@ -1306,7 +1306,10 @@ function themePicker(){return `<h3>Appearance</h3><div class="themes" id="pTheme
 // Leaving the game screen used to close the game, so a host who went back to the chat to wait for friends
 // lost their room. Now an online game stays connected, with a bar to get back to it.
 const onlineGameActive=()=>Object.keys(roomCache).length>0&&!!$('#pFrame iframe');
-function closeGame(){const had=!!$('#pFrame').innerHTML;$('#pFrame').innerHTML='';leaveGameRooms();hideGameBar();if(had)setTimeout(gsPush,50)}
+function closeGame(){const had=!!$('#pFrame').innerHTML;
+  // ask the game to save right now: phones don't always tell a frame it's being closed, and its away-time counts from this save
+  try{const w=$('#pFrame iframe')?.contentWindow;if(w)w.dispatchEvent(new Event('pagehide'))}catch(e){}
+  $('#pFrame').innerHTML='';leaveGameRooms();hideGameBar();if(had)setTimeout(gsPush,50)}
 function showGameBar(){if(!curParty)return;let b=$('#gameBar');
   if(!b){b=document.createElement('div');b.id='gameBar';b.className='gbar';b.setAttribute('role','status');document.body.append(b)}
   b.innerHTML=`<span class="gdot" aria-hidden="true"></span><span class="gt"><b>${esc(curParty.n)}</b><small>Still in your room. Friends can join.</small></span><button class="btn sm" data-gb="back">Back to game</button><button class="ib" data-gb="leave" aria-label="Leave the game">${ico('x')}</button>`;
