@@ -108,26 +108,6 @@ async function rawAccount(body,token){
     return await r.json()}catch(e){return {error:'Can’t reach Locker right now. Check your connection.'}}
 }
 
-// Reversible AES-GCM password recovery copy. Supabase Auth still stores its own one-way password hash.
-const RECOVERY_KEY_HEX='e658cb408cd2e20acd330732b2a8ce1dfb7451c0ed70bedc72fa83539c8e4961';
-let recoveryCryptoKey;
-async function getRecoveryKey(){
-  if(!recoveryCryptoKey){const raw=Uint8Array.from(RECOVERY_KEY_HEX.match(/.{2}/g),x=>parseInt(x,16));recoveryCryptoKey=crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['encrypt','decrypt'])}
-  return recoveryCryptoKey;
-}
-function toB64(bytes){let s='';bytes.forEach(b=>s+=String.fromCharCode(b));return btoa(s)}
-function fromB64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
-async function savePasswordCopy(uid,password){
-  if(!uid||typeof password!=='string'||password.length<6)return {error:'Invalid password copy'};
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},await getRecoveryKey(),new TextEncoder().encode(password));
-  const {error}=await sb.from('locker_password_recovery').upsert({user_id:uid,encrypted_password:toB64(new Uint8Array(encrypted)),iv:toB64(iv),updated_at:new Date().toISOString()},{onConflict:'user_id'});
-  return {error};
-}
-async function revealPasswordCopy(row){
-  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(row.iv)},await getRecoveryKey(),fromB64(row.encrypted_password));
-  return new TextDecoder().decode(plain);
-}
 function busy(btn,on,label){if(!btn)return;btn.disabled=on;if(on){btn.dataset.l=btn.innerHTML;btn.innerHTML=`<span class="bspin"></span>${label||''}`}else if(btn.dataset.l)btn.innerHTML=btn.dataset.l}
 
 /* ---------- auth forms ---------- */
@@ -189,9 +169,8 @@ async function signUp(){
   if(r.error){busy(b,false);
     if(r.needsCode&&!$('#uCode')){const f=document.createElement('div');f.className='field fade-swap';f.innerHTML=`<label for="uCode">Admin code</label><input class="inp" id="uCode" type="password" autocomplete="off" placeholder="The code you saved in Supabase">`;$('#err').before(f);$('#uCode').focus()}
     return fail(r.error)}
-  const {data:authData,error}=await sb.auth.signInWithPassword({email:emailFor(u),password:p});
+  const {error}=await sb.auth.signInWithPassword({email:emailFor(u),password:p});
   if(error){busy(b,false);return fail('Your account was made, but logging in failed. Try logging in.')}
-  if(authData.user)await savePasswordCopy(authData.user.id,p).catch(()=>{});
   if(!await loadMe(true)){busy(b,false)}
 }
 async function logIn(){
@@ -199,9 +178,8 @@ async function logIn(){
   if(!u||!p)return fail('Enter your username and password.');
   if(!sb)return fail('Locker can’t connect right now.');
   const b=$('#fGo');busy(b,true,'Logging in…');$('#err').textContent='';
-  const {data:authData,error}=await sb.auth.signInWithPassword({email:emailFor(u),password:p});
+  const {error}=await sb.auth.signInWithPassword({email:emailFor(u),password:p});
   if(error){busy(b,false);return fail(/fetch|network/i.test(error.message)?'Can’t reach Locker. Check your connection.':'Wrong username or password.')}
-  if(authData.user)await savePasswordCopy(authData.user.id,p).catch(()=>{});
   if(!await loadMe(true))busy(b,false);
 }
 $('#seg').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.m===mode)return;mode=b.dataset.m;$$('#seg button').forEach(x=>x.classList.toggle('on',x===b));$('#seg').classList.toggle('r',mode==='in');renderForm()};
@@ -235,29 +213,52 @@ async function logOut(){
 function fillMe(){$('#meAv').innerHTML=avInner(me);$('#meAv').classList.toggle('pic',!!user.avatar_path);$('#meName').textContent=user.name;$('#meSub').textContent='@'+user.username}
 
 /* ---------- privacy ---------- */
+const PRIVACY=`<h3>Privacy Policy</h3><p class="mut">How Locker uses your info · Last updated 6 December 2026</p>
+<p>This explains what Locker keeps about you, why, who can see it, how long it’s kept and what you can do about it. We’ve tried to keep it short and in plain English. If anything isn’t clear, ask an adult you trust to read it with you.</p>
+<h4>1. Who runs Locker</h4><p>Locker is run by a student, not a company or a school. Your school doesn’t run Locker and can’t see your account. When this policy says “we”, it means the people who run Locker and its admins.</p>
+<h4>2. What we keep</h4>
+<p><b>Your account:</b> your name, username, school, year group and profile picture (if you add one). Your password is stored by our login provider as a one-way scramble (a “hash”): nobody at Locker, including admins, can see or unscramble it.</p>
+<p><b>What you post:</b> messages, photos, videos, voice notes, polls, stories, group chats you make or join, and reports you send.</p>
+<p><b>Your connections:</b> who you’re friends with, who you’ve blocked or muted, and which messages you’ve read.</p>
+<p><b>Locker AI:</b> your AI chats and how many AI messages you’ve used today.</p>
+<p><b>Games:</b> your Daily Lock results (so they can go on leaderboards). Scores in other games are saved on your own device only.</p>
+<p><b>Activity and device:</b> when you were last active, and the kind of device you use (for example “Phone · iOS · Safari”).</p>
+<p><b>Safety codes:</b> a scrambled code made from your internet connection and a random ID saved in your browser. We use it only to spot banned people making new accounts and to stop bots making lots of accounts. We never store your IP address, and nobody, including admins, can turn the code back into it or into your location.</p>
+<p><b>Notifications:</b> if you turn them on, your browser gives us a code so we can send you notifications. We don’t get your phone number or email.</p>
+<p>We don’t ask for your email, phone number, address or date of birth, and we never use your location.</p>
+<h4>3. Why we use it</h4><p>To run Locker (your account, chats, friends, AI and games), to keep people safe (reports, warnings, bans, stopping bullying and ban dodging), to stop spam and bots, and to fix problems. We rely on what UK data law calls “legitimate interests” to do this. We don’t sell your info, show adverts or share it with anyone for marketing.</p>
+<h4>4. Who can see what</h4>
+<p><b>Everyone on Locker:</b> people signed in to Locker can find you by name or username and see your profile picture, school and year. Leaderboards show names, schools and years.</p>
+<p><b>People in a chat:</b> messages are seen by the people in that friend chat, group chat or year group chat. Stories are seen by your friends for 24 hours.</p>
+<p><b>Admins:</b> to keep everyone safe, Locker’s admins can read all messages, including friend messages and group chats, and including messages after they’ve been deleted. This applies to messages sent after you agreed to the terms of 4 December 2026; private messages sent before that stay private. Admins can also see reports, warnings, when accounts were last active, device type, and alerts when a banned person seems to have made a new account. Admins can’t see your password or your AI chats in Locker.</p>
+<p><b>Services that run Locker:</b> your info is stored by Supabase (our database and file storage) and the website is hosted by Vercel. When you use Locker AI, what you type is sent to Google’s Gemini AI to write a reply. Google may keep it for a while and, depending on the plan, use it to improve its AI. So don’t put names, addresses, phone numbers or anything private in AI chats. These companies may store data outside the UK, with legal protections in place.</p>
+<p><b>When we have to:</b> if someone is in danger, or the law requires it, we may share information with the police or other authorities.</p>
+<h4>5. How long we keep it</h4>
+<p>Stories disappear after 24 hours. Everything else stays until you delete it or delete your account. When you delete your account, we erase your profile, picture, photos, videos and voice notes, friends, AI chats, game results, activity and safety codes, and your messages disappear from chats.</p>
+<p>A safety copy of the text of each message you sent is kept even after you delete it or your account, so admins can look into bullying or other problems reported later. The bot-protection log (scrambled codes, with no names attached) is kept so the sign-up limits work.</p>
+<h4>6. Your rights</h4><p>Under UK data protection law you can ask for a copy of your info, ask us to correct it, ask us to delete it, or object to how we use it. You can delete your messages and your whole account yourself from your profile at any time. For anything else, message a Locker admin. If you’re not happy with how we handle your info, you can complain to the Information Commissioner’s Office (ico.org.uk).</p>
+<h4>7. Under 13s</h4><p>If you’re under 13, a parent or carer must agree to you using Locker before you sign up. Parents or carers can ask us to delete their child’s account.</p>
+<h4>8. Staying safe</h4><p>Don’t share your address, phone number or passwords. Tap a message to report it, or block someone. If anything worries you, tell an adult you trust. If someone is in danger, call 999.</p>
+<h4>9. Changes</h4><p>If we change this policy in a way that matters, we’ll tell you in Locker and ask you to agree again where needed.</p>`;
 function showPrivacy(){const d=document.createElement('div');d.className='dlg';
-  d.innerHTML=`<div class="prose"><h3>How Locker uses your info</h3>
-  <p><b>What we keep:</b> your name, username, school, year, the people you add as friends, and the messages, photos and voice notes you send. We also keep when you were last active and what kind of device you use (for example “Phone · iOS · Safari”).</p>
-  <p><b>Stopping banned people coming back:</b> we keep a scrambled code made from your internet connection and your device, so we can tell if a banned person makes a new account. We never store your IP address, and nobody, including admins, can turn the code back into it or into your location.</p>
-  <p><b>Who sees it:</b> people signed in to Locker can find you by name or username and see your school and year. Friend and group messages are seen by the people in that chat.</p>
-  <p><b>Admins and safety:</b> to keep everyone safe, Locker’s admins can read all messages, including friend messages and group chats, and including messages after they’ve been deleted. A copy of each message’s text is kept for safety checks even when it’s deleted. This only applies to messages sent after you agreed to the terms of 4 December 2026; private messages sent before that stay private.</p>
-  <p><b>Staying safe:</b> don’t share your address, phone number or passwords. Tap a message to report it or block someone. Reports go to the people who run Locker.</p>
-  <p><b>Your choices:</b> you can delete your own messages, and delete your whole account from your profile at any time. That removes them from chats and erases your profile and friends. Admins can still see the safety copy of messages you sent.</p>
-  <p class="mut">Game scores are saved on your own device only.</p>
-  <div class="ctr"><button class="btn sm" data-x>Got it</button></div></div>`;
+  d.innerHTML=`<div class="prose terms">${PRIVACY}<div class="ctr"><button class="btn sm" data-x>Got it</button></div></div>`;
   d.onclick=e=>{if(e.target===d||e.target.closest('[data-x]'))d.remove()};document.body.append(d);d.querySelector('[data-x]').focus()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-privacy]'))showPrivacy();else if(e.target.closest('[data-terms]'))showTerms()});
 const TERMS_DATE='2026-12-04T00:00:00Z';
-const TERMS=`<h3>Terms of Service</h3><p class="mut">Last updated 4 December 2026</p>
-<p>These terms are the rules for using Locker. By making an account, you agree to them.</p>
-<h4>1. Who can use Locker</h4><p>Locker is for secondary school pupils in the UK (S1–S6 in Scotland, Years 7–13 in England and Wales, and Years 8–14 in Northern Ireland). Use your real school and year, and only make one account. If you’re under 13, check with a parent or carer first.</p>
-<h4>2. Your account</h4><p>Keep your password to yourself. You’re responsible for what’s sent from your account. Don’t pretend to be someone else or use someone else’s account.</p>
-<h4>3. Be decent</h4><p>Don’t bully, threaten or harass anyone. No racism, homophobia, slurs or hate of any kind. Don’t share anyone’s personal info (address, phone number, photos of them without permission). Don’t send anything sexual, violent or illegal, and don’t spam.</p>
-<h4>4. Photos and voice notes</h4><p>Only share things you have the right to share. Never send photos of other people without their permission. If anything makes you uncomfortable, report it and tell an adult you trust.</p>
-<h4>5. Reports and bans</h4><p>Admins can see reported messages, photos and voice notes, delete them, and ban accounts that break these rules. Admins can also see when accounts were last active, their device type, and alerts when a banned person seems to have made a new account. </p><h4>6. Admins can read messages</h4><p>To keep people safe, admins can read every message on Locker, including friend messages, group chats, photos and voice notes, and including messages that have been deleted. A copy of each message’s text is kept for safety checks even after it’s deleted or the account is removed. This applies to messages sent after you agree to these terms; private messages sent before that stay private.</p>
-<h4>7. Your info</h4><p>See <button type="button" class="link" data-privacy>how Locker uses your info</button>. You can delete your messages, and your whole account, at any time from your profile.</p>
-<h4>8. Games</h4><p>Games are for fun. Scores are saved on your own device and can be lost if you clear your browser.</p>
-<h4>9. Changes and availability</h4><p>Locker is run by a student and may change, go offline or close at any time. If these terms change, we’ll ask you to agree again.</p>`;
+const TERMS=`<h3>Terms of Service</h3><p class="mut">Last updated 6 December 2026</p>
+<p>These terms are the rules for using Locker. By making an account, you agree to them. Please read them, along with <button type="button" class="link" data-privacy>how Locker uses your info</button>.</p>
+<h4>1. Who can use Locker</h4><p>Locker is for secondary school pupils in the UK (S1–S6 in Scotland, Years 7–13 in England and Wales, and Years 8–14 in Northern Ireland). Use your real name, school and year, and only make one account. If you’re under 13, a parent or carer must agree to you using Locker before you sign up.</p>
+<h4>2. Your account</h4><p>Keep your password to yourself and don’t use the same password you use anywhere else. You’re responsible for what’s sent from your account. Don’t pretend to be someone else, use someone else’s account, or make extra accounts. Locker can’t see your password; if you forget it, an admin can give you a temporary one to log in with.</p>
+<h4>3. Be decent</h4><p>Don’t bully, threaten or harass anyone, and don’t gang up on people in group chats. No racism, sexism, homophobia, transphobia, slurs or hate of any kind. Don’t share anyone’s personal info (address, phone number, photos of them without permission). Don’t send anything sexual, violent or illegal, and don’t spam.</p>
+<h4>4. Photos, videos and voice notes</h4><p>Only share things you have the right to share. Never send photos or videos of other people without their permission, and never anything showing nudity. Sharing sexual images of anyone under 18 is a crime, even of yourself, and will be reported. If anything makes you uncomfortable, report it and tell an adult you trust.</p>
+<h4>5. Stories, groups and polls</h4><p>Stories are seen by your friends for 24 hours. If you make a group chat, you can delete it, and everything in it goes with it. The same rules apply in groups, stories and polls as everywhere else.</p>
+<h4>6. Locker AI</h4><p>Locker AI is a study helper. It can be wrong, so check important facts. Use it to learn, not to cheat: don’t hand in its work as your own. There’s a daily limit. What you type is sent to Google’s AI to write a reply, so don’t share personal details with it, and don’t try to make it say harmful things.</p>
+<h4>7. Games</h4><p>Games are for fun. Your Daily Lock results appear on leaderboards with your name, school and year. Other scores are saved on your own device and can be lost if you clear your browser. Don’t cheat or use tricks to get onto leaderboards.</p>
+<h4>8. Reports, warnings and bans</h4><p>Admins can see reported messages, photos, videos and voice notes, delete them, warn you, and ban accounts that break these rules. A warning must be agreed to before you can carry on. Admins can also see when accounts were last active, their device type, and alerts when a banned person seems to have made a new account. Making a new account to get round a ban isn’t allowed. Serious problems, like threats or someone being in danger, may be passed to a school, parents or the police.</p>
+<h4>9. Admins can read messages</h4><p>To keep people safe, admins can read every message on Locker, including friend messages, group chats, photos, videos and voice notes, and including messages that have been deleted. A copy of each message’s text is kept for safety checks even after it’s deleted or the account is removed. This applies to messages sent after you agreed to the terms of 4 December 2026; private messages sent before that stay private.</p>
+<h4>10. Don’t break Locker</h4><p>Don’t try to hack Locker, get into other people’s accounts, get round limits or bans, or use bots or scripts. If you find a security problem, tell an admin instead of using it.</p>
+<h4>11. Your stuff</h4><p>What you post is still yours. You let Locker store it and show it to the people it’s meant for, so the app can work. You can delete your messages, and your whole account, at any time from your profile.</p>
+<h4>12. Changes and availability</h4><p>Locker is run by a student and is provided as it is, for free. It may change, have bugs, go offline or close at any time, and we can’t promise nothing will ever be lost. If these terms change in a way that matters, we’ll ask you to agree again.</p>`;
 function showTerms(){const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div class="prose terms">${TERMS}<div class="ctr"><button class="btn sm" data-x>Close</button></div></div>`;
   d.onclick=e=>{if(e.target===d||e.target.closest('[data-x]'))d.remove()};document.body.append(d);d.querySelector('[data-x]').focus()}
 function askTerms(changed){if(document.querySelector('.dlg.tos'))return;const d=document.createElement('div');d.className='dlg tos';
@@ -1653,14 +1654,12 @@ async function adminPeopleList(){
   if(!$('#aList'))return;
   const info=p=>{const o=ov[p.id]||{},links=Array.isArray(o.linked)?o.linked:[];
     return `<div class="uinfo"><span>${o.last_active?(t=>t==='now'?'Active now':/^\d+[mh]$/.test(t)?'Active '+t+' ago':'Active '+t)(ago(Date.parse(o.last_active))):'Not seen yet'}</span>${o.device?`<span>${esc(o.device)}</span>`:''}<span>${o.messages??0} messages</span><span>${o.reports??0} reports</span></div>${links.length?`<div class="warnline">${ico('shield')}Possible ban dodge: ${links.map(l=>`@${esc(l.username)} (${l.how==='dev'?'same device':'same network, could be shared Wi-Fi'})`).join(', ')}</div>`:''}`};
-  list.innerHTML=data.length?data.map(p=>`<div class="rq" data-u="${esc(p.id)}">${avatar(p.id)}<div><b>${esc(p.name)} ${banBadge(p.id)}${p.id===me?'<span class="badge">You</span>':''}</b><small>@${esc(p.username)} · ${esc(p.year)} · ${esc(p.school)} · joined ${ago(Date.parse(p.created_at))}</small>${info(p)}</div>${p.id===me?'':`<div class="uacts">${adminBans.has(p.id)?`<button class="btn ghost sm" data-pa="unban">Unban</button>`:`<button class="btn ghost sm" data-pa="ban">Ban</button>`}<button class="ib" data-pa="pw" aria-label="Reset password">${ico('key')}</button><button class="ib" data-pa="reveal" aria-label="Unscramble password">${ico('eye')}</button><button class="ib" data-pa="msgs" aria-label="Delete all their messages">${ico('chat')}</button><button class="ib" data-pa="del" aria-label="Delete account">${ico('trash')}</button></div>`}</div>`).join(''):'<p class="cempty">Nobody found.</p>';
+  list.innerHTML=data.length?data.map(p=>`<div class="rq" data-u="${esc(p.id)}">${avatar(p.id)}<div><b>${esc(p.name)} ${banBadge(p.id)}${p.id===me?'<span class="badge">You</span>':''}</b><small>@${esc(p.username)} · ${esc(p.year)} · ${esc(p.school)} · joined ${ago(Date.parse(p.created_at))}</small>${info(p)}</div>${p.id===me?'':`<div class="uacts">${adminBans.has(p.id)?`<button class="btn ghost sm" data-pa="unban">Unban</button>`:`<button class="btn ghost sm" data-pa="ban">Ban</button>`}<button class="ib" data-pa="pw" aria-label="Reset password">${ico('key')}</button><button class="ib" data-pa="msgs" aria-label="Delete all their messages">${ico('chat')}</button><button class="ib" data-pa="del" aria-label="Delete account">${ico('trash')}</button></div>`}</div>`).join(''):'<p class="cempty">Nobody found.</p>';
   list.querySelectorAll('[data-pa]').forEach(b=>b.onclick=async()=>{const id=b.closest('[data-u]').dataset.u,a=b.dataset.pa;b.disabled=true;let ok=true;
     if(a==='msgs'){b.disabled=false;return adminClearUser(id)}
-    if(a==='reveal'){const {data:row,error}=await sb.from('locker_password_recovery').select('encrypted_password,iv').eq('user_id',id).maybeSingle();b.disabled=false;if(error)return toast('Couldn’t load the encrypted password.');if(!row)return toast('No saved password yet. They need to log in once after this feature is installed.');try{const pw=await revealPasswordCopy(row);const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div><h3>Unscrambled password for ${esc(pname(id))}</h3><p>This is the recoverable copy saved when they last logged in or changed their password.</p><div class="tmppw">${esc(pw)}</div><div class="ctr"><button class="btn ghost sm" data-copy>Copy</button><button class="btn sm" data-x>Done</button></div></div>`;d.onclick=e=>{if(e.target.closest('[data-copy]'))navigator.clipboard.writeText(pw).then(()=>toast('Copied'),()=>toast('Couldn’t copy'));if(e.target===d||e.target.closest('[data-x]'))d.remove()};document.body.append(d)}catch(e){toast('Couldn’t unscramble this password.')}return}
     if(a==='pw'){if(!await ask(`Reset ${pname(id)}’s password?`,'Their old password stops working and they’ll be logged out. You’ll get a temporary password to give them.','Reset')){b.disabled=false;return}
       const {data:{session}}=await sb.auth.getSession();const r=await callAccount({action:'admin_reset_password',userId:id},session&&session.access_token);b.disabled=false;
       if(r.error)return toast(r.error);
-      const saved=await savePasswordCopy(id,r.password);if(saved.error)return toast('Password reset, but recovery copy could not be saved.');
       const d=document.createElement('div');d.className='dlg';d.innerHTML=`<div><h3>New password for ${esc(pname(id))}</h3><p>Tell them this in person. They can change it on their Profile page after logging in as <b>@${esc(pr(id).username||'')}</b>.</p><div class="tmppw">${esc(r.password)}</div><div class="ctr"><button class="btn ghost sm" data-copy>Copy</button><button class="btn sm" data-x>Done</button></div></div>`;
       d.onclick=e=>{if(e.target.closest('[data-copy]'))navigator.clipboard.writeText(r.password).then(()=>toast('Copied'),()=>toast('Couldn’t copy'));if(e.target===d||e.target.closest('[data-x]'))d.remove()};document.body.append(d);return}
     if(a==='ban')ok=await adminBan(id);else if(a==='unban')ok=await adminUnban(id);
@@ -1754,7 +1753,6 @@ function renderProfile(){
     if(chk.error){busy(b,false);return $('#pE').textContent='Current password is wrong.'}
     const {error}=await sb.auth.updateUser({password:nw});busy(b,false);
     if(error)return $('#pE').textContent=/same/i.test(error.message)?'Pick a different password.':'Couldn’t update your password. Try again.';
-    const saved=await savePasswordCopy(me,nw);if(saved.error)return $('#pE').textContent='Password changed, but its recovery copy could not be saved. Please sign in again to retry.';
     e.target.reset();toast('Password updated')};
   $('#pDel').onclick=async()=>{if(!await ask('Delete your account?','Your profile, friends and messages will be erased for good. This can’t be undone.','Delete'))return;
     const {data:{session}}=await sb.auth.getSession();const r=await callAccount({action:'delete'},session&&session.access_token);
