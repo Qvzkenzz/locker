@@ -1904,7 +1904,7 @@ function dailyGame(el){
     `<button class="qbtn dgo" id="dGo" type="button">${ico('key')}Try this code</button>
     <p class="hint" id="dTip">Tap a number to turn it up one. Swipe down on it to go back. The code never repeats a number.</p>
     <div class="dres" id="dRes" hidden></div>
-    <div class="dpanel"><div class="dph"><b>Your tries</b><span class="dkey"><span><i class="g"></i>Right spot</span><span><i class="a"></i>Wrong spot</span></span></div><div class="dlog" id="dLog"></div></div>
+    <div class="dpanel"><div class="dph"><b>Your tries</b><span class="dkey"><span><i class="g"></i>Right spot</span><span><i class="a"></i>Wrong spot</span><span><i class="x"></i>Not in it</span></span></div><div class="dlog" id="dLog"></div></div>
     <div class="dpanel"><div class="dph"><b>Notes</b><small>Tap to cross a number out, again to star it</small></div><div class="dnotes" id="dNotes"></div></div>
     <div class="dpanel"><div class="dph"><b>Today’s best</b><div class="qseg" id="dSeg"><button class="on" data-s="school" type="button">School</button><button data-s="year" type="button">${esc(user.year)}</button></div></div><ol class="dboard" id="dBoard"></ol></div>`);
   const st=el.querySelector('.qstage'),fx=st.querySelector('.qfx'),door=$('#dDoor'),safe=$('#dSafe'),wheels=[...el.querySelectorAll('.dwheel')];
@@ -1932,14 +1932,13 @@ function dailyGame(el){
     w.addEventListener('focus',()=>{if(Date.now()-ptr>400)cur=i})});
 
   /* lamps, tries, notes, result */
-  const pinCls=(p,k)=>k<p[0]?'g':k<p[0]+p[1]?'a':'';
-  function lamps(p,anim){const L=[...$('#dLamps').children];
-    if(!anim){L.forEach((l,k)=>l.className=p?pinCls(p,k):'');return Promise.resolve()}
-    L.forEach(l=>l.className='');return (async()=>{for(let k=0;k<4;k++){await wait(170);const c=pinCls(p,k);L[k].className=c?c+' on':'off'}})()}
-  const pinsHtml=p=>[0,1,2,3].map(k=>`<i class="${pinCls(p,k)}"></i>`).join('');
+  const MW={g:'right number, right spot',a:'in the code, wrong spot','':'not in the code'};
+  function lamps(m,anim){const L=[...$('#dLamps').children];
+    if(!anim){L.forEach((l,k)=>l.className=m?m[k]||'':'');return Promise.resolve()}
+    L.forEach(l=>l.className='');return (async()=>{for(let k=0;k<4;k++){await wait(170);const c=m[k];L[k].className=c?c+' on':'off'}})()}
   function log(newest){const n=s.guesses.length;
-    $('#dLog').innerHTML=s.guesses.map((x,i)=>`<div class="dgr${newest&&i===n-1?' new':''}${x.p[0]===4?' win':''}"><span class="dno">${i+1}</span><span class="ddg">${[...x.g].map(d=>`<b>${d}</b>`).join('')}</span><span class="dpin" aria-hidden="true">${pinsHtml(x.p)}</span><span class="dsr">${x.p[0]} in the right spot, ${x.p[1]} in the wrong spot</span></div>`).join('')
-      +Array.from({length:s.done?0:s.max-n},(_,k)=>`<div class="dgr empty"><span class="dno">${n+k+1}</span><span class="ddg"><b></b><b></b><b></b><b></b></span><span class="dpin"><i></i><i></i><i></i><i></i></span></div>`).join('')}
+    $('#dLog').innerHTML=s.guesses.map((x,i)=>`<div class="dgr${newest&&i===n-1?' new':''}${x.m.every(c=>c==='g')?' win':''}"><span class="dno">${i+1}</span><span class="ddg">${[...x.g].map((d,k)=>`<b class="${x.m[k]||'x'}" aria-label="${d}, ${MW[x.m[k]||'']}">${d}</b>`).join('')}</span></div>`).join('')
+      +Array.from({length:s.done?0:s.max-n},(_,k)=>`<div class="dgr empty"><span class="dno">${n+k+1}</span><span class="ddg"><b></b><b></b><b></b><b></b></span></div>`).join('')}
   const NK=()=>'locker-dl-notes-'+s.day;
   function notes(){let v='..........';try{v=(localStorage.getItem(NK())||v).padEnd(10,'.')}catch(e){}
     $('#dNotes').innerHTML=[1,2,3,4,5,6,7,8,9,0].map(d=>`<button type="button" data-n="${d}" class="${v[d]==='x'?'no':v[d]==='y'?'yes':''}" aria-label="${d}${v[d]==='x'?', crossed out':v[d]==='y'?', starred':''}">${d}</button>`).join('');}
@@ -1953,13 +1952,13 @@ function dailyGame(el){
       ?`<b>Cracked it in ${n} ${n===1?'try':'tries'}!</b><p>${dlClock(s.elapsed)}${s.rank?` · #${s.rank} at your school`:''}${s.streak>1?` · ${s.streak} day streak`:''}</p><div class="qrow"><button class="qbtn sm" id="dShare" type="button">Share</button></div><small>New safe in ${dlLeft()}</small>`
       :`<b>Locked out!</b><p>The code was <span class="dcode">${[...s.code].map(d=>`<i>${d}</i>`).join('')}</span></p><div class="qrow"><button class="qbtn sm alt" id="dShare" type="button">Share</button></div><small>New safe in ${dlLeft()}. Your streak starts again tomorrow.</small>`;
     $('#dShare').onclick=share}
-  async function share(){const n=s.guesses.length,rows=s.guesses.map(x=>[0,1,2,3].map(k=>({g:'🟢',a:'🟡','':'⚪'})[pinCls(x.p,k)]).join('')).join('\n');
+  async function share(){const n=s.guesses.length,rows=s.guesses.map(x=>x.m.map(c=>({g:'🟩',a:'🟨'})[c]||'⬜').join('')).join('\n');
     const txt=`Locker Daily Lock #${s.no}\n${s.solved?`Cracked in ${n}/${s.max} · ${dlClock(s.elapsed)}`:`Locked out ${s.max}/${s.max}`}\n${rows}`;
     try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
     try{await navigator.clipboard.writeText(txt);toast('Copied. Paste it to your friends')}catch(e){toast('Couldn’t copy that here')}}
   function render(){
     if(!s)return;stats();log(false);notes();result();
-    const last=s.guesses[s.guesses.length-1];lamps(last&&last.p,false);
+    const last=s.guesses[s.guesses.length-1];lamps(last&&last.m,false);$('#dTip').textContent=`Tap a number to turn it up one. Swipe down on it to go back.${s.repeats?' Numbers can repeat.':' The code never repeats a number.'}`;
     if(s.done&&s.code)setAll(s.code,false);else if(last)setAll(last.g,false);else setAll('1234',false);
     door.classList.add('still');safe.classList.toggle('open',!!s.solved);safe.classList.toggle('lost',!!(s.done&&!s.solved));void door.offsetWidth;door.classList.remove('still');
     $('#dGo').disabled=!!s.done;$('#dTip').hidden=!!s.done;$('#dHandle').disabled=!!s.done;
@@ -1982,12 +1981,12 @@ function dailyGame(el){
     safe.classList.remove('trying');DL.st=s=res;DL.at=Date.now();
     const last=s.guesses[s.guesses.length-1];
     if(s.day!==day||!last||last.g!==g){busy=false;render();return}
-    await lamps(last.p,true);if(!alive)return;
+    await lamps(last.m,true);if(!alive)return;
     stats();log(true);
     if(s.solved){safe.classList.add('open');buzz([20,40,60]);await wait(380);if(!alive)return;qConfetti(fx,110);
       const [x,y]=qAt(fx,door);qBurst(fx,x,y,['#ffcf33','#ffe680','#ff9f43'],22,120);result();board(scope);$('#dGo').disabled=true;$('#dTip').hidden=true;wheels.forEach(w=>w.disabled=true);$('#dHandle').disabled=true}
     else if(s.done){safe.classList.add('lost');qShake(door);buzz([40,60,40]);await wait(500);if(!alive)return;setAll(s.code,true);result();$('#dGo').disabled=true;$('#dTip').hidden=true;wheels.forEach(w=>w.disabled=true);$('#dHandle').disabled=true}
-    else{qShake(door);const [x,y]=qAt(fx,$('#dLamps'));if(last.p[0]+last.p[1])qBurst(fx,x,y,['#22c55e','#ffb020'],8,50)}
+    else{qShake(door);const [x,y]=qAt(fx,$('#dLamps'));if(last.m.some(Boolean))qBurst(fx,x,y,['#22c55e','#ffb020'],8,50)}
     busy=false;$$('[data-dlcard]').forEach(dlCard)}
   $('#dGo').onclick=tryCode;$('#dHandle').onclick=tryCode;
 

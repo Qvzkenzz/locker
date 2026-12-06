@@ -1,0 +1,4 @@
+-- Daily Lock: colour each digit, Wordle style (applied live as daily_lock_marks).
+-- g = right number right spot, a = in the code but somewhere else, '' = not in the code (or already used up).
+-- A number is only marked as many times as it appears in the code. From 7 Dec 2026 the code may repeat a number.
+-- See the live functions locker_private.daily_marks, daily_code and daily_json for the full definitions.

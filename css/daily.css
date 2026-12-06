@@ -84,28 +84,32 @@
 .dph small{font-size:12.5px;color:var(--mut)}
 .dkey{display:flex;gap:12px}
 .dkey span{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
-.dkey i,.dpin i{width:12px;height:12px;border-radius:50%;border:2px solid var(--qo);background:transparent;flex:none}
-.dkey i.g,.dpin i.g{background:#22c55e}
-.dkey i.a,.dpin i.a{background:#ffb020}
+.dkey i{width:12px;height:12px;border-radius:4px;border:2px solid var(--qo);background:transparent;flex:none}
+.dkey i.g{background:#22c55e}
+.dkey i.a{background:#ffb020}
 
-/* your tries */
-.dlog{display:grid;gap:6px}
-.dgr{display:grid;grid-template-columns:22px auto 1fr;align-items:center;gap:10px;padding:6px 10px 6px 8px;border-radius:14px;background:color-mix(in srgb,var(--qp) 22%,transparent)}
-.dgr.win{background:color-mix(in srgb,#22c55e 22%,transparent)}
-.dgr.empty{background:none;opacity:.4}
-.dno{font-size:12px;font-weight:800;color:var(--mut);text-align:center}
-.ddg{display:flex;gap:5px}
-.ddg b{display:grid;place-items:center;width:34px;height:38px;border:2px solid var(--qo);border-radius:9px;background:#fff7e3;color:#17171a;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
-.dgr.empty .ddg b{background:none;border-style:dashed}
-.dpin{justify-self:end;display:grid;grid-template-columns:repeat(2,12px);gap:5px}
-.dgr.new{animation:dslide .45s cubic-bezier(.34,1.56,.64,1) both}
-.dgr.new .ddg b{animation:dflip .4s calc(var(--k,0) * 60ms) ease both}
+/* your tries: each number is coloured, Wordle style */
+.dlog{display:grid;gap:8px}
+.dgr{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:10px}
+.dgr.empty{opacity:.45}
+.dno{font-size:13px;font-weight:800;color:var(--mut);text-align:center}
+.ddg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:300px}
+.ddg b{display:grid;place-items:center;height:56px;border:2.5px solid var(--qo);border-radius:13px;background:#fff7e3;color:#17171a;box-shadow:0 3px 0 var(--qo);font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.ddg b.g{background:#22c55e;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.ddg b.a{background:#ffcf33;color:#17171a}
+.ddg b.x{background:#d4d4d8;color:#3f3f46}
+[data-theme="dark"] .ddg b.x{background:#4a4a54;color:#d4d4d8}
+.dgr.empty .ddg b{height:56px;background:none;border-style:dashed;box-shadow:none}
+.dgr.new .ddg b{animation:dflip .5s calc(var(--k,0) * 170ms + .1s) cubic-bezier(.3,1.4,.5,1) both}
 .dgr.new .ddg b:nth-child(2){--k:1}.dgr.new .ddg b:nth-child(3){--k:2}.dgr.new .ddg b:nth-child(4){--k:3}
-.dgr.new .dpin i{animation:pop .3s cubic-bezier(.34,1.56,.64,1) both}
-.dgr.new .dpin i:nth-child(2){animation-delay:.08s}.dgr.new .dpin i:nth-child(3){animation-delay:.16s}.dgr.new .dpin i:nth-child(4){animation-delay:.24s}
-@keyframes dslide{from{transform:translateY(-8px) scale(.96);opacity:0}}
-@keyframes dflip{from{transform:rotateX(90deg)}}
+@keyframes dflip{0%{transform:rotateX(90deg);background:#fff7e3;color:#17171a}49%{background:#fff7e3;color:#17171a}50%{transform:rotateX(0)}70%{transform:scale(1.08)}}
+.dgr.win .ddg b{animation:dhop .5s calc(var(--k,0) * 90ms + .8s) ease both}
+@keyframes dhop{40%{transform:translateY(-8px)}}
+.dkey{flex-wrap:wrap}
+.dkey i.x{background:#d4d4d8}
+[data-theme="dark"] .dkey i.x{background:#4a4a54}
 .dsr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:420px){.ddg b,.dgr.empty .ddg b{height:50px;font-size:26px}}
 
 /* notes */
 .dnotes{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}
@@ -134,7 +138,6 @@
   .dsafe{padding:12px;border-radius:26px}.dvault{inset:12px}
   .ddoor{padding:14px 12px 12px}
   .dhandle{width:84px;height:84px}
-  .ddg b{width:30px;height:34px;font-size:18px}
   .dnotes{gap:4px}.dnotes button{font-size:14px;border-radius:8px}
 }
 
