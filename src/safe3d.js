@@ -193,32 +193,49 @@ export function mountSafe(host, opts = {}) {
   plate.position.set(-0.7, 0.62, 0.024); door.add(plate);
 
   /* ---------- keypad ---------- */
-  const KX = 0.37, KY = -0.14, KZ = 0.03;
+  const KX = 0.37, KY = -0.16, KZ = 0.03, LY = 0.29;
   const pad = new THREE.Group(); pad.position.set(KX, KY, KZ); door.add(pad);
-  pad.add(sh(new THREE.Mesh(G(new RoundedBoxGeometry(0.56, 0.7, 0.05, 3, 0.02)), M.steel)));
-  const lcdFrame = new THREE.Mesh(G(new RoundedBoxGeometry(0.46, 0.16, 0.012, 2, 0.006)), M.dark); lcdFrame.position.set(0, 0.225, 0.026); pad.add(lcdFrame);
+  pad.add(sh(new THREE.Mesh(G(new RoundedBoxGeometry(0.56, 0.82, 0.05, 3, 0.02)), M.steel)));
+  const lcdFrame = new THREE.Mesh(G(new RoundedBoxGeometry(0.46, 0.16, 0.012, 2, 0.006)), M.dark); lcdFrame.position.set(0, LY, 0.026); pad.add(lcdFrame);
   const lcdC = document.createElement('canvas'); lcdC.width = 512; lcdC.height = 160; const lx = lcdC.getContext('2d');
   const lcdT = new THREE.CanvasTexture(lcdC); lcdT.colorSpace = THREE.SRGBColorSpace; lcdT.anisotropy = 4;
   const lcdM = new THREE.MeshBasicMaterial({ map: lcdT, toneMapped: false });
-  const lcd = new THREE.Mesh(G(new THREE.PlaneGeometry(0.43, 0.134)), lcdM); lcd.position.set(0, 0.225, 0.0335); pad.add(lcd);
+  const lcd = new THREE.Mesh(G(new THREE.PlaneGeometry(0.43, 0.134)), lcdM); lcd.position.set(0, LY, 0.0335); pad.add(lcd);
+  // 1-9, then DEL 0 CLR, then a wide green ENTER. Keys send '0'-'9', '*' (rub out one), 'C' (clear) and '#' (enter).
   const keyG = G(new RoundedBoxGeometry(0.118, 0.082, 0.032, 2, 0.012)), labG = G(new THREE.PlaneGeometry(0.1, 0.07));
-  const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'], keys = {};
+  const entG = G(new RoundedBoxGeometry(0.408, 0.086, 0.034, 2, 0.014)), entLabG = G(new THREE.PlaneGeometry(0.3, 0.065));
+  const entM = new THREE.MeshStandardMaterial({ color: 0x2e9a55, metalness: 0.35, roughness: 0.32 });
+  const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', 'C', '#'], keys = {};
+  const LAB = { '*': 'DEL', C: 'CLR', '#': 'ENTER' };
   KEYS.forEach((k, i) => {
-    const c = i % 3, r = (i / 3) | 0;
-    const g = new THREE.Group(); g.position.set((c - 1) * 0.145, 0.075 - r * 0.103, 0.025); pad.add(g);
-    const m = sh(new THREE.Mesh(keyG, M.key)); m.position.z = 0.016; m.userData.key = k; g.add(m);
-    const tx = canvasTex(128, 90, (x, w, h) => {
-      x.fillStyle = '#2b2e33'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.font = k === '*' ? '800 64px system-ui, sans-serif' : '700 46px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
-      x.fillText(k, w / 2, h / 2 + (k === '*' ? 14 : 3));
+    const ent = k === '#', c = i % 3, r = (i / 3) | 0;
+    const g = new THREE.Group(); g.position.set(ent ? 0 : (c - 1) * 0.145, ent ? -0.29 : 0.145 - r * 0.103, 0.025); pad.add(g);
+    const m = sh(new THREE.Mesh(ent ? entG : keyG, ent ? entM : M.key)); m.position.z = 0.016; m.userData.key = k; g.add(m);
+    const word = LAB[k];
+    const tx = canvasTex(ent ? 320 : 128, ent ? 70 : 90, (x, w, h) => {
+      x.fillStyle = ent ? '#ffffff' : '#2b2e33'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = word ? `800 ${ent ? 44 : 30}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif` : '700 46px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+      if ('letterSpacing' in x && word) x.letterSpacing = ent ? '6px' : '2px';
+      x.fillText(word || k, w / 2 + (word ? (ent ? 3 : 1) : 0), h / 2 + 3);
     });
-    const l = new THREE.Mesh(labG, new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); l.position.z = 0.0325; l.userData.key = k; g.add(l);
+    const l = new THREE.Mesh(ent ? entLabG : labG, new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false })); l.position.z = 0.0335; l.userData.key = k; g.add(l);
     keys[k] = { g, s: spring(0, 900, 34) };
   });
 
   /* ---------- floor, light ---------- */
-  const floor = new THREE.Mesh(G(new THREE.PlaneGeometry(30, 30)), new THREE.ShadowMaterial({ opacity: 0.5 }));
+  // a small dim room: concrete floor, a back wall, haze in the distance
+  const conc = canvasTex(512, 512, (x, w, h) => {
+    x.fillStyle = '#7a7a78'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { const v = 90 + rnd() * 90 | 0; x.fillStyle = `rgba(${v},${v},${v - 4},${0.08 + rnd() * 0.14})`; x.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3); }
+    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(40,40,38,${rnd() * 0.07})`; x.beginPath(); x.arc(rnd() * w, rnd() * h, 20 + rnd() * 80, 0, TAU); x.fill(); }
+  });
+  conc.wrapS = conc.wrapT = THREE.RepeatWrapping; conc.repeat.set(6, 6);
+  const floorM = new THREE.MeshStandardMaterial({ map: conc, color: 0x5c5d5e, roughness: 0.9, metalness: 0 });
+  const floor = new THREE.Mesh(G(new THREE.PlaneGeometry(40, 40)), floorM);
   floor.rotation.x = -Math.PI / 2; floor.position.y = FLOOR; floor.receiveShadow = true; rig.add(floor);
+  const wallM = new THREE.MeshStandardMaterial({ map: conc, color: 0x3c3e42, roughness: 0.95 });
+  const wall = new THREE.Mesh(G(new THREE.PlaneGeometry(40, 16)), wallM); wall.position.set(0, FLOOR + 8, -2.4); wall.receiveShadow = true; rig.add(wall);
+  scene.background = new THREE.Color(0x0d0e10); scene.fog = new THREE.Fog(0x0d0e10, 9, 26);
   const aoTex = canvasTex(256, 256, (x, w) => { const g = x.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(0.55, 'rgba(0,0,0,.3)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, w); });
   const ao = new THREE.Mesh(G(new THREE.PlaneGeometry(W * 1.35, D * 1.45)), new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false }));
   ao.rotation.x = -Math.PI / 2; ao.position.y = FLOOR + 0.002; rig.add(ao);
@@ -283,9 +300,9 @@ export function mountSafe(host, opts = {}) {
   const fitD = R => R / Math.sin(Math.atan(Math.tan(FOV / 2 * DEG) * Math.min(1, camera.aspect)));
   const sph = (t, az, el, d) => V(t.x + d * Math.sin(az) * Math.cos(el), t.y + d * Math.sin(el), t.z + d * Math.cos(az) * Math.cos(el));
   function shot(n) {
-    if (n === 'keypad') { const t = V(KX, KY - 0.015, DFZ + 0.06); return { t, p: sph(t, 0.07, 0.06, fitD(0.47)) }; }
-    if (n === 'open') { const t = V(0.55, -0.3, 0.75); return { t, p: sph(t, -0.3, 0.24, fitD(2.3)) }; }
-    const t = V(0.02, -0.12, 0.25); return { t, p: sph(t, -0.3, 0.19, fitD(1.62)) };      // 'front'
+    if (n === 'keypad') { const t = V(KX, KY - 0.01, DFZ + 0.06); return { t, p: sph(t, 0.05, 0.05, fitD(camera.aspect < 0.8 ? 0.4 : 0.55)) }; }
+    if (n === 'open') { const t = V(0.55, -0.3, 0.75); return { t, p: sph(t, -0.3, 0.24, fitD(camera.aspect < 0.8 ? 2.5 : 2.3)) }; }
+    const t = V(0.02, -0.12, 0.25); return { t, p: sph(t, -0.3, 0.19, fitD(camera.aspect < 0.8 ? 1.85 : 1.62)) };      // 'front'
   }
   const cam = { mode: 'intro', t0: 0, dur: 2.7, from: null, to: 'front', after: null, p: V(), t: V() };
   function go(to, dur, after) {
@@ -354,7 +371,7 @@ export function mountSafe(host, opts = {}) {
       const lift = Math.sin(p * Math.PI) * 0.12 * cam.from.p.distanceTo(s.p); cam.p.y += lift * 0.35; cam.p.x -= lift * 0.25;
       if (p >= 1) { cam.mode = 'hold'; const a = cam.after; cam.after = null; a && a(); }
     } else { const s = shot(cam.to); cam.p.copy(s.p); cam.t.copy(s.t); }
-    const sway = RM.matches ? 0 : (cam.to === 'keypad' && cam.mode === 'hold' ? 0.25 : 1) * cam.p.distanceTo(cam.t) * 0.006;
+    const sway = RM.matches ? 0 : (cam.to === 'keypad' && cam.mode === 'hold' ? 0.45 : 1) * cam.p.distanceTo(cam.t) * 0.006;
     const par = cam.to === 'keypad' ? 0 : 1;
     camera.position.set(cam.p.x + Math.sin(t * 0.47) * sway + mx * 0.25 * par, cam.p.y + Math.sin(t * 0.61 + 1) * sway * 0.7 - my * 0.12 * par, cam.p.z);
     camera.lookAt(cam.t);
@@ -479,7 +496,7 @@ export function mountSafe(host, opts = {}) {
     destroy() {
       dead = true; if (raf) cancelAnimationFrame(raf); timers.forEach(clearTimeout); ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', vis);
       scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
-      [coat, brush, lcdT, faceTex, billTex, edgeLong, edgeShort, plateTex, aoTex].forEach(t => t.dispose());
+      [coat, brush, conc, lcdT, faceTex, billTex, edgeLong, edgeShort, plateTex, aoTex].forEach(t => t.dispose());
       disposables.forEach(g => g.dispose()); envRT.dispose(); pmrem.dispose(); renderer.dispose(); canvas.remove();
     },
   };

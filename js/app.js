@@ -1890,7 +1890,7 @@ function dailyGame(el){
   const strip=[0,1,2,3,4,5,6,7,8,9,0].map(d=>`<i>${d}</i>`).join('');
   const handle=`<svg viewBox="0 0 100 100" aria-hidden="true"><g class="dspin">${[0,45,90,135].map(a=>`<g transform="rotate(${a} 50 50)"><path d="M50 6v88" stroke="#17171a" stroke-width="11" stroke-linecap="round"/><path d="M50 6v88" stroke="#ffcf33" stroke-width="5.5" stroke-linecap="round"/></g>`).join('')}${[0,45,90,135,180,225,270,315].map(a=>`<circle cx="${50+44*Math.sin(a*Math.PI/180)}" cy="${50-44*Math.cos(a*Math.PI/180)}" r="6" fill="#ffcf33" stroke="#17171a" stroke-width="3.5"/>`).join('')}<circle cx="50" cy="50" r="18" fill="#ffcf33" stroke="#17171a" stroke-width="4"/><circle cx="50" cy="50" r="7" fill="#17171a"/></g></svg>`;
   el.innerHTML=qShell('daily',[['Tries left','dLeft','8'],['Time','dTime','0:00'],['Streak','dStr','0']],'',
-    `<div class="d3" id="d3"></div><div class="dsafe" id="dSafe">
+    `<div class="d3" id="d3"></div><div class="dleg" aria-hidden="true"><span><i class="g"></i>Right spot</span><span><i class="a"></i>Wrong spot</span><span><i class="x"></i>Not in it</span></div><div class="dsafe" id="dSafe">
       <div class="dvault" aria-hidden="true"><div class="dloot">${[0,1,2,3,4,5].map(i=>`<i style="--i:${i}"></i>`).join('')}</div><b>Cracked!</b></div>
       <div class="ddoor" id="dDoor">
         <span class="dhinge h1"></span><span class="dhinge h2"></span>
@@ -1904,20 +1904,18 @@ function dailyGame(el){
     `<button class="qbtn dgo" id="dGo" type="button">${ico('key')}Try this code</button>
     <p class="hint" id="dTip">Tap a number to turn it up one. Swipe down on it to go back. The code never repeats a number.</p>
     <div class="dres" id="dRes" hidden></div>
-    <div class="dpanel"><div class="dph"><b>Your tries</b><span class="dkey"><span><i class="g"></i>Right spot</span><span><i class="a"></i>Wrong spot</span><span><i class="x"></i>Not in it</span></span></div><div class="dlog" id="dLog"></div></div>
-    <div class="dpanel"><div class="dph"><b>Notes</b><small>Tap to cross a number out, again to star it</small></div><div class="dnotes" id="dNotes"></div></div>
     <div class="dpanel"><div class="dph"><b>Today’s best</b><div class="qseg" id="dSeg"><button class="on" data-s="school" type="button">School</button><button data-s="year" type="button">${esc(user.year)}</button></div></div><ol class="dboard" id="dBoard"></ol></div>`);
   const st=el.querySelector('.qstage'),fx=st.querySelector('.qfx'),door=$('#dDoor'),safe=$('#dSafe'),wheels=[...el.querySelectorAll('.dwheel')];
   const wv=[1,2,3,4],snapT=[0,0,0,0];let s=dlToday()?DL.st:null,busy=false,cur=0,scope='school',tk=0,alive=true,S3=null,entry='';
   /* the real 3D safe (js/safe3d.js, three.js); the flat safe stays if a device can't draw it */
   const sync3=()=>{if(!S3||!s)return;S3.setState({last:s.guesses[s.guesses.length-1]||null,solved:s.solved,done:s.done,code:s.code})};
-  if(!/[?&]safe3d=0/.test(location.search))import(new URL('js/safe3d.js?v=2',document.baseURI).href).then(mod=>{if(!alive)return;S3=mod.mountSafe($('#d3'),{onKey:k=>pad(k),onHandle:()=>tryCode()});if(!S3)return;st.classList.add('is3d');sync3();
+  if(!/[?&]safe3d=0/.test(location.search))import(new URL('js/safe3d.js?v=3',document.baseURI).href).then(mod=>{if(!alive)return;S3=mod.mountSafe($('#d3'),{onKey:k=>pad(k),onHandle:()=>tryCode()});if(!S3)return;st.classList.add('is3d');st.parentElement.classList.add('dl3d');sync3();
     if(s&&$('#dTip'))$('#dTip').textContent=tipText()}).catch(e=>console.warn('3D safe off:',e&&e.message));
-  const tipText=()=>`${S3?'Type the code on the keypad, then press # or turn the handle. * rubs out a number.':'Tap a number to turn it up one. Swipe down on it to go back.'}${s&&s.repeats?' Numbers can repeat.':' The code never repeats a number.'}`;
+  const tipText=()=>`${S3?'Type the code on the keypad and press ENTER.':'Tap a number to turn it up one. Swipe down on it to go back.'}${s&&s.repeats?' Numbers can repeat.':' The code never repeats a number.'}`;
   /* the 3D safe's keypad: 0-9 type, * rubs out, # tries */
   function pad(k){if(busy||!s||s.done)return;
     if(k==='#')return tryCode();
-    if(k==='*'){if(!entry)return;entry=entry.slice(0,-1);S3.setEntry(entry);buzz(5);return}
+    if(k==='*'||k==='C'){if(!entry)return;entry=k==='C'?'':entry.slice(0,-1);S3.setEntry(entry);buzz(5);return}
     if(entry.length>=4){S3.flash('4 DIGITS');buzz([10,30,10]);return}
     entry+=k;S3.setEntry(entry);buzz(6)}
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -1943,18 +1941,9 @@ function dailyGame(el){
     w.addEventListener('focus',()=>{if(Date.now()-ptr>400)cur=i})});
 
   /* lamps, tries, notes, result */
-  const MW={g:'right number, right spot',a:'in the code, wrong spot','':'not in the code'};
   function lamps(m,anim){const L=[...$('#dLamps').children];
     if(!anim){L.forEach((l,k)=>l.className=m?m[k]||'':'');return Promise.resolve()}
     L.forEach(l=>l.className='');return (async()=>{for(let k=0;k<4;k++){await wait(170);const c=m[k];L[k].className=c?c+' on':'off'}})()}
-  function log(newest){const n=s.guesses.length;
-    $('#dLog').innerHTML=s.guesses.map((x,i)=>`<div class="dgr${newest&&i===n-1?' new':''}${x.m.every(c=>c==='g')?' win':''}"><span class="dno">${i+1}</span><span class="ddg">${[...x.g].map((d,k)=>`<b class="${x.m[k]||'x'}" aria-label="${d}, ${MW[x.m[k]||'']}">${d}</b>`).join('')}</span></div>`).join('')
-      +Array.from({length:s.done?0:s.max-n},(_,k)=>`<div class="dgr empty"><span class="dno">${n+k+1}</span><span class="ddg"><b></b><b></b><b></b><b></b></span></div>`).join('')}
-  const NK=()=>'locker-dl-notes-'+s.day;
-  function notes(){let v='..........';try{v=(localStorage.getItem(NK())||v).padEnd(10,'.')}catch(e){}
-    $('#dNotes').innerHTML=[1,2,3,4,5,6,7,8,9,0].map(d=>`<button type="button" data-n="${d}" class="${v[d]==='x'?'no':v[d]==='y'?'yes':''}" aria-label="${d}${v[d]==='x'?', crossed out':v[d]==='y'?', starred':''}">${d}</button>`).join('');}
-  $('#dNotes').onclick=e=>{const b=e.target.closest('[data-n]');if(!b||!s)return;const d=+b.dataset.n;let v='..........';try{v=(localStorage.getItem(NK())||v).padEnd(10,'.')}catch(_){}
-    const nx=v[d]==='.'?'x':v[d]==='x'?'y':'.';v=v.slice(0,d)+nx+v.slice(d+1);try{localStorage.setItem(NK(),v)}catch(_){}notes();buzz(5)};
   function stats(){qSet('dLeft',s.solved||!s.done?s.max-s.guesses.length:0);qSet('dStr',s.done&&!s.solved?0:s.streak||0);clock()}
   function clock(){const t=$('#dTime');if(!t)return;const ms=s.elapsed==null?0:s.elapsed+(s.done?0:Date.now()-DL.at);const v=dlClock(ms);if(t.textContent!==v)t.textContent=v}
   function result(){const r=$('#dRes'),n=s.guesses.length;if(!s.done){r.hidden=true;return}
@@ -1968,7 +1957,7 @@ function dailyGame(el){
     try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
     try{await navigator.clipboard.writeText(txt);toast('Copied. Paste it to your friends')}catch(e){toast('Couldn’t copy that here')}}
   function render(){
-    if(!s)return;stats();log(false);notes();result();
+    if(!s)return;stats();result();
     const last=s.guesses[s.guesses.length-1];lamps(last&&last.m,false);$('#dTip').textContent=tipText();
     if(s.done&&s.code)setAll(s.code,false);else if(last)setAll(last.g,false);else setAll('1234',false);
     door.classList.add('still');safe.classList.toggle('open',!!s.solved);safe.classList.toggle('lost',!!(s.done&&!s.solved));void door.offsetWidth;door.classList.remove('still');
@@ -1995,7 +1984,7 @@ function dailyGame(el){
     if(s.day!==day||!last||last.g!==g){busy=false;entry='';render();return}
     if(S3){entry='';setAll(g,false);await S3.result({g,m:last.m,solved:s.solved,lost:s.done&&!s.solved,code:s.code});if(!alive)return;lamps(last.m,false)}
     else await lamps(last.m,true);if(!alive)return;
-    stats();log(true);
+    stats();
     if(s.solved){safe.classList.add('open');buzz([20,40,60]);await wait(380);if(!alive)return;qConfetti(fx,110);
       const [x,y]=qAt(fx,S3?$('#d3'):door);qBurst(fx,x,y,['#ffcf33','#ffe680','#ff9f43'],22,120);result();board(scope);$('#dGo').disabled=true;$('#dTip').hidden=true;wheels.forEach(w=>w.disabled=true);$('#dHandle').disabled=true}
     else if(s.done){safe.classList.add('lost');if(!S3)qShake(door);buzz([40,60,40]);await wait(500);if(!alive)return;setAll(s.code,true);result();$('#dGo').disabled=true;$('#dTip').hidden=true;wheels.forEach(w=>w.disabled=true);$('#dHandle').disabled=true}
