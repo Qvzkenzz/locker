@@ -275,7 +275,7 @@ function fillPerson() {
       <dt>Terms</dt><dd>${p.terms_accepted_at ? (Date.parse(p.terms_accepted_at) >= Date.parse('2026-12-04T00:00:00Z') ? `Agreed to new terms ${esc(when(p.terms_accepted_at))}` : 'Hasn’t agreed to the new terms yet (private messages hidden)') : 'Not agreed'}</dd>
       <dt>Warnings</dt><dd>${[...S.warnings.values()].filter(x => x.user_id === id).length}</dd><dt>Messages</dt><dd>${st.n} visible to you · ${st.d} deleted</dd><dt>Reports</dt><dd>${reps.length} against them</dd>
       ${S.bans.has(id) ? `<dt>Ban reason</dt><dd>${esc(S.bans.get(id).reason || '—')}</dd>` : ''}</dl>
-    ${self || adm ? '<p class="note">You can’t take action on admin accounts here.</p>' : `<div class="acts" style="margin-bottom:18px">${S.bans.has(id) ? '<button class="btn sm" data-pa="unban">Unban</button>' : '<button class="btn sm danger" data-pa="ban">Ban</button>'}<button class="btn sm" data-pa="warn">Warn</button><button class="btn ghost sm" data-pa="pw">Reset password</button><button class="btn ghost sm" data-pa="avatar">Remove photo</button><button class="btn ghost sm danger" data-pa="msgs">Delete all messages</button><button class="btn ghost sm danger" data-pa="delete">Delete account</button></div>`}
+    ${self || adm ? '<p class="note">You can’t take action on admin accounts here.</p>' : `<div class="acts" style="margin-bottom:18px">${S.bans.has(id) ? '<button class="btn sm" data-pa="unban">Unban</button>' : '<button class="btn sm danger" data-pa="ban">Ban</button>'}<button class="btn sm" data-pa="warn">Warn</button><button class="btn ghost sm" data-pa="pw">Reset password</button><button class="btn ghost sm" data-pa="avatar">Remove photo</button><button class="btn ghost sm danger" data-pa="msgs">Delete all messages</button><button class="btn ghost sm" data-pa="merge">Merge accounts</button><button class="btn ghost sm danger" data-pa="delete">Delete account</button></div>`}${self || adm ? '<div class="acts" style="margin:-8px 0 18px"><button class="btn ghost sm" data-pa="merge">Merge a duplicate into this account</button></div>' : ''}
     ${(() => { const ws = [...S.warnings.values()].filter(x => x.user_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at)); return ws.length ? `<div class="panel" style="margin-bottom:16px"><h2>Warnings · ${ws.length}</h2>${ws.map(x => `<div class="rcard"><div class="why">${esc(x.reason)}</div><small class="mut">${esc(when(x.created_at))} · ${x.acknowledged_at ? `<span class="tag ok">Agreed ${esc(ago(Date.parse(x.acknowledged_at)))}</span>` : '<span class="tag del">Waiting for them to agree</span>'}</small></div>`).join('')}</div>` : '' })()}
     <div class="panel"><h2>Their messages</h2><div class="msgs">${msgs.map(m => msgHtml(m, { click: true })).join('') || '<div class="empty">No messages you can see.</div>'}</div></div>`;
   loadAvatars([id]);
@@ -416,10 +416,58 @@ function reasonBox(title, text, ok, value) {
     document.body.append(d); ta.focus() })
 }
 async function unban(id) { const { error } = await sb.from('locker_bans').delete().eq('user_id', id); if (error) return toast('Couldn’t unban them.'); S.bans.delete(id); toast('Unbanned'); fillCurrent() }
+/* ---------- merge two accounts ----------
+   For someone with two accounts: everything on the duplicate (messages, friends, groups, photos, game saves,
+   Daily Lock days, AI chats, warnings and bans) moves onto the account they keep, then the duplicate's login is deleted. */
+function mergeDialog(startId) {
+  let keep = null, old = startId; const isAdm = id => S.admins.has(id);
+  // opened from an admin's drawer: that account is the one kept
+  if (isAdm(startId) || startId === me) { keep = startId; old = null }
+  const d = document.createElement('div'); d.className = 'dlg merge';
+  const card = (id, role) => { const p = prof(id); return `<div class="mcard ${role}"><small>${role === 'keep' ? 'Keep this account' : 'Merge away (deleted after)'}</small><div class="mrow">${avatar(id)}<div><b>${esc(p.name)}</b><span class="mut">@${esc(p.username)} · ${esc(p.year)} · ${esc(p.school)}</span></div></div><span class="mut mstat">${personStats(id).n} messages${S.bans.has(id) ? ' · <span class="tag ban">Banned</span>' : ''}${isAdm(id) ? ' · <span class="tag dm">Admin</span>' : ''}</span></div>` };
+  const pick = role => `<div class="mcard pick"><small>${role === 'keep' ? 'Which account do they keep?' : 'Which account is the duplicate?'}</small><input class="inp" id="mQ" placeholder="Search name or @username" autocomplete="off"><div class="mres" id="mRes"></div></div>`;
+  const draw = () => {
+    const ready = keep && old;
+    d.innerHTML = `<div role="dialog" aria-modal="true"><h3>Merge accounts</h3><p>Use this when one person has two accounts. Everything on the duplicate moves to the account they keep, then the duplicate is deleted.</p>
+      ${keep ? card(keep, 'keep') : pick('keep')}
+      ${ready ? `<button class="btn ghost sm mswap" data-swap ${isAdm(keep) || keep === me ? 'disabled' : ''}>⇅ Swap which one is kept</button>` : '<div class="mgap"></div>'}
+      ${old ? card(old, 'old') : (keep ? pick('old') : '')}
+      ${ready ? `<ul class="mlist"><li>Messages, friends, group chats, photos, stories, game saves, Daily Lock days and AI chats move to <b>@${esc(prof(keep).username)}</b>.</li>
+        <li><b>@${esc(prof(old).username)}</b> stops working. They log in as <b>@${esc(prof(keep).username)}</b> from now on, with that account’s password.</li>
+        <li>Warnings and reports carry over.${S.bans.has(old) ? ' <b>The duplicate is banned, so the kept account will be banned too.</b>' : ''}</li>
+        <li>A chat between the two accounts is deleted. This can’t be undone.</li></ul>
+        <label class="mconf"><span>Type <b>${esc(prof(old).username)}</b> to confirm</span><input class="inp" id="mConf" autocomplete="off" spellcheck="false"></label>` : ''}
+      <div class="row"><button class="btn ghost" data-n>Cancel</button><button class="btn danger" data-mgo disabled>Merge accounts</button></div></div>`;
+    loadAvatars([keep, old].filter(Boolean));
+    const q = $('#mQ', d); if (q) { q.oninput = () => results(q.value); results(''); q.focus() }
+    const c = $('#mConf', d); if (c) { c.oninput = () => { $('[data-mgo]', d).disabled = c.value.trim().toLowerCase().replace(/^@/, '') !== prof(old).username }; c.focus() }
+  };
+  const results = t => { const el = $('#mRes', d); if (!el) return; t = t.trim().toLowerCase().replace(/^@/, '');
+    const other = keep || old, wantOld = !old, same = n => n.toLowerCase() === prof(other).name.toLowerCase() ? 0 : 1;
+    const rows = [...S.profiles.values()].filter(p => p.id !== other && !(wantOld && (isAdm(p.id) || p.id === me)) && (!t || `${p.name} ${p.username}`.toLowerCase().includes(t)))
+      .sort((a, b) => same(a.name) - same(b.name) || a.name.localeCompare(b.name)).slice(0, 8);
+    el.innerHTML = rows.map(p => `<button class="mopt" data-pick="${esc(p.id)}">${avatar(p.id)}<span><b>${esc(p.name)}</b><small>@${esc(p.username)} · ${esc(p.year)} · ${esc(p.school)}</small></span></button>`).join('') || '<div class="empty">Nobody matches.</div>';
+    loadAvatars(rows.map(p => p.id)) };
+  d.onclick = async e => {
+    if (e.target === d || e.target.closest('[data-n]')) return d.remove();
+    const pk = e.target.closest('[data-pick]'); if (pk) { if (!old) old = pk.dataset.pick; else keep = pk.dataset.pick; return draw() }
+    if (e.target.closest('[data-swap]')) { if (isAdm(old) || old === me) return toast('An admin account can’t be merged away.'); [keep, old] = [old, keep]; return draw() }
+    const go = e.target.closest('[data-mgo]'); if (!go || go.disabled) return;
+    go.disabled = true; go.textContent = 'Merging…';
+    const r = await account({ action: 'admin_merge_users', keepId: keep, mergeId: old });
+    if (r.error) { go.disabled = false; go.textContent = 'Merge accounts'; return toast(r.error) }
+    const ku = prof(keep).username, ou = prof(old).username;
+    S.profiles.delete(old); for (const m of S.log.values()) if (m.sender === old) m.sender = keep;
+    d.remove(); closePerson(); openPerson(keep); fillCurrent();
+    toast(r.warning || `Merged @${ou} into @${ku} · ${r.messages} messages moved`);
+  };
+  document.body.append(d); draw();
+}
 async function personAction(a, id) {
   const n = pname(id);
   if (a === 'ban') return ban(id); if (a === 'unban') return unban(id);
   if (a === 'warn') return warn(id);
+  if (a === 'merge') return mergeDialog(id);
   if (a === 'pw') { if (!await ask(`Reset ${n}’s password?`, 'Their old password stops working. You’ll get a temporary one to give them in person.', 'Reset')) return;
     const r = await account({ action: 'admin_reset_password', userId: id }); if (r.error) return toast(r.error);
     const d = document.createElement('div'); d.className = 'dlg'; d.innerHTML = `<div><h3>New password for ${esc(n)}</h3><p>Tell them in person. They log in as <b>@${esc(prof(id).username)}</b> and can change it on their profile.</p><div class="pw">${esc(r.password)}</div><div class="row"><button class="btn ghost" data-copy>Copy</button><button class="btn" data-x>Done</button></div></div>`;
