@@ -433,7 +433,7 @@ function mergeDialog(startId) {
       ${ready ? `<button class="btn ghost sm mswap" data-swap ${isAdm(keep) || keep === me ? 'disabled' : ''}>⇅ Swap which one is kept</button>` : '<div class="mgap"></div>'}
       ${old ? card(old, 'old') : (keep ? pick('old') : '')}
       ${ready ? `<ul class="mlist"><li>Messages, friends, group chats, photos, stories, game saves, Daily Lock days and AI chats move to <b>@${esc(prof(keep).username)}</b>.</li>
-        <li><b>@${esc(prof(old).username)}</b> stops working. They log in as <b>@${esc(prof(keep).username)}</b> from now on, with that account’s password.</li>
+        <li><b>@${esc(prof(old).username)}</b> can’t be used any more. If they log in with it, Locker tells them it moved and gives them a button straight into <b>@${esc(prof(keep).username)}</b>, where they can set a new password without the old one.</li>
         <li>Warnings and reports carry over.${S.bans.has(old) ? ' <b>The duplicate is banned, so the kept account will be banned too.</b>' : ''}</li>
         <li>A chat between the two accounts is deleted. This can’t be undone.</li></ul>
         <label class="mconf"><span>Type <b>${esc(prof(old).username)}</b> to confirm</span><input class="inp" id="mConf" autocomplete="off" spellcheck="false"></label>` : ''}
@@ -459,7 +459,7 @@ function mergeDialog(startId) {
     const ku = prof(keep).username, ou = prof(old).username;
     S.profiles.delete(old); for (const m of S.log.values()) if (m.sender === old) m.sender = keep;
     d.remove(); closePerson(); openPerson(keep); fillCurrent();
-    toast(r.warning || `Merged @${ou} into @${ku} · ${r.messages} messages moved`);
+    toast(`Merged @${ou} into @${ku} · ${r.messages} messages moved`);
   };
   document.body.append(d); draw();
 }

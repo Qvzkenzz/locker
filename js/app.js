@@ -222,6 +222,7 @@ async function loadMe(animate){
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return false;
   const {data:p,error}=await sb.from('locker_profiles').select('*').eq('id',session.user.id).maybeSingle();
+  if(!error&&!p&&await mergedCheck(session))return false;
   if(error||!p){if(!error){await sb.auth.signOut()}fail(error?'Can’t reach Locker. Check your connection.':'That account no longer exists.');document.body.classList.remove('boot');return false}
   const [adm,ban]=await Promise.all([sb.from('locker_admins').select('user_id').eq('user_id',p.id).maybeSingle(),sb.from('locker_bans').select('reason,created_at').eq('user_id',p.id).maybeSingle()]);
   isAdmin=!!(adm&&adm.data);isBanned=!!(ban&&ban.data);
@@ -643,6 +644,37 @@ const fmtDay=t=>new Date(t).toLocaleDateString([],{day:'numeric',month:'long',ye
 function banGate(b){$$('.gate').forEach(x=>x.remove());const d=document.createElement('div');d.className='gate ban';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
   d.innerHTML=`<div><span class="gic">${ico('block')}</span><h2>You’ve been banned from Locker</h2><p class="gwhy"><b>Reason</b>${b&&b.reason?esc(b.reason):'An admin didn’t give a reason.'}</p>${b&&b.created_at?`<p class="gmut">Banned on ${esc(fmtDay(b.created_at))}</p>`:''}<p class="gmut">If you think this is a mistake, speak to the person who runs Locker.</p><button class="btn" data-x>OK</button></div>`;
   d.querySelector('[data-x]').onclick=()=>location.replace(location.pathname);document.body.append(d);d.querySelector('[data-x]').focus()}
+// accounts an admin merged into another one: the old login says where everything went, with a button into the kept account
+async function mergedCheck(session){let r;try{r=await callAccount({action:'merged_info'},session.access_token)}catch(e){return false}
+  if(!r||!r.ok)return false;document.body.classList.remove('boot');mergedGate(r);return true}
+function mergedGate(r){$$('.gate').forEach(x=>x.remove());const d=document.createElement('div');d.className='gate merged';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
+  const o='@'+esc(r.oldUsername),n='@'+esc(r.username);
+  d.innerHTML=`<div><span class="gic">${ico('user')}</span><h2>This account has moved</h2><p class="gmut">An admin joined <b>${o}</b> into <b>${n}</b>${r.name?` (${esc(r.name)})`:''}. Your friends, chats, streaks and game saves from ${o} are all on ${n} now.</p><p class="gmut">${o} can’t be used any more. Carry on as ${n}: you won’t need its password, and you can set a new one after.</p><div class="err" role="alert"></div><div class="gbtns"><button class="btn ghost" data-out>Log out</button><button class="btn" data-mcont>Continue as ${n}</button></div></div>`;
+  const go=d.querySelector('[data-mcont]'),err=d.querySelector('.err'),label=go.textContent;
+  d.querySelector('[data-out]').onclick=async()=>{try{await sb.auth.signOut()}catch(e){}location.replace(location.pathname)};
+  go.onclick=async()=>{go.disabled=true;go.textContent='Logging in…';err.textContent='';
+    const {data:{session}}=await sb.auth.getSession();const x=await callAccount({action:'merged_login'},session&&session.access_token);
+    if(!x||!x.ok){go.disabled=false;go.textContent=label;err.textContent=(x&&x.error)||'That didn’t work. Try again.';return}
+    try{await sb.auth.signOut()}catch(e){}
+    let v=await sb.auth.verifyOtp({token_hash:x.tokenHash,type:'email'});
+    if(v.error)v=await sb.auth.verifyOtp({token_hash:x.tokenHash,type:'magiclink'});
+    const uid=v.data&&(v.data.user||(v.data.session&&v.data.session.user));
+    if(v.error||!uid){err.textContent=`Couldn’t log you in. Log in as ${'@'+r.username} with its username and password.`;go.textContent='Back to log in';go.disabled=false;go.onclick=()=>location.replace(location.pathname);return}
+    store.set('locker:freepw:'+uid.id,Date.now()+20*36e5);d.remove();
+    if(await loadMe(true))setTimeout(freePwPrompt,1600);else location.replace(location.pathname)};
+  document.body.append(d);go.focus()}
+// right after moving over from a merged account, they can set this account's password without knowing the old one
+const freePw=()=>!!me&&store.get('locker:freepw:'+me,0)>Date.now();
+function freePwPrompt(){if(!freePw())return;const d=document.createElement('div');d.className='dlg';
+  d.innerHTML=`<div><h3>Set a password for @${esc(user.username)}</h3><p>You don’t need its old password. Pick a new one so you can log in to @${esc(user.username)} next time.</p><form><div class="field"><input class="inp" type="password" autocomplete="new-password" placeholder="At least 6 characters" maxlength="72" aria-label="New password"></div><div class="err" role="alert"></div><div class="ctr"><button type="button" class="btn ghost sm" data-later>Later</button><button class="btn sm">Save password</button></div></form></div>`;
+  const f=d.querySelector('form'),inp=f.querySelector('input'),er=f.querySelector('.err');
+  d.querySelector('[data-later]').onclick=()=>{d.remove();toast('You can set it any time on your Profile page today')};
+  f.onsubmit=async e=>{e.preventDefault();er.textContent='';const r=await setFreePw(inp.value,f.querySelector('.btn:not(.ghost)'));if(r)return er.textContent=r;d.remove()};
+  document.body.append(d);inp.focus()}
+async function setFreePw(nw,b){if(nw.length<6)return 'New password needs 6+ characters.';
+  busy(b,true,'Saving…');const {error}=await sb.auth.updateUser({password:nw});busy(b,false);
+  if(error)return /same/i.test(error.message)?'Pick a different password.':/reauth|nonce/i.test(error.message)?'For safety, ask an admin to reset your password instead.':'Couldn’t update your password. Try again.';
+  store.del('locker:freepw:'+me);toast('Password updated');return ''}
 // warnings: Locker stays locked until the person agrees not to do it again
 async function checkWarnings(){const {data}=await sb.from('locker_warnings').select('id,reason,created_at').eq('user_id',me).is('acknowledged_at',null).order('created_at');if(data&&data.length)warnGate(data)}
 function warnGate(ws){$$('.gate.warn').forEach(x=>x.remove());const d=document.createElement('div');d.className='gate warn';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
@@ -658,8 +690,10 @@ let guardChan=null;
 function startGuard(){if(guardChan)return;guardChan=sb.channel('locker-guard-'+me)
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'locker_bans',filter:'user_id=eq.'+me},()=>checkBanned())
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'locker_warnings',filter:'user_id=eq.'+me},()=>checkWarnings())
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'locker_merges',filter:'old_id=eq.'+me},()=>location.reload())
   .subscribe();
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&!isBanned){checkBanned().then(b=>{if(!b)checkWarnings()})}})}
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&me&&!isBanned){checkBanned().then(b=>{if(!b)checkWarnings()});
+    sb.from('locker_profiles').select('id').eq('id',me).maybeSingle().then(r=>{if(!r.error&&!r.data)location.reload()})}})}
 function dbFail(e,what){const m=(e&&e.message)||'';if(/paused right now/i.test(m))toast(site.lockdown_on?'Locker is in lockdown, so nothing new can be posted right now.':'Locker is paused right now. Try again later.');else if(/inappropriate/i.test(m))toast('That name isn’t allowed. Please pick something else.');else if(/slow down/i.test(m))toast(/message|photo|video|voice|poll|invite|reply|picture/i.test(what||'')||!what?'You’re sending messages too fast. Wait a moment.':'You’re doing that too much. Try again later.');else if(e&&(e.code==='42501'||/row-level security/i.test(m))){checkBanned().then(b=>{if(!b)toast((what||'That')+' didn’t go through. Try again.')})}else if(!navigator.onLine)toast('You’re offline. Check your connection.');else toast((what||'That')+' didn’t go through. Try again.')}
 async function loadFriends(){sb.rpc('locker_staff_ids').then(r=>{if(r.data){staff=new Set(r.data.map(x=>typeof x==='string'?x:x.locker_staff_ids));drawChat()}});const {data,error}=await sb.from('locker_friendships').select('*');if(error)throw error;friends=data||[];await ensureProfiles(friends.flatMap(f=>[f.requester,f.addressee]))}
 async function loadBlocks(){const {data}=await sb.from('locker_blocks').select('blocked');blocks=new Set((data||[]).map(b=>b.blocked))}
@@ -1831,7 +1865,7 @@ function renderProfile(){
   <div class="pgrid"${profTab==='account'?'':' hidden'}>
     <div class="panel"><h3>Profile picture</h3><div class="avrow"><div class="av big${user.avatar_path?' pic':''}">${avInner(me)}</div><div class="row-btns"><button class="btn" id="pAvUp">${ico('image')}${user.avatar_path?'Change':'Upload'} picture</button>${user.avatar_path?'<button class="btn ghost" id="pAvRm">Remove</button>':''}</div></div><p class="mut" style="margin:10px 0 22px;font-size:13px">Everyone on Locker can see it. Keep it appropriate. Admins can remove pictures that break the rules.</p>
       <h3>Your details</h3><form id="pD"><div class="field"><label for="pN">Full name</label><input class="inp" id="pN" maxlength="60" value="${esc(user.name)}"></div><div class="field"><label for="pS">School</label><div class="combo"><input class="inp" id="pS" value="${esc(user.school)}" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="pSL" spellcheck="false"><div class="clist" id="pSL" role="listbox"></div></div></div><div class="field"><label for="pY">Year</label><select class="inp" id="pY">${yearOpts(nationOf(user.school,user.year),user.year)}</select></div><button class="btn" id="pDGo">Save changes</button></form></div>
-    <div class="panel"><h3>Change password</h3><form id="pP"><div class="field"><label for="pO">Current password</label><input class="inp" id="pO" type="password" autocomplete="current-password"></div><div class="field"><label for="pW">New password</label><input class="inp" id="pW" type="password" autocomplete="new-password" placeholder="At least 6 characters" maxlength="72"></div><div class="err" id="pE" role="alert"></div><button class="btn" id="pPGo">Update password</button></form></div>
+    <div class="panel"><h3>Change password</h3><form id="pP">${freePw()?'<p class="pmut">You moved here from a merged account, so you don’t need the current password today.</p>':`<div class="field"><label for="pO">Current password</label><input class="inp" id="pO" type="password" autocomplete="current-password"></div>`}<div class="field"><label for="pW">New password</label><input class="inp" id="pW" type="password" autocomplete="new-password" placeholder="At least 6 characters" maxlength="72"></div><div class="err" id="pE" role="alert"></div><button class="btn" id="pPGo">Update password</button></form></div>
     <div class="panel" id="pNotif"></div>
     <div class="panel"><h3>Blocked people</h3><div id="pB"><p class="cempty" style="padding:0">Loading…</p></div>
       <h3 style="margin-top:26px">Privacy</h3><p class="mut" style="margin:0 0 12px">See what Locker keeps and who can see it.</p><div class="row-btns"><button class="btn ghost" data-privacy>How Locker uses your info</button><button class="btn ghost" data-terms>Terms of Service</button></div>
@@ -1853,7 +1887,9 @@ function renderProfile(){
     const moved=s!==user.school||y!==user.year;Object.assign(user,{name:n,school:s,year:y});profiles[me]={...(profiles[me]||{}),id:me,username:user.username,name:n,school:s,year:y};
     fillMe();renderProfile();toast('Details saved');
     if(moved&&chatReady){curRoom=null;await Promise.all([loadLast(),loadYear()]);navBadge()}};
-  $('#pP').onsubmit=async e=>{e.preventDefault();const o=$('#pO').value,nw=$('#pW').value;$('#pE').textContent='';
+  $('#pP').onsubmit=async e=>{e.preventDefault();const nw=$('#pW').value;$('#pE').textContent='';
+    if(freePw()){const m=await setFreePw(nw,$('#pPGo'));if(m)return $('#pE').textContent=m;return renderProfile()}
+    const o=$('#pO').value;
     if(nw.length<6)return $('#pE').textContent='New password needs 6+ characters.';
     const b=$('#pPGo');busy(b,true,'Updating…');
     const chk=await sb.auth.signInWithPassword({email:emailFor(user.username),password:o});
