@@ -78,6 +78,9 @@ button{font-family:inherit;position:relative;overflow:hidden}
 .sec{font:400 20px/1.1 var(--serif);color:var(--coral);padding:20px 18px 6px;border-bottom:1.5px solid var(--edge);margin:0 0 0}
 .row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:11px 18px;min-height:56px;color:inherit;font:inherit;cursor:pointer;transition:background .12s}
 .row:hover{background:var(--soft)}
+.seg{display:flex;gap:6px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.seg button{flex:1;min-height:40px;border:1.5px solid var(--edge);border-radius:12px;background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer;transition:background .12s,color .12s}
+.seg button.on{background:var(--coral);border-color:var(--coral);color:#fff}
 .row:active{background:#f2b63126}
 .row:disabled{opacity:.42;cursor:default;background:transparent}
 .row.in{animation:rin .3s var(--out) both;animation-delay:calc(var(--i)*18ms)}
@@ -409,6 +412,8 @@ function drawSheet(){
   (d.items||[]).forEach(it=>{
     if(!it)return;
     if(it.sec){const s=document.createElement('div');s.className='sec';s.textContent=it.sec;body.appendChild(s);return}
+    if(it.seg){const g=document.createElement('div');g.className='seg';g.setAttribute('role','group');if(it.label)g.setAttribute('aria-label',it.label);
+      it.seg.forEach(o=>{const x=document.createElement('button');x.textContent=o;x.className=o===it.val?'on':'';x.setAttribute('aria-pressed',o===it.val);x.onclick=()=>{it.set(o);sheetSoon()};g.appendChild(x)});body.appendChild(g);return}
     const r=document.createElement('button');r.className='row'+(it.go?'':' nc')+(fresh?' in':'');r.style.setProperty('--i',Math.min(ri++,14));r.disabled=!!it.dis;
     const ini=(it.t.match(/[A-Za-zÀ-ÿ0-9]/)||['•'])[0].toUpperCase();
     r.innerHTML=(it.dot?`<span class="dot" style="background:${it.dot}"></span>`:`<span class="ic${it.av?' av':''}" style="--h:${it.av?hue(it.t):hue(it.t.split(' ')[0])}">${ini}</span>`)+`<span class="tx"><b></b>${it.s?'<small></small>':''}</span>`+(it.r!=null?`<span class="r">${it.r}</span>`:'');
@@ -757,6 +762,7 @@ const BIZ=[
 ['Farm','Other',250000,18],['Vineyard','Other',1.2e6,21],['Fashion Label','Other',200000,18],['Cosmetics Brand','Other',150000,18],['Toy Company','Other',300000,18],['Sports Team','Other',40e6,30],['Theme Park','Other',30e6,30]
 ];
 const PRICE={low:['Budget',1.3,.1],normal:['Standard',1,.2],premium:['Premium',.72,.34]};
+let mktQ='x1';const MKT_MAX=100; // most campaigns one tap of Max will run, so buzz can't go through the roof
 const MKT=[['Flyers',300,4],['Social media ads',2500,8],['Radio ad',12000,12],['Billboard',40000,15],['TV commercial',200000,22],['Celebrity endorsement',1e6,30]];
 function bizStaff(b){return Math.max(1,Math.round(Math.log10(b.cost)-1.5))*b.locs}
 function bizWage(b){return Math.round(Math.min(48000,Math.max(3000,b.cost*.12)))}
@@ -824,7 +830,9 @@ function bizMenu(id){
     {t:'Throw a staff party',s:money(b.emp*150+200),on:buy(b.emp*150+200,()=>{if(yf('sp'+id)>1)return;b.qual=cl(b.qual+3);addS('happy',2);toast('The staff loved it')})},
     {sec:'Customers'},
     {t:'Set prices',s:pl,go:()=>({title:'Pricing',items:Object.entries(PRICE).map(([k,[n,v,m]])=>({t:n,s:`${Math.round(v*100)}% of normal customers, ${Math.round(m*100)}% margin`,r:b.price===k?'current':'',on:()=>{b.price=k;toast(n+' pricing')}}))})},
-    {t:'Marketing',s:b.boost?'+'+b.boost+'% buzz this year':'Run a campaign',go:()=>({title:'Marketing',items:MKT.map(([n,c,g])=>({t:n,s:money(c),on:buy(c,()=>{b.boost+=g;b.rep=cl(b.rep+Math.round(g/4));L(`I ran a ${n.toLowerCase()} campaign for ${b.n}.`);toast(`Buzz +${g}%`)})}))})},
+    {t:'Marketing',s:b.boost?'+'+b.boost+'% buzz this year':'Run a campaign',go:()=>({title:'Marketing',info:b.boost?`${b.n} has +${b.boost}% buzz this year.`:'',items:[{seg:['x1','x5','x10','Max'],val:mktQ,label:'How many campaigns',set:v=>mktQ=v},...MKT.map(([n,c,g])=>{
+      const want=mktQ==='Max'?Math.min(MKT_MAX,Math.floor(S.money/c)):+mktQ.slice(1),k=Math.max(1,want),tot=c*k;
+      return {t:n,s:k>1?`${k} × ${money(c)} = ${money(tot)} · +${g*k}% buzz`:`${money(c)} · +${g}% buzz`,on:buy(tot,()=>{b.boost+=g*k;b.rep=cl(b.rep+Math.round(g/4)*k);L(k>1?`I ran ${k} ${n.toLowerCase()} campaigns for ${b.n}.`:`I ran a ${n.toLowerCase()} campaign for ${b.n}.`);toast(`Buzz +${g*k}%`)})}})]})},
     {t:'Upgrade equipment',s:money(Math.round(b.cost*.15)),on:buy(Math.round(b.cost*.15),()=>{b.qual=cl(b.qual+R(8,15));toast('Quality up')})},
     {t:'Renovate',s:money(Math.round(b.cost*.25*b.locs)),on:buy(Math.round(b.cost*.25*b.locs),()=>{b.rep=cl(b.rep+8);b.qual=cl(b.qual+5);toast('Looks amazing')})},
     ['Tech','Retail','Media','Other','Food'].includes(b.cat)&&{t:b.cat==='Food'?'Launch a new menu':'Launch a new product',s:money(Math.round(b.cost*.3)),on:buy(Math.round(b.cost*.3),()=>{if(yf('pr'+id)>1)return;b.prods++;const r=Math.random();if(r<.2){b.boost+=60;b.rep=cl(b.rep+15);res('Smash hit',`The new ${b.cat==='Food'?'menu':'product'} at ${b.n} was a smash hit!`)}else if(r<.7){b.boost+=15;res('Launched','The launch went well.')}else{b.rep=cl(b.rep-5);res('Flop','The launch flopped.')}})},
