@@ -762,7 +762,7 @@ const BIZ=[
 ['Farm','Other',250000,18],['Vineyard','Other',1.2e6,21],['Fashion Label','Other',200000,18],['Cosmetics Brand','Other',150000,18],['Toy Company','Other',300000,18],['Sports Team','Other',40e6,30],['Theme Park','Other',30e6,30]
 ];
 const PRICE={low:['Budget',1.3,.1],normal:['Standard',1,.2],premium:['Premium',.72,.34]};
-let mktQ='x1';const MKT_MAX=100; // most campaigns one tap of Max will run, so buzz can't go through the roof
+let mktQ='x1'; // how many campaigns one tap runs; Max = as many as you can afford
 const MKT=[['Flyers',300,4],['Social media ads',2500,8],['Radio ad',12000,12],['Billboard',40000,15],['TV commercial',200000,22],['Celebrity endorsement',1e6,30]];
 function bizStaff(b){return Math.max(1,Math.round(Math.log10(b.cost)-1.5))*b.locs}
 function bizWage(b){return Math.round(Math.min(48000,Math.max(3000,b.cost*.12)))}
@@ -831,7 +831,7 @@ function bizMenu(id){
     {sec:'Customers'},
     {t:'Set prices',s:pl,go:()=>({title:'Pricing',items:Object.entries(PRICE).map(([k,[n,v,m]])=>({t:n,s:`${Math.round(v*100)}% of normal customers, ${Math.round(m*100)}% margin`,r:b.price===k?'current':'',on:()=>{b.price=k;toast(n+' pricing')}}))})},
     {t:'Marketing',s:b.boost?'+'+b.boost+'% buzz this year':'Run a campaign',go:()=>({title:'Marketing',info:b.boost?`${b.n} has +${b.boost}% buzz this year.`:'',items:[{seg:['x1','x5','x10','Max'],val:mktQ,label:'How many campaigns',set:v=>mktQ=v},...MKT.map(([n,c,g])=>{
-      const want=mktQ==='Max'?Math.min(MKT_MAX,Math.floor(S.money/c)):+mktQ.slice(1),k=Math.max(1,want),tot=c*k;
+      const want=mktQ==='Max'?Math.floor(S.money/c):+mktQ.slice(1),k=Math.max(1,want),tot=c*k;
       return {t:n,s:k>1?`${k} × ${money(c)} = ${money(tot)} · +${g*k}% buzz`:`${money(c)} · +${g}% buzz`,on:buy(tot,()=>{b.boost+=g*k;b.rep=cl(b.rep+Math.round(g/4)*k);L(k>1?`I ran ${k} ${n.toLowerCase()} campaigns for ${b.n}.`:`I ran a ${n.toLowerCase()} campaign for ${b.n}.`);toast(`Buzz +${g*k}%`)})}})]})},
     {t:'Upgrade equipment',s:money(Math.round(b.cost*.15)),on:buy(Math.round(b.cost*.15),()=>{b.qual=cl(b.qual+R(8,15));toast('Quality up')})},
     {t:'Renovate',s:money(Math.round(b.cost*.25*b.locs)),on:buy(Math.round(b.cost*.25*b.locs),()=>{b.rep=cl(b.rep+8);b.qual=cl(b.qual+5);toast('Looks amazing')})},
