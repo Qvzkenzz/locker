@@ -350,6 +350,12 @@ async function serveSite(req, res, slug, prefix = "") {
       let body = Buffer.concat(parts).toString("utf8");
       const tag = `<base href="${prefix}/">`;
       if (!/<base\s/i.test(body)) body = /<head[^>]*>/i.test(body) ? body.replace(/<head[^>]*>/i, (m) => m + tag) : tag + body;
+      // a "Back to Locker" button, shown only when the page is open inside the installed Locker app
+      // (which has no browser back button); in a normal browser tab it stays hidden
+      const back = `<style>#lk-back{display:none}@media (display-mode:standalone),(display-mode:fullscreen),(display-mode:minimal-ui){#lk-back{display:flex}}</style>`
+        + `<a id="lk-back" href="/#ai" target="_self" aria-label="Back to Locker" style="position:fixed;z-index:2147483647;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));align-items:center;gap:6px;padding:9px 14px 9px 11px;border-radius:999px;background:rgba(20,20,24,.82);color:#fff;font:600 14px/1 system-ui,-apple-system,sans-serif;text-decoration:none;box-shadow:0 4px 18px rgba(0,0,0,.3);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)">`
+        + `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Locker</a>`;
+      body = /<\/body>/i.test(body) ? body.replace(/<\/body>(?![\s\S]*<\/body>)/i, back + "</body>") : body + back;
       delete h["content-length"];
       res.writeHead(r.statusCode || 502, h); res.end(body);
     });

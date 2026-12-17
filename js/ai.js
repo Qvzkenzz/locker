@@ -328,7 +328,7 @@ function srvCard(){
   const pill=(t,c)=>`<span class="srvpill ${c}">${t}</span>`;
   if(st==='approved'&&status.vm)return `<div class="srvcard ok"><div class="srvh">${ico('tool')}<b>Your server is ready</b>${pill(sv.internet?'Online':'Offline',sv.internet?'on':'wait')}</div>
     <p>Your AI has its own small Linux computer. Ask it to build websites, apps and games (even multiplayer ones), write and run Python or JavaScript${sv.internet?', use code libraries from the internet':''}, or try out any idea. Everything you make stays there between chats.</p>
-    ${[[sv.site_url_alt,'Your website'],[sv.site_url,sv.site_url_alt?'Also at':'Your website']].filter(x=>x[0]).map(([u,t])=>`<a class="srvsite" href="${esc(u)}" target="_blank" rel="noopener">${ico('globe')}<span><b>${t}</b><small>${esc(u.replace(/^https:\/\//,''))}</small></span>${ico('ext')}</a>`).join('')}
+    ${[[siteHere(sv.site_url_alt),'Your website'],[sv.site_url,sv.site_url_alt?'Also at':'Your website']].filter(x=>x[0]).map(([u,t])=>`<a class="srvsite" href="${esc(u)}"${standalone()&&u.startsWith(location.origin+'/s/')?'':' target="_blank" rel="noopener"'}>${ico('globe')}<span><b>${t}</b><small>${esc(u.replace(/^https:\/\//,''))}</small></span>${ico('ext')}</a>`).join('')}
     <p class="srvfine">${sv.internet?'Internet is on, so it can install packages and use websites and web APIs. It’ll say no to anything harmful, and some things are always blocked.':'Internet is switched off for your server, so it can’t download things or visit websites.'} Admins can see everything it runs.</p></div>`;
   if(st==='approved')return `<div class="srvcard"><div class="srvh">${ico('tool')}<b>You’ve been approved</b>${pill('Setting up','wait')}</div><p>Your server isn’t switched on yet. It’ll work here as soon as an admin connects the server computer.</p></div>`;
   if(st==='pending')return `<div class="srvcard"><div class="srvh">${ico('tool')}<b>Application sent</b>${pill('Waiting','wait')}</div><p>An admin will look at it soon. You’ll be able to use your server here once it’s approved.</p></div>`;
@@ -363,6 +363,10 @@ function onType(){
   t.parentElement.classList.toggle('typed',!!t.value);syncSend();
 }
 function syncSend(){el.aiSend.disabled=!busy&&(!el.aiText.value.trim()&&!img||!canSend());el.aiSend.setAttribute('aria-label',busy?'Stop':'Send')}
+// /s/ sites work on every Locker address, so link to the one this app is open on: in the installed
+// app that keeps the site inside the app, where it gets a "back to Locker" button
+const siteHere=u=>u&&/^https:\/\/[^/]+\/s\//.test(u)&&/(^|\.)(getlocker\.co\.uk|vercel\.app)$/.test(location.hostname)?location.origin+u.replace(/^https:\/\/[^/]+/,''):u;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const srvOk=()=>!!status&&!!status.server&&status.server.status==='approved'&&!!status.vm;
 const canSend=()=>!!status&&status.ready&&status.on!==false&&!status.paused&&status.left!==0&&(mode!=='server'||srvOk());
 
