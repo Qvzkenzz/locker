@@ -110,7 +110,7 @@ let me=load('ws-me',{name:'',col:2}),room=null,R=null,G=null,hostInt=null;
 const MAXA=70;
 if(window.claude&&claude.use)claude.use('room').then(r=>{room=r;if(!G)home()}).catch(()=>{});
 $('#logo').onclick=()=>{if(!G||G.mode==='local'||['lobby','final','gone'].includes(G.screen))leave()};
-function leave(){clearInterval(hostInt);hostInt=null;if(R){R.leave().catch(()=>{});R=null}G=null;$('#badge').innerHTML='';home()}
+function leave(){seenP={};clearInterval(hostInt);hostInt=null;if(R){R.leave().catch(()=>{});R=null}G=null;$('#badge').innerHTML='';home()}
 
 const HERO=`<svg class="hero" viewBox="0 0 720 230" role="img" aria-label="A hat full of folded notes, one held up asking who said it">
 <g transform="rotate(-6 200 150)"><rect x="96" y="160" width="220" height="26" rx="12" fill="#ff8fc7"/><rect x="90" y="154" width="220" height="26" rx="12" fill="#121212" stroke="#f4f4f4" stroke-width="3"/>
@@ -190,7 +190,7 @@ function localFinal(){G.screen='final';const best=Math.max(...G.sc),w=G.players.
  $('#hm').onclick=leave;$('#ag').onclick=()=>{G.sc=G.players.map(()=>0);G.qs=shuffle([...QS.keys()]).slice(0,G.qs.length);G.q=0;localQuestion()}}
 
 /* ---------------- online ---------------- */
-async function joinOnline(code,isHost){app.innerHTML=`<div class="card center"><h2>Joining room ${esc(code)}…</h2></div>`;
+async function joinOnline(code,isHost){seenP={};app.innerHTML=`<div class="card center"><h2>Joining room ${esc(code)}…</h2></div>`;
  try{R=await room.join('ws-'+code.toLowerCase())}catch(e){R=null;toast('Could not join that room. Try again, or play on one device.');return home()}
  G={mode:'online',code,host:isHost,screen:'',me:null,ep:-1,vk:'',joinedAt:Date.now(),
   state:{ph:'lobby',ep:0,rounds:5,ord:[],nm:[],cl:[],sc:[],qs:[],q:0,ans:[],ai:0,rv:null}};
@@ -199,12 +199,17 @@ async function joinOnline(code,isHost){app.innerHTML=`<div class="card center"><
  pres({n:me.name,c:me.col,h:isHost?1:0,e:-1});
  if(isHost){publish();hostInt=setInterval(hostTick,500)}else hostInt=setInterval(watchHost,1000);render()}
 const pres=p=>{if(R)R.presence(p).catch(()=>{})};
-const named=()=>(R?R.peers():[]).filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.n==='string'&&p.presence.n);
+// someone whose connection blips (a phone switching apps, a weak signal) stays in the game for a while instead of being dropped
+const GRACE=45000;let seenP={};
+const named=()=>{const now=Date.now(),live=(R?R.peers():[]).filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.n==='string'&&p.presence.n);
+ live.forEach(p=>seenP[p.peer]={p,at:now});const out=[...live];
+ for(const k in seenP){if(now-seenP[k].at>GRACE)delete seenP[k];else if(!live.some(p=>p.peer===k))out.push(seenP[k].p)}return out};
 const hostPeer=()=>named().filter(p=>p.presence.h===1&&p.presence.g&&Array.isArray(p.presence.g.ord)).sort((a,b)=>a.peer<b.peer?-1:1)[0];
 const P=id=>{const p=named().find(x=>x.peer===id);return p?(p.presence.e===G.state.ep?p.presence:{}):null};
 function onPeers(){if(!G||!R)return;const mine=R.peers().find(p=>p.sameTab);if(mine)G.me=mine.peer;
  if(!G.host){const h=hostPeer();if(h){G.hostSeen=Date.now();const g=h.presence.g,k=JSON.stringify(g);if(k!==G.lastG){G.lastG=k;applyState(g)}}}render()}
-function watchHost(){if(!G||G.host)return;if(Date.now()-(G.hostSeen||G.joinedAt)>8000&&G.screen!=='gone'){G.screen='gone';clearInterval(hostInt);
+function watchHost(){if(!G||G.host)return;if(hostPeer()){G.hostSeen=Date.now();G.warned=0}
+ else if(G.hostSeen&&!G.warned&&Date.now()-G.hostSeen>10000&&G.screen!=='gone'){G.warned=1;toast('The host’s connection dropped. Waiting for them to come back…')}if(Date.now()-(G.hostSeen||G.joinedAt)>(G.hostSeen?45000:15000)&&G.screen!=='gone'){G.screen='gone';clearInterval(hostInt);
  app.innerHTML=`<div class="card center"><h2>${G.hostSeen?'The host left':'No game found'}</h2><p class="mut">${G.hostSeen?'The game can’t carry on without them.':'Nobody is hosting room '+esc(G.code)+'. Check the code.'}</p><button class="btn" id="hm">Back home</button></div>`;$('#hm').onclick=leave}}
 function applyState(g){G.state=g;if(g.ep!==G.ep){G.ep=g.ep;pres({e:g.ep,ar:-1,at:null,vk:null,vx:null})}render()}
 function publish(){G.state={...G.state,now:Date.now()};pres({g:G.state});applyState(G.state)}

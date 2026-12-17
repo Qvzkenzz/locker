@@ -117,7 +117,7 @@ if(window.claude&&claude.use)claude.use('room').then(r=>{room=r;if(G===null&&$('
 $('#logo').onclick=()=>{if(!G||confirmLeave())leave()};
 function confirmLeave(){return !G||G.screen==='home'||G.screen==='end'||G.screen==='lobby'||G.leaveOk}
 function stopTimers(){clearInterval(timerInt);clearInterval(hostInt);clearInterval(needInt);timerInt=hostInt=needInt=null}
-function leave(){stopTimers();if(R){R.leave().catch(()=>{});R=null}G=null;$('#badge').innerHTML='';home()}
+function leave(){seenP={};stopTimers();if(R){R.leave().catch(()=>{});R=null}G=null;$('#badge').innerHTML='';home()}
 
 const HERO=`<svg class="hero" viewBox="0 0 720 230" role="img" aria-label="A sentence becomes a drawing, which becomes a wrong guess">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--edge)"/></marker></defs>
@@ -293,7 +293,7 @@ function localEnd(){G.screen='end';app.innerHTML=`<div class="card"><h1>That's e
   $('#hm').onclick=leave;$('#again').onclick=()=>startLocal(G.players.map(p=>p.name),G.speed)}
 
 /* ---------------- online ---------------- */
-async function joinOnline(code,isHost){
+async function joinOnline(code,isHost){seenP={};
   app.innerHTML=`<div class="card wait"><h2>Joining room ${esc(code)}…</h2></div>`;
   try{R=await room.join('dr-'+code.toLowerCase())}catch(e){toast('Could not join that room. Try again, or play on one device.');R=null;return home()}
   G={mode:'online',code,host:isHost,screen:'lobby',store:{},chunks:{},heard:{},wanted:new Set(),ep:-1,r:-1,players:[],N:0,me:null,
@@ -307,14 +307,19 @@ async function joinOnline(code,isHost){
   renderLobby();
 }
 const pres=p=>{if(R)R.presence(p).catch(e=>{if(e&&e.code==='invalid_argument')console.log(e.message)})};
-const named=()=>(R?R.peers():[]).filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.n==='string'&&p.presence.n);
+// someone whose connection blips (a phone switching apps, a weak signal) stays in the game for a while instead of being dropped
+const GRACE=45000;let seenP={};
+const named=()=>{const now=Date.now(),live=(R?R.peers():[]).filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.n==='string'&&p.presence.n);
+ live.forEach(p=>seenP[p.peer]={p,at:now});const out=[...live];
+ for(const k in seenP){if(now-seenP[k].at>GRACE)delete seenP[k];else if(!live.some(p=>p.peer===k))out.push(seenP[k].p)}return out};
 function hostPeer(){const hs=named().filter(p=>p.presence.h===1&&p.presence.g&&Array.isArray(p.presence.g.ord));return hs.sort((a,b)=>a.peer<b.peer?-1:1)[0]}
 function onPeers(){if(!G||G.mode!=='online'||!R)return;const mine=R.peers().find(p=>p.sameTab);if(mine)G.me=mine.peer;
   if(!G.host){const h=hostPeer();if(h){G.hostSeen=Date.now();const g=h.presence.g,key=JSON.stringify(g);
     if(key!==G.lastG){G.lastG=key;G.offset=h.updatedAt-(+g.now||h.updatedAt);applyState(g)}}}
   if(G.screen==='lobby')renderLobby();else if(G.screen==='waiting')renderWaitList()}
-function watchHost(){if(!G||G.host)return;const since=G.hostSeen||G.joinedAt;
-  if(Date.now()-since>8000&&G.screen!=='gone'){G.screen='gone';stopTimers();app.innerHTML=`<div class="card wait"><h2>${G.hostSeen?'The host left':'No game found'}</h2><p class="mut">${G.hostSeen?'The game can’t carry on without them.':'Nobody is hosting room '+esc(G.code)+'. Check the code with your host.'}</p><button class="btn" id="hm">Back home</button></div>`;$('#hm').onclick=leave}}
+function watchHost(){if(!G||G.host)return;if(hostPeer()){G.hostSeen=Date.now();G.warned=0}
+ else if(G.hostSeen&&!G.warned&&Date.now()-G.hostSeen>10000&&G.screen!=='gone'){G.warned=1;toast('The host’s connection dropped. Waiting for them to come back…')}const since=G.hostSeen||G.joinedAt;
+  if(Date.now()-since>(G.hostSeen?45000:15000)&&G.screen!=='gone'){G.screen='gone';stopTimers();app.innerHTML=`<div class="card wait"><h2>${G.hostSeen?'The host left':'No game found'}</h2><p class="mut">${G.hostSeen?'The game can’t carry on without them.':'Nobody is hosting room '+esc(G.code)+'. Check the code with your host.'}</p><button class="btn" id="hm">Back home</button></div>`;$('#hm').onclick=leave}}
 function applyState(g){if(!G)return;const S=G.state=g;
   if(g.ep!==G.ep){G.ep=g.ep;G.store={};G.chunks={};G.heard={};G.wanted=new Set();G.r=-1}
   const ord=Array.isArray(g.ord)?g.ord.slice(0,12):[];

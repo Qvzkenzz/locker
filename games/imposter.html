@@ -108,7 +108,7 @@ let me=load('im-me',{name:'',col:1}),room=null,R=null,G=null,hostInt=null;
 const DEF={cat:'Any',imps:1,rounds:2,hint:true};
 if(window.claude&&claude.use)claude.use('room').then(r=>{room=r;if(!G)home()}).catch(()=>{});
 $('#logo').onclick=()=>{if(!G||['lobby','end','setup'].includes(G.screen)||G.mode==='local')leave()};
-function leave(){clearInterval(hostInt);hostInt=null;if(R){R.leave().catch(()=>{});R=null}G=null;$('#badge').innerHTML='';home()}
+function leave(){seenP={};clearInterval(hostInt);hostInt=null;if(R){R.leave().catch(()=>{});R=null}G=null;$('#badge').innerHTML='';home()}
 const newWord=cat=>{const c=cat==='Any'||!CATS[cat]?pick(Object.keys(CATS)):cat;return{c,w:pick(CATS[c])}};
 
 const HERO=`<svg class="hero" viewBox="0 0 720 220" role="img" aria-label="Four secret cards say Pizza and one card says question mark">
@@ -207,7 +207,7 @@ function resultHTML(o){
  <div class="row" style="margin-top:16px">${o.buttons}</div></div>`}
 
 /* ---------------- online ---------------- */
-async function joinOnline(code,isHost){app.innerHTML=`<div class="card center"><h2>Joining room ${esc(code)}…</h2></div>`;
+async function joinOnline(code,isHost){seenP={};app.innerHTML=`<div class="card center"><h2>Joining room ${esc(code)}…</h2></div>`;
  try{R=await room.join('im-'+code.toLowerCase())}catch(e){R=null;toast('Could not join that room. Try again, or play on one device.');return home()}
  G={mode:'online',code,host:isHost,screen:'',me:null,ep:-1,vk:'',joinedAt:Date.now(),
   state:{ph:'lobby',ep:0,...DEF,ord:[],nm:[],cl:[],sc:{},w:'',c:'',imp:[],start:0,t:0,res:null}};
@@ -217,13 +217,18 @@ async function joinOnline(code,isHost){app.innerHTML=`<div class="card center"><
  if(isHost){publish();hostInt=setInterval(hostTick,500)}else hostInt=setInterval(watchHost,1000);
  render()}
 const pres=p=>{if(R)R.presence(p).catch(()=>{})};
-const named=()=>(R?R.peers():[]).filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.n==='string'&&p.presence.n);
+// someone whose connection blips (a phone switching apps, a weak signal) stays in the game for a while instead of being dropped
+const GRACE=45000;let seenP={};
+const named=()=>{const now=Date.now(),live=(R?R.peers():[]).filter(p=>p.kind==='viewer'&&p.presence&&typeof p.presence.n==='string'&&p.presence.n);
+ live.forEach(p=>seenP[p.peer]={p,at:now});const out=[...live];
+ for(const k in seenP){if(now-seenP[k].at>GRACE)delete seenP[k];else if(!live.some(p=>p.peer===k))out.push(seenP[k].p)}return out};
 const hostPeer=()=>named().filter(p=>p.presence.h===1&&p.presence.g&&Array.isArray(p.presence.g.ord)).sort((a,b)=>a.peer<b.peer?-1:1)[0];
 const P=id=>{const p=named().find(x=>x.peer===id);return p?(p.presence.e===G.state.ep?p.presence:{}):null};// null = gone
 function onPeers(){if(!G||!R)return;const mine=R.peers().find(p=>p.sameTab);if(mine)G.me=mine.peer;
  if(!G.host){const h=hostPeer();if(h){G.hostSeen=Date.now();const g=h.presence.g,k=JSON.stringify(g);if(k!==G.lastG){G.lastG=k;applyState(g)}}}
  render()}
-function watchHost(){if(!G||G.host)return;if(Date.now()-(G.hostSeen||G.joinedAt)>8000&&G.screen!=='gone'){G.screen='gone';clearInterval(hostInt);
+function watchHost(){if(!G||G.host)return;if(hostPeer()){G.hostSeen=Date.now();G.warned=0}
+ else if(G.hostSeen&&!G.warned&&Date.now()-G.hostSeen>10000&&G.screen!=='gone'){G.warned=1;toast('The host’s connection dropped. Waiting for them to come back…')}if(Date.now()-(G.hostSeen||G.joinedAt)>(G.hostSeen?45000:15000)&&G.screen!=='gone'){G.screen='gone';clearInterval(hostInt);
  app.innerHTML=`<div class="card center"><h2>${G.hostSeen?'The host left':'No game found'}</h2><p class="mut">${G.hostSeen?'The game can’t carry on without them.':'Nobody is hosting room '+esc(G.code)+'. Check the code.'}</p><button class="btn" id="hm">Back home</button></div>`;$('#hm').onclick=leave}}
 function applyState(g){G.state=g;if(g.ep!==G.ep){G.ep=g.ep;G.peek=false;pres({e:g.ep,ok:0,cl:[],v:null,gs:null})}render()}
 function publish(){G.state={...G.state,now:Date.now()};pres({g:G.state});applyState(G.state)}
