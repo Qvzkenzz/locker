@@ -420,11 +420,18 @@ function speak(m,btn){
 /* ---------- server ---------- */
 async function token(){const {data:{session}}=await sb.auth.getSession();return session&&session.access_token}
 async function call(body,signal){
-  const t=await token();if(!t)throw Object.assign(new Error('Please log in again.'),{code:'auth'});
-  return fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t,apikey:CFG.key},body:JSON.stringify(body),signal});
+  const go=t=>fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t,apikey:CFG.key},body:JSON.stringify(body),signal});
+  const t=await token();if(!t){A.sessionLost&&A.sessionLost();throw Object.assign(new Error('Please log in again.'),{code:'auth'})}
+  let r=await go(t);
+  if(r.status===401){ // the saved login may have run out: get a fresh one and try once more
+    let t2=null;try{const {data,error}=await A.sb.auth.refreshSession();if(!error)t2=data&&data.session&&data.session.access_token}catch(e){}
+    if(t2)r=await go(t2);
+    if(r.status===401){A.sessionLost&&A.sessionLost();throw Object.assign(new Error('Please log in again.'),{code:'auth'})}
+  }
+  return r;
 }
 async function loadStatus(){
-  try{const r=await call({action:'status'});status=await r.json();if(!r.ok)status={ready:false,error:status.error}}catch(e){status=status||{ready:false,offline:true}}
+  try{const r=await call({action:'status'});status=await r.json();if(!r.ok)status={ready:r.status!==503,error:status.error}}catch(e){if(e&&e.code==='auth')return;status=status||{ready:false,offline:true}}
   drawUse();syncSend();el.ai.classList.toggle('locked',!canSend()&&!!status);if(!msgs.length&&noteKey()!==shownNote)drawThread();
 }
 async function loadChats(){

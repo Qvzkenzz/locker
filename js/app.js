@@ -218,9 +218,31 @@ async function logIn(){
 }
 $('#seg').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.m===mode)return;mode=b.dataset.m;$$('#seg button').forEach(x=>x.classList.toggle('on',x===b));$('#seg').classList.toggle('r',mode==='in');renderForm()};
 
+// The saved login can be cancelled on the server (logged out elsewhere, password changed, account merged)
+// while this device still holds it. Check with the server and, if it's gone, log out cleanly.
+async function sessionAlive(){
+  try{const {error}=await sb.auth.getUser();if(!error)return true;
+    if(error.status===401||error.status===403||/session|jwt|token/i.test(error.message||'')){
+      const {error:e2}=await sb.auth.refreshSession();if(!e2){const r=await sb.auth.getUser();if(!r.error)return true}
+      return false}
+  }catch(e){}
+  return true // offline or the server is slow: don't log anyone out for that
+}
+function loggedOutMsg(){
+  if(mode!=='in'){mode='in';$$('#seg button').forEach(x=>x.classList.toggle('on',x.dataset.m==='in'));$('#seg').classList.toggle('r',true);renderForm()}
+  setTimeout(()=>fail('You were logged out on this device. Log in again to carry on.'),50);
+}
+let lostShown=false;
+async function sessionLost(){
+  if(lostShown)return;lostShown=true;
+  try{await sb.auth.signOut({scope:'local'})}catch(e){}
+  try{sessionStorage.setItem('locker:lost','1')}catch(e){}
+  location.replace(location.pathname);
+}
 async function loadMe(animate){
   const {data:{session}}=await sb.auth.getSession();
   if(!session)return false;
+  if(!await sessionAlive()){try{await sb.auth.signOut({scope:'local'})}catch(e){}document.body.classList.remove('boot');loggedOutMsg();return false}
   const {data:p,error}=await sb.from('locker_profiles').select('*').eq('id',session.user.id).maybeSingle();
   if(!error&&!p&&await mergedCheck(session))return false;
   if(error||!p){if(!error){await sb.auth.signOut()}fail(error?'Can’t reach Locker. Check your connection.':'That account no longer exists.');document.body.classList.remove('boot');return false}
@@ -1987,6 +2009,7 @@ renderForm();
   await loadSite();
   if(store.get('locker:idleOut',0)){store.set('locker:idleOut',0);setTimeout(()=>{if(!user)fail('You were logged out because you weren’t active for a while. Log in again to carry on.')},400)}
   {const {data:{session}}=await sb.auth.getSession();if(session&&idleExpired()){store.set(IDLE_KEY,0);try{await sb.auth.signOut()}catch(e){}if(mode!=='in'){mode='in';$$('#seg button').forEach(x=>x.classList.toggle('on',x.dataset.m==='in'));$('#seg').classList.toggle('r',true);renderForm()}fail('You were logged out because you weren’t active for a while. Log in again to carry on.')}}
+  {let lost=false;try{lost=sessionStorage.getItem('locker:lost')==='1';sessionStorage.setItem('locker:lost','0')}catch(e){}if(lost)setTimeout(()=>{if(!user)loggedOutMsg()},400)}
   let ok=false;try{ok=await loadMe(false)}catch(e){}
   if(!ok)document.body.classList.remove('boot');
   sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&user)location.replace(location.pathname)});
@@ -2160,7 +2183,7 @@ function dailyGame(el){
 }
 
 /* ---------- bridge for js/ai.js ---------- */
-window.LockerApp={sb,CFG,esc,ico,toast,ask,promptText,store,go,avatar:id=>avatar(id),get user(){return user},get admin(){return isAdmin},nation(){return user?nationOf(user.school,user.year):'S'}};
+window.LockerApp={sessionLost,sb,CFG,esc,ico,toast,ask,promptText,store,go,avatar:id=>avatar(id),get user(){return user},get admin(){return isAdmin},nation(){return user?nationOf(user.school,user.year):'S'}};
 }
 
 /* ---------- testing is over: the old test address points people to the real site ---------- */
