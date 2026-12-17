@@ -248,9 +248,13 @@ async function vmCall(op: string, user: string, body: Record<string, unknown> = 
       signal: AbortSignal.timeout(waitMs),
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) return { ok: false, error: r.status === 401 ? "The AI server's key doesn't match. An admin needs to check it." : "The AI server didn't answer properly." };
+    if (!r.ok) {
+      console.error(`vm ${op} failed: HTTP ${r.status} ${String((j as any)?.error ?? "").slice(0, 300)}`);
+      return { ok: false, error: r.status === 401 ? "The AI server's key doesn't match. An admin needs to check it." : "The AI server had a problem: " + String((j as any)?.error ?? r.status).slice(0, 200) };
+    }
     return j as Record<string, any>;
-  } catch {
+  } catch (e) {
+    console.error(`vm ${op} unreachable: ${String(e).slice(0, 200)}`);
     return { ok: false, error: "The AI server isn't reachable right now." };
   }
 }
