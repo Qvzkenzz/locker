@@ -22,7 +22,7 @@
       ]
     },
     {
-      "source": "/((?!games/).*)",
+      "source": "/((?!games/|s/).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -87,6 +87,12 @@
       "source": "/admin/:path*",
       "destination": "/",
       "permanent": false
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/s/:path*",
+      "destination": "https://vm.getlocker.co.uk/s/:path*"
     }
   ],
   "trailingSlash": false

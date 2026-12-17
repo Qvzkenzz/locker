@@ -306,7 +306,9 @@ async function siteTarget(slug) {
   return { ip, box };
 }
 const HOP = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer"];
-async function serveSite(req, res, slug) {
+// prefix: set when the site is reached as <Locker site>/s/<name>/... (through Vercel) instead of
+// its own <name>.<SITES_DOMAIN> address; the prefix is taken off before the app sees the request
+async function serveSite(req, res, slug, prefix = "") {
   if (!slug) return page(res, 400, "Bad address", "That isn’t a valid site name.");
   let t;
   try { t = await siteTarget(slug); } catch { return page(res, 502, "Couldn’t open this site", "Try again in a moment."); }
@@ -315,10 +317,43 @@ async function serveSite(req, res, slug) {
   for (const k of HOP) delete headers[k];
   headers["x-forwarded-for"] = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "");
   headers["x-forwarded-proto"] = "https";
-  const up = http.request({ host: t.ip, port: APP_PORT, method: req.method, path: req.url, headers, timeout: 60_000 }, (r) => {
+  let path = req.url;
+  // A /s/ site shares its address with Locker itself, so it runs sandboxed: the browser gives it no
+  // access to Locker's logins, storage or cookies. Its own requests back to its server then count as
+  // cross-site, so they're allowed with CORS.
+  const SANDBOX = "sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-pointer-lock";
+  if (prefix && req.method === "OPTIONS") {
+    res.writeHead(204, { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+      "Access-Control-Allow-Headers": String(req.headers["access-control-request-headers"] || "content-type"), "Access-Control-Max-Age": "600" });
+    return res.end();
+  }
+  if (prefix) {
+    path = (req.url || "").slice(prefix.length) || "/";
+    if (path[0] === "?") path = "/" + path;
+    headers["accept-encoding"] = "identity"; // so HTML can be read and given a <base> tag
+    headers["x-forwarded-prefix"] = prefix;
+  }
+  const up = http.request({ host: t.ip, port: APP_PORT, method: req.method, path, headers, timeout: 60_000 }, (r) => {
     const h = { ...r.headers }; for (const k of HOP) delete h[k];
     h["x-robots-tag"] = "noindex";
-    res.writeHead(r.statusCode || 502, h); r.pipe(res);
+    if (prefix) {
+      h["content-security-policy"] = SANDBOX; h["access-control-allow-origin"] = "*";
+      delete h["set-cookie"]; delete h["service-worker-allowed"];
+    }
+    if (prefix && typeof h.location === "string" && h.location.startsWith("/") && !h.location.startsWith("//")) h.location = prefix + h.location;
+    const html = prefix && /text\/html/i.test(String(h["content-type"] || "")) && !h["content-encoding"];
+    if (!html) { res.writeHead(r.statusCode || 502, h); return r.pipe(res); }
+    // relative links (style.css, game.js) must resolve under /s/<name>/, whatever the address bar shows
+    const parts = []; let n = 0;
+    r.on("data", (c) => { n += c.length; if (n <= 5_000_000) parts.push(c); });
+    r.on("end", () => {
+      let body = Buffer.concat(parts).toString("utf8");
+      const tag = `<base href="${prefix}/">`;
+      if (!/<base\s/i.test(body)) body = /<head[^>]*>/i.test(body) ? body.replace(/<head[^>]*>/i, (m) => m + tag) : tag + body;
+      delete h["content-length"];
+      res.writeHead(r.statusCode || 502, h); res.end(body);
+    });
+    r.on("error", () => res.destroy());
   });
   up.on("timeout", () => up.destroy(new Error("timeout")));
   up.on("error", () => { if (!res.headersSent) page(res, 502, "This site didn’t answer", "It may have crashed. If it’s yours, ask your Locker AI to look at it."); else res.destroy(); });
@@ -344,6 +379,9 @@ async function upgradeSite(req, sock, head) {
 const server = http.createServer((req, res) => {
   const slug = siteSlug(req.headers.host);
   if (slug !== null) return serveSite(req, res, slug);
+  // sites reached by path, e.g. getlocker.vercel.app/s/isla-m/ (Vercel forwards /s/... here)
+  const sp = /^\/s\/([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?=\/|\?|$)/.exec(req.url || "");
+  if (sp) return serveSite(req, res, sp[1], "/s/" + sp[1]);
   if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true });
   // Caddy asks this before getting an HTTPS certificate for a site name
   if (req.method === "GET" && (req.url || "").startsWith("/tls-ok")) {
