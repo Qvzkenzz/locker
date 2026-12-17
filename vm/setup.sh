@@ -44,12 +44,22 @@ say "Building the sandbox image"
 docker build -t locker-sandbox -f /opt/locker-manager/sandbox.Dockerfile /opt/locker-manager
 
 say "Setting up the sandbox network and its firewall"
+# Google Cloud's network carries packets of at most 1460 bytes, so the sandbox network must match,
+# or big downloads and some HTTPS sites (GitHub, npm) hang. An older network with the wrong size is
+# rebuilt; sandboxes on it are stopped first (their files are kept in their volumes).
+MTU="$(ip -o link show "$(ip route show default | awk '{print $5; exit}')" | sed -n 's/.* mtu \([0-9]*\).*/\1/p')"
+MTU="${MTU:-1460}"
+if docker network inspect lkweb >/dev/null 2>&1 && [ "$(docker network inspect -f '{{index .Options "com.docker.network.driver.mtu"}}' lkweb)" != "$MTU" ]; then
+  docker ps -aq --filter name=^lk- | xargs -r docker stop -t 2 >/dev/null
+  docker ps -aq --filter name=^lk- | xargs -r docker container rm >/dev/null
+  docker network rm lkweb lkhost >/dev/null 2>&1 || true
+fi
 # Sandboxes with internet use this network. They can't see each other (icc off).
 docker network inspect lkweb >/dev/null 2>&1 || docker network create --driver bridge --subnet 172.30.0.0/16 \
-  -o com.docker.network.bridge.name=lkweb0 -o com.docker.network.bridge.enable_icc=false lkweb
+  -o com.docker.network.bridge.name=lkweb0 -o com.docker.network.bridge.enable_icc=false -o com.docker.network.driver.mtu=$MTU lkweb
 # Sandboxes without internet use this one: only the manager can reach them (to show their website).
 docker network inspect lkhost >/dev/null 2>&1 || docker network create --driver bridge --internal --subnet 172.31.0.0/16 \
-  -o com.docker.network.bridge.name=lkhost0 -o com.docker.network.bridge.enable_icc=false lkhost
+  -o com.docker.network.bridge.name=lkhost0 -o com.docker.network.bridge.enable_icc=false -o com.docker.network.driver.mtu=$MTU lkhost
 cat > /usr/local/sbin/locker-firewall <<'FW'
 #!/usr/bin/env bash
 # Hard limits for sandboxes with internet. The AI decides what to do online, but it can never:
