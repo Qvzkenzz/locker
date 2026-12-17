@@ -224,8 +224,8 @@ async function bumpUsage(uid: string, msgs: number, tin: number, tout: number) {
 }
 
 // ---- AI servers: the pupil's own sandbox on the AI server VM (see vm/ in the repo) ----
-const VM_URL = (Deno.env.get("LOCKER_VM_URL") ?? "").replace(/\/+$/, "");
-const VM_KEY = Deno.env.get("LOCKER_VM_KEY") ?? "";
+const VM_URL = (Deno.env.get("LOCKER_VM_URL") ?? "").trim().replace(/\/+$/, "");
+const VM_KEY = (Deno.env.get("LOCKER_VM_KEY") ?? "").trim().replace(/^LOCKER_VM_KEY\s*=\s*/, "").replace(/^["']|["']$/g, "");
 const vmReady = () => !!(VM_URL && VM_KEY);
 const SITES = (Deno.env.get("LOCKER_SITES_DOMAIN") ?? "").toLowerCase().replace(/^\.+|\.+$/g, "");
 // a username as a web address name: isla.m -> isla-m
