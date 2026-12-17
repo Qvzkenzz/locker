@@ -257,10 +257,10 @@ function fillServers() {
   const used = rows.filter(r => r.status === 'approved').length;
   const cap = $('#svCap'); if (cap) cap.innerHTML = `<span class="tag${used >= 10 ? ' ban' : ' ok'}">${used} of 10 approved</span><span class="tag${S.vmOn ? ' ok' : ' ban'}">${S.vmOn ? 'Server computer connected' : 'Server computer not connected'}</span>`;
   const tag = st => `<span class="tag${st === 'approved' ? ' ok' : st === 'pending' ? ' del' : st === 'suspended' ? ' ban' : ''}">${({ pending: 'Waiting', approved: 'Approved', suspended: 'Paused', rejected: 'Rejected' })[st] || esc(st)}</span>`;
-  el.innerHTML = rows.length ? rows.map(r => `<div class="rcard${r.status === 'rejected' ? ' done' : ''}" data-sv="${r.user_id}"><div class="top" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${avatar(r.user_id)}<b>${esc(pname(r.user_id))}</b><span class="mut">${esc(uname(r.user_id))}</span>${tag(r.status)}${S.bans.has(r.user_id) ? '<span class="tag ban">Banned</span>' : ''}<span class="mut" style="margin-left:auto;font-size:12px">Applied ${esc(when(r.applied_at))}${r.last_used_at ? ' · used ' + esc(when(r.last_used_at)) : ''}</span></div>
+  el.innerHTML = rows.length ? rows.map(r => `<div class="rcard${r.status === 'rejected' ? ' done' : ''}" data-sv="${r.user_id}"><div class="top" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${avatar(r.user_id)}<b>${esc(pname(r.user_id))}</b><span class="mut">${esc(uname(r.user_id))}</span>${tag(r.status)}${r.status === 'approved' || r.status === 'suspended' ? `<span class="tag${r.internet ? ' ok' : ''}">${r.internet ? 'Internet on' : 'Internet off'}</span>` : ''}${S.bans.has(r.user_id) ? '<span class="tag ban">Banned</span>' : ''}<span class="mut" style="margin-left:auto;font-size:12px">Applied ${esc(when(r.applied_at))}${r.last_used_at ? ' · used ' + esc(when(r.last_used_at)) : ''}</span></div>
     <div class="q">${esc(r.reason || '')}</div>${r.admin_note ? `<p class="mut" style="font-size:13px;margin:0 0 8px">Note to them: ${esc(r.admin_note)}</p>` : ''}
     <div class="acts">${r.status !== 'approved' ? `<button class="btn sm" data-sa="approve"${used >= 10 ? ' disabled title="All 10 places are taken"' : ''}>Approve</button>` : ''}${r.status === 'pending' ? '<button class="btn ghost sm danger" data-sa="reject">Reject</button>' : ''}${r.status === 'approved' ? '<button class="btn ghost sm danger" data-sa="suspend">Pause</button>' : ''}
-      <button class="btn ghost sm" data-sa="log">Activity</button>${r.status === 'approved' || r.status === 'suspended' ? '<button class="btn ghost sm" data-sa="info">Server info</button><button class="btn ghost sm" data-sa="stop">Stop</button><button class="btn ghost sm danger" data-sa="wipe">Wipe files</button>' : ''}<button class="btn ghost sm danger" data-sa="remove">Remove</button><button class="btn ghost sm" data-sa="person">Profile</button></div>
+      <button class="btn ghost sm" data-sa="log">Activity</button>${r.status === 'approved' || r.status === 'suspended' ? `<button class="btn ghost sm${r.internet ? ' danger' : ''}" data-sa="net">${r.internet ? 'Turn internet off' : 'Turn internet on'}</button>` : ''}${r.status === 'approved' || r.status === 'suspended' ? '<button class="btn ghost sm" data-sa="info">Server info</button><button class="btn ghost sm" data-sa="stop">Stop</button><button class="btn ghost sm danger" data-sa="wipe">Wipe files</button>' : ''}<button class="btn ghost sm danger" data-sa="remove">Remove</button><button class="btn ghost sm" data-sa="person">Profile</button></div>
     <div class="svout" hidden></div></div>`).join('') : '<p class="mut" style="padding:14px 4px">No applications yet. People apply from Locker AI → More → My server.</p>';
   loadAvatars(rows.map(r => r.user_id));
 }
@@ -275,6 +275,13 @@ async function serverAction(a, id, card) {
     const { error } = await sb.rpc('locker_admin_ai_server', { p_user: id, p_status: a === 'approve' ? 'approved' : a === 'reject' ? 'rejected' : 'suspended', p_note: note });
     if (error) return toast(error.message || 'That didn’t work.');
     toast(a === 'approve' ? 'Approved' : a === 'reject' ? 'Rejected' : 'Paused'); return loadServers();
+  }
+  if (a === 'net') {
+    const r0 = (S.servers || []).find(x => x.user_id === id); const on = !(r0 && r0.internet);
+    if (!await ask(on ? `Turn on internet for ${n}?` : `Turn off internet for ${n}?`, on ? 'Their AI will be able to download packages and use websites. It decides what’s OK and refuses harmful requests; email, private networks and heavy traffic stay blocked. Everything it runs is in Activity.' : 'Their AI won’t be able to download anything or reach websites. Their files are kept.', on ? 'Turn on' : 'Turn off', !on)) return;
+    const { error } = await sb.rpc('locker_admin_ai_server_internet', { p_user: id, p_on: on });
+    if (error) return toast(error.message || 'That didn’t work.');
+    toast(on ? 'Internet on' : 'Internet off'); return loadServers();
   }
   if (a === 'log') {
     const r = await aiFn({ action: 'server_admin', op: 'log', user_id: id }); if (r.error) return toast(r.error);

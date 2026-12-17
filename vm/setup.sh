@@ -40,6 +40,61 @@ curl -fsSL "$BASE/sandbox.Dockerfile" -o /opt/locker-manager/sandbox.Dockerfile
 say "Building the sandbox image"
 docker build -t locker-sandbox -f /opt/locker-manager/sandbox.Dockerfile /opt/locker-manager
 
+say "Setting up the sandbox network and its firewall"
+# Sandboxes with internet use this network. They can't see each other (icc off).
+docker network inspect lkweb >/dev/null 2>&1 || docker network create --driver bridge --subnet 172.30.0.0/16 \
+  -o com.docker.network.bridge.name=lkweb0 -o com.docker.network.bridge.enable_icc=false lkweb
+cat > /usr/local/sbin/locker-firewall <<'FW'
+#!/usr/bin/env bash
+# Hard limits for sandboxes with internet. The AI decides what to do online, but it can never:
+# reach private networks or Google's metadata server (it holds this VM's cloud login), reach this VM,
+# send email, use chat/IRC or crypto-mining ports, send odd UDP traffic, open lots of connections,
+# or move data faster than a few MB/s.
+set -e
+IF=lkweb0
+ipt() { iptables -w "$@"; }
+ipt -N LOCKER-WEB 2>/dev/null || ipt -F LOCKER-WEB
+ipt -N DOCKER-USER 2>/dev/null || true
+ipt -C DOCKER-USER -i $IF -j LOCKER-WEB 2>/dev/null || ipt -I DOCKER-USER -i $IF -j LOCKER-WEB
+ipt -C DOCKER-USER -o $IF -m hashlimit --hashlimit-mode dstip --hashlimit-above 4mb/s --hashlimit-burst 16mb --hashlimit-name lkdown -j DROP 2>/dev/null \
+  || ipt -I DOCKER-USER -o $IF -m hashlimit --hashlimit-mode dstip --hashlimit-above 4mb/s --hashlimit-burst 16mb --hashlimit-name lkdown -j DROP
+for net in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/3; do
+  ipt -A LOCKER-WEB -d $net -j DROP
+done
+ipt -A LOCKER-WEB -p tcp -m multiport --dports 25,465,587,2525,6660:6669,6697 -j DROP
+ipt -A LOCKER-WEB -p tcp -m multiport --dports 3333,4444,5555,7777,8333,9999,14433,14444,45560,45700 -j DROP
+ipt -A LOCKER-WEB -p udp -m multiport --dports 53,123,443 -m hashlimit --hashlimit-mode srcip --hashlimit-upto 50/sec --hashlimit-name lkudp -j RETURN
+ipt -A LOCKER-WEB -p udp -j DROP
+ipt -A LOCKER-WEB -p tcp --syn -m connlimit --connlimit-above 32 --connlimit-mask 32 -j DROP
+ipt -A LOCKER-WEB -p tcp --syn -m hashlimit --hashlimit-mode srcip --hashlimit-above 20/sec --hashlimit-burst 40 --hashlimit-name lksyn -j DROP
+ipt -A LOCKER-WEB -m hashlimit --hashlimit-mode srcip --hashlimit-above 2mb/s --hashlimit-burst 8mb --hashlimit-name lkup -j DROP
+ipt -A LOCKER-WEB -j RETURN
+# nothing from the sandboxes may reach this VM itself
+ipt -C INPUT -i $IF -j DROP 2>/dev/null || ipt -I INPUT -i $IF -j DROP
+ipt -C INPUT -i $IF -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || ipt -I INPUT -i $IF -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+# no IPv6 for sandboxes
+ip6tables -w -C FORWARD -i $IF -j DROP 2>/dev/null || ip6tables -w -I FORWARD -i $IF -j DROP
+FW
+chmod 755 /usr/local/sbin/locker-firewall
+cat > /etc/systemd/system/locker-firewall.service <<'UNIT'
+[Unit]
+Description=Firewall for Locker AI sandboxes
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=true
+ExecStart=/usr/local/sbin/locker-firewall
+
+[Install]
+WantedBy=multi-user.target docker.service
+UNIT
+systemctl daemon-reload
+systemctl enable locker-firewall
+systemctl restart locker-firewall
+
 say "Creating the manager's user and secret key"
 id lockermgr >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin lockermgr
 usermod -aG docker lockermgr
@@ -52,8 +107,8 @@ chown root:lockermgr /etc/locker-manager.env && chmod 640 /etc/locker-manager.en
 cat > /etc/systemd/system/locker-manager.service <<'UNIT'
 [Unit]
 Description=Locker AI server manager
-After=docker.service network-online.target
-Requires=docker.service
+After=docker.service network-online.target locker-firewall.service
+Requires=docker.service locker-firewall.service
 
 [Service]
 User=lockermgr

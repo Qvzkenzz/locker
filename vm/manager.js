@@ -29,6 +29,9 @@ const IMAGE = process.env.SANDBOX_IMAGE || "locker-sandbox";
 const CPUS = process.env.SANDBOX_CPUS || "0.5";
 const MEMORY = process.env.SANDBOX_MEMORY || "512m";
 const DISK_MB = +(process.env.SANDBOX_DISK_MB || 1024);
+// sandboxes with internet join this Docker network; setup.sh puts firewall rules on it
+// (no private addresses, no email, no mining pools, capped traffic)
+const NETWORK = process.env.SANDBOX_NETWORK || "lkweb";
 const IDLE_MS = +(process.env.IDLE_MINUTES || 20) * 60_000;
 const MAX_OUT = 64 * 1024; // bytes of command output kept
 const MAX_FILE = 512 * 1024; // biggest file the AI can write or read in one go
@@ -72,16 +75,24 @@ function withLock(name, fn) {
 
 const names = (user) => ({ box: "lk-" + user, vol: "lkv-" + user });
 
-async function state(box) {
-  const r = await docker(["inspect", "-f", "{{.State.Running}}", box], { timeoutMs: 10_000 });
-  if (r.code !== 0) return "missing";
-  return r.out.trim() === "true" ? "running" : "stopped";
+async function inspect(box) {
+  const r = await docker(["inspect", "-f", '{{.State.Running}} {{index .Config.Labels "locker.net"}}', box], { timeoutMs: 10_000 });
+  if (r.code !== 0) return { s: "missing", net: false };
+  const [run, net] = r.out.trim().split(" ");
+  return { s: run === "true" ? "running" : "stopped", net: net === "on" };
 }
+async function state(box) { return (await inspect(box)).s; }
 
-// make sure the user's sandbox exists and is running
-async function ensure(user) {
+// make sure the user's sandbox exists, is running, and has internet only if it should.
+// Files live in the volume, so the container can be swapped when internet is switched on or off.
+async function ensure(user, net = false) {
   const { box, vol } = names(user);
-  const s = await state(box);
+  let { s, net: has } = await inspect(box);
+  if (s !== "missing" && has !== net) {
+    await docker(["rm", "-f", box], { timeoutMs: 30_000 });
+    log("internet", net ? "on" : "off", box);
+    s = "missing";
+  }
   if (s === "running") { lastUsed.set(box, Date.now()); return; }
   if (s === "stopped") {
     const r = await docker(["start", box], { timeoutMs: 30_000 });
@@ -90,7 +101,10 @@ async function ensure(user) {
     const r = await docker([
       "run", "-d", "--name", box, "--hostname", "locker",
       "--runtime", RUNTIME,
-      "--network", "none",
+      ...(net ? ["--network", NETWORK, "--dns", "1.1.1.1", "--dns", "8.8.8.8"] : ["--network", "none"]),
+      // installed Python and npm packages go in /work so they're kept
+      "-e", "PIP_BREAK_SYSTEM_PACKAGES=1", "-e", "PIP_USER=1", "-e", "PIP_NO_CACHE_DIR=1", "-e", "PYTHONUSERBASE=/work/.local",
+      "-e", "npm_config_cache=/work/.npm-cache", "-e", "npm_config_update_notifier=false",
       "--cpus", CPUS, "--memory", MEMORY, "--memory-swap", MEMORY, "--pids-limit", "128",
       "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
       "--read-only",
@@ -98,7 +112,7 @@ async function ensure(user) {
       "--tmpfs", "/home/pupil:rw,nosuid,nodev,size=32m,uid=1000,gid=1000",
       "-v", vol + ":/work",
       "--user", "1000:1000",
-      "--label", "locker=1", "--label", "locker.user=" + user,
+      "--label", "locker=1", "--label", "locker.user=" + user, "--label", "locker.net=" + (net ? "on" : "off"),
       "--restart", "no",
       IMAGE, "sleep", "infinity",
     ], { timeoutMs: 60_000 });
@@ -130,13 +144,13 @@ const actions = {
     if (!command.trim()) throw new Error("No command given.");
     if (command.length > 8000) throw new Error("That command is too long.");
     const secs = Math.min(Math.max(+b.timeout || 30, 1), 60);
-    await ensure(user);
+    await ensure(user, b.net === true);
     // once the folder is over its limit, only deleting things is allowed
     if ((await diskMB(box)) > DISK_MB && !/^\s*rm\s/.test(command)) {
       return { code: 1, out: `The work folder is over its ${DISK_MB} MB limit. Delete some files (with rm) first.`, cut: false, timedOut: false };
     }
     const t0 = Date.now();
-    const r = await docker(["exec", "-w", "/work", "-e", "HOME=/home/pupil", box, "timeout", "-k", "2", String(secs), "bash", "-lc", "umask 022; " + command],
+    const r = await docker(["exec", "-w", "/work", "-e", "HOME=/home/pupil", box, "timeout", "-k", "2", String(secs), "bash", "-lc", "umask 022; export PATH=/work/.local/bin:/work/node_modules/.bin:$PATH; " + command],
       { timeoutMs: (secs + 10) * 1000 });
     lastUsed.set(box, Date.now());
     const timedOut = r.timedOut || r.code === 124 || r.code === 137;
@@ -149,7 +163,7 @@ const actions = {
     const file = safePath(b.path);
     const content = String(b.content ?? "");
     if (Buffer.byteLength(content) > MAX_FILE) throw new Error(`Files can be up to ${MAX_FILE / 1024} KB.`);
-    await ensure(user);
+    await ensure(user, b.net === true);
     if ((await diskMB(box)) > DISK_MB) throw new Error(`The work folder is over its ${DISK_MB} MB limit. Delete some files first.`);
     const r = await docker(["exec", "-i", box, "sh", "-c", 'umask 022; mkdir -p "$(dirname "$1")" && cat > "$1"', "sh", file], { input: content, timeoutMs: 20_000 });
     lastUsed.set(box, Date.now());
@@ -159,7 +173,7 @@ const actions = {
   async read(user, b) {
     const { box } = names(user);
     const file = safePath(b.path);
-    await ensure(user);
+    await ensure(user, b.net === true);
     const r = await docker(["exec", box, "head", "-c", String(MAX_FILE), "--", file], { timeoutMs: 20_000, cap: MAX_FILE });
     lastUsed.set(box, Date.now());
     if (r.code !== 0) throw new Error(r.err.trim().slice(0, 200) || "Couldn't read that file.");
@@ -168,7 +182,7 @@ const actions = {
   async list(user, b) {
     const { box } = names(user);
     const dir = safePath(b.path, { allowRoot: true });
-    await ensure(user);
+    await ensure(user, b.net === true);
     const r = await docker(["exec", box, "ls", "-la", "--", dir], { timeoutMs: 20_000 });
     lastUsed.set(box, Date.now());
     if (r.code !== 0) throw new Error(r.err.trim().slice(0, 200) || "Couldn't list that folder.");
@@ -176,10 +190,10 @@ const actions = {
   },
   async info(user) {
     const { box } = names(user);
-    const s = await state(box);
-    if (s !== "running") return { state: s, diskLimitMB: DISK_MB, cpus: CPUS, memory: MEMORY, internet: false };
+    const { s, net } = await inspect(box);
+    if (s !== "running") return { state: s, diskLimitMB: DISK_MB, cpus: CPUS, memory: MEMORY, internet: net };
     const [mb, ps] = await Promise.all([diskMB(box), docker(["exec", box, "ps", "-eo", "pid,etime,comm", "--no-headers"], { timeoutMs: 10_000 })]);
-    return { state: s, diskUsedMB: mb, diskLimitMB: DISK_MB, cpus: CPUS, memory: MEMORY, internet: false, processes: ps.out.trim().split("\n").filter(Boolean).slice(0, 40) };
+    return { state: s, diskUsedMB: mb, diskLimitMB: DISK_MB, cpus: CPUS, memory: MEMORY, internet: net, processes: ps.out.trim().split("\n").filter(Boolean).slice(0, 40) };
   },
   async stop(user) {
     const { box } = names(user);

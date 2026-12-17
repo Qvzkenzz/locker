@@ -326,9 +326,9 @@ function setMode(k,quiet,kd){
 function srvCard(){
   const sv=status.server,st=sv?sv.status:'none';
   const pill=(t,c)=>`<span class="srvpill ${c}">${t}</span>`;
-  if(st==='approved'&&status.vm)return `<div class="srvcard ok"><div class="srvh">${ico('tool')}<b>Your server is ready</b>${pill('On','on')}</div>
-    <p>Your AI has its own small Linux computer. Ask it to write and run Python or JavaScript, build a little website or game in <code>/work</code>, keep notes in files, or try things out. Everything you make stays there between chats.</p>
-    <p class="srvfine">It has no internet, so it can’t download things or visit websites. Admins can see what it runs.</p></div>`;
+  if(st==='approved'&&status.vm)return `<div class="srvcard ok"><div class="srvh">${ico('tool')}<b>Your server is ready</b>${pill(sv.internet?'Online':'Offline',sv.internet?'on':'wait')}</div>
+    <p>Your AI has its own small Linux computer. Ask it to write and run Python or JavaScript, build a little website or game in <code>/work</code>, ${sv.internet?'use code libraries from the internet, ':''}keep notes in files, or try things out. Everything you make stays there between chats.</p>
+    <p class="srvfine">${sv.internet?'Internet is on, so it can install packages and use websites and web APIs. It’ll say no to anything harmful, and some things are always blocked.':'Internet is switched off for your server, so it can’t download things or visit websites.'} Admins can see everything it runs.</p></div>`;
   if(st==='approved')return `<div class="srvcard"><div class="srvh">${ico('tool')}<b>You’ve been approved</b>${pill('Setting up','wait')}</div><p>Your server isn’t switched on yet. It’ll work here as soon as an admin connects the server computer.</p></div>`;
   if(st==='pending')return `<div class="srvcard"><div class="srvh">${ico('tool')}<b>Application sent</b>${pill('Waiting','wait')}</div><p>An admin will look at it soon. You’ll be able to use your server here once it’s approved.</p></div>`;
   if(st==='suspended')return `<div class="srvcard bad"><div class="srvh">${ico('tool')}<b>Your server is paused</b>${pill('Paused','off')}</div><p>An admin has paused your server.${sv.admin_note?' Their note: '+esc(sv.admin_note):''}</p></div>`;
