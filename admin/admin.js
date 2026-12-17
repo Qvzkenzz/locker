@@ -244,10 +244,11 @@ async function aiFn(body) {
   try { const r = await fetch(`${URL_}/functions/v1/locker-ai`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: KEY, authorization: 'Bearer ' + (session ? session.access_token : KEY) }, body: JSON.stringify(body) }); return await r.json() }
   catch (e) { return { error: 'Can’t reach Locker AI. Check your connection.' } }
 }
+const siteSlug = u => String(u || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63);
 async function loadServers() {
   const { data, error } = await sb.from('locker_ai_servers').select('*').order('applied_at', { ascending: false });
   if (error) { toast('Couldn’t load AI servers.'); S.servers = S.servers || []; } else S.servers = data || [];
-  const vm = await aiFn({ action: 'status' }); S.vmOn = !!vm.vm;
+  const vm = await aiFn({ action: 'status' }); S.vmOn = !!vm.vm; S.sitesDomain = vm.sites || '';
   if (view === 'servers') fillServers();
 }
 function fillServers() {
@@ -257,10 +258,10 @@ function fillServers() {
   const used = rows.filter(r => r.status === 'approved').length;
   const cap = $('#svCap'); if (cap) cap.innerHTML = `<span class="tag${used >= 10 ? ' ban' : ' ok'}">${used} of 10 approved</span><span class="tag${S.vmOn ? ' ok' : ' ban'}">${S.vmOn ? 'Server computer connected' : 'Server computer not connected'}</span>`;
   const tag = st => `<span class="tag${st === 'approved' ? ' ok' : st === 'pending' ? ' del' : st === 'suspended' ? ' ban' : ''}">${({ pending: 'Waiting', approved: 'Approved', suspended: 'Paused', rejected: 'Rejected' })[st] || esc(st)}</span>`;
-  el.innerHTML = rows.length ? rows.map(r => `<div class="rcard${r.status === 'rejected' ? ' done' : ''}" data-sv="${r.user_id}"><div class="top" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${avatar(r.user_id)}<b>${esc(pname(r.user_id))}</b><span class="mut">${esc(uname(r.user_id))}</span>${tag(r.status)}${r.status === 'approved' || r.status === 'suspended' ? `<span class="tag${r.internet ? ' ok' : ''}">${r.internet ? 'Internet on' : 'Internet off'}</span>` : ''}${S.bans.has(r.user_id) ? '<span class="tag ban">Banned</span>' : ''}<span class="mut" style="margin-left:auto;font-size:12px">Applied ${esc(when(r.applied_at))}${r.last_used_at ? ' · used ' + esc(when(r.last_used_at)) : ''}</span></div>
+  el.innerHTML = rows.length ? rows.map(r => `<div class="rcard${r.status === 'rejected' ? ' done' : ''}" data-sv="${r.user_id}"><div class="top" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${avatar(r.user_id)}<b>${esc(pname(r.user_id))}</b><span class="mut">${esc(uname(r.user_id))}</span>${tag(r.status)}${r.status === 'approved' || r.status === 'suspended' ? `<span class="tag${r.internet ? ' ok' : ''}">${r.internet ? 'Internet on' : 'Internet off'}</span><span class="tag${r.site_on ? ' ok' : ''}">${r.site_on ? 'Website on' : 'Website off'}</span>` : ''}${S.bans.has(r.user_id) ? '<span class="tag ban">Banned</span>' : ''}<span class="mut" style="margin-left:auto;font-size:12px">Applied ${esc(when(r.applied_at))}${r.last_used_at ? ' · used ' + esc(when(r.last_used_at)) : ''}</span></div>
     <div class="q">${esc(r.reason || '')}</div>${r.admin_note ? `<p class="mut" style="font-size:13px;margin:0 0 8px">Note to them: ${esc(r.admin_note)}</p>` : ''}
     <div class="acts">${r.status !== 'approved' ? `<button class="btn sm" data-sa="approve"${used >= 10 ? ' disabled title="All 10 places are taken"' : ''}>Approve</button>` : ''}${r.status === 'pending' ? '<button class="btn ghost sm danger" data-sa="reject">Reject</button>' : ''}${r.status === 'approved' ? '<button class="btn ghost sm danger" data-sa="suspend">Pause</button>' : ''}
-      <button class="btn ghost sm" data-sa="log">Activity</button>${r.status === 'approved' || r.status === 'suspended' ? `<button class="btn ghost sm${r.internet ? ' danger' : ''}" data-sa="net">${r.internet ? 'Turn internet off' : 'Turn internet on'}</button>` : ''}${r.status === 'approved' || r.status === 'suspended' ? '<button class="btn ghost sm" data-sa="info">Server info</button><button class="btn ghost sm" data-sa="stop">Stop</button><button class="btn ghost sm danger" data-sa="wipe">Wipe files</button>' : ''}<button class="btn ghost sm danger" data-sa="remove">Remove</button><button class="btn ghost sm" data-sa="person">Profile</button></div>
+      <button class="btn ghost sm" data-sa="log">Activity</button>${r.status === 'approved' || r.status === 'suspended' ? `<button class="btn ghost sm${r.internet ? ' danger' : ''}" data-sa="net">${r.internet ? 'Turn internet off' : 'Turn internet on'}</button><button class="btn ghost sm${r.site_on ? ' danger' : ''}" data-sa="site">${r.site_on ? 'Turn website off' : 'Turn website on'}</button>${r.site_on && S.sitesDomain && prof(r.user_id) ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="https://${esc(siteSlug(prof(r.user_id).username))}.${esc(S.sitesDomain)}">Open website</a>` : ''}` : ''}${r.status === 'approved' || r.status === 'suspended' ? '<button class="btn ghost sm" data-sa="info">Server info</button><button class="btn ghost sm" data-sa="stop">Stop</button><button class="btn ghost sm danger" data-sa="wipe">Wipe files</button>' : ''}<button class="btn ghost sm danger" data-sa="remove">Remove</button><button class="btn ghost sm" data-sa="person">Profile</button></div>
     <div class="svout" hidden></div></div>`).join('') : '<p class="mut" style="padding:14px 4px">No applications yet. People apply from Locker AI → More → My server.</p>';
   loadAvatars(rows.map(r => r.user_id));
 }
@@ -275,6 +276,13 @@ async function serverAction(a, id, card) {
     const { error } = await sb.rpc('locker_admin_ai_server', { p_user: id, p_status: a === 'approve' ? 'approved' : a === 'reject' ? 'rejected' : 'suspended', p_note: note });
     if (error) return toast(error.message || 'That didn’t work.');
     toast(a === 'approve' ? 'Approved' : a === 'reject' ? 'Rejected' : 'Paused'); return loadServers();
+  }
+  if (a === 'site') {
+    const r0 = (S.servers || []).find(x => x.user_id === id); const on = !(r0 && r0.site_on);
+    if (!await ask(on ? `Turn on ${n}’s website?` : `Turn off ${n}’s website?`, on ? 'Anyone with the link will be able to visit what their AI hosts.' : 'Nobody will be able to visit it (within a minute). Their files are kept.', on ? 'Turn on' : 'Turn off', !on)) return;
+    const { error } = await sb.rpc('locker_admin_ai_server_site', { p_user: id, p_on: on });
+    if (error) return toast(error.message || 'That didn’t work.');
+    toast(on ? 'Website on' : 'Website off'); return loadServers();
   }
   if (a === 'net') {
     const r0 = (S.servers || []).find(x => x.user_id === id); const on = !(r0 && r0.internet);

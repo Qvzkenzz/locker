@@ -591,6 +591,10 @@ button.aart:hover .aop,.aart.on .aop{background:var(--ink);color:var(--bg)}
 .srvrow{display:flex;align-items:center;gap:12px;margin-top:10px}
 .srvrow small{flex:1;font-size:12px}
 @media (max-width:520px){.srvrow{flex-direction:column;align-items:stretch}.srvrow .btn{width:100%}}
+a.srvsite{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none}
+a.srvsite:hover{border-color:var(--ink)}
+a.srvsite span{flex:1;display:grid;min-width:0}a.srvsite small{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.srvsite svg{width:18px;height:18px;flex:none}
 /* tool steps in a reply */
 .alivetools,.atools ol{list-style:none;margin:0 0 10px;padding:0 0 0 12px;border-left:2px solid var(--line);display:grid;gap:4px;font-size:13px;color:var(--mut)}
 .alivetools li,.atools li{position:relative;padding-left:16px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;overflow-wrap:anywhere}

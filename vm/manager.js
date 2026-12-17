@@ -3,8 +3,14 @@
 // (a Docker container, run with gVisor). Only the locker-ai function in Supabase talks to it, using a secret key.
 // It never decides who is allowed: Supabase checks that first and tells it which user's sandbox to use.
 //
-// Each sandbox: no internet, limited CPU, memory, processes and disk, a non-root user, a read-only system,
-// and one folder (/work) that is kept between sessions. Sandboxes that sit unused are stopped to save memory.
+// Each sandbox: limited CPU, memory, processes and disk, a non-root user, a read-only system, and one folder
+// (/work) that is kept between sessions. Internet is on or off per person (a firewalled network either way).
+// Sandboxes that sit unused are stopped to save memory.
+//
+// Websites: each sandbox can host one. Whatever listens on port 8080 inside it is shown at
+// https://<name>.<SITES_DOMAIN>. The sandbox runs /work/start.sh when it starts (or, without one, serves the
+// /work/site folder). A visit wakes a stopped sandbox. The manager asks Supabase which name belongs to whom,
+// so suspended people or switched-off sites stop working within a minute.
 //
 // Settings come from environment variables (see /etc/locker-manager.env on the VM):
 //   LOCKER_VM_KEY      the shared secret (required)
@@ -15,6 +21,8 @@
 //   SANDBOX_MEMORY     default "512m"
 //   SANDBOX_DISK_MB    default 1024 (the /work folder's limit)
 //   IDLE_MINUTES       default 20
+//   SITES_DOMAIN       e.g. sites.getlocker.co.uk (leave empty to turn hosting off)
+//   LOCKER_FN_URL      the locker-ai function's URL, used to look up who owns a site
 "use strict";
 const http = require("node:http");
 const { spawn } = require("node:child_process");
@@ -32,6 +40,12 @@ const DISK_MB = +(process.env.SANDBOX_DISK_MB || 1024);
 // sandboxes with internet join this Docker network; setup.sh puts firewall rules on it
 // (no private addresses, no email, no mining pools, capped traffic)
 const NETWORK = process.env.SANDBOX_NETWORK || "lkweb";
+// sandboxes without internet use this internal network: the manager can reach their website, nothing else can
+const NETWORK_OFF = process.env.SANDBOX_NETWORK_OFF || "lkhost";
+const SITES_DOMAIN = (process.env.SITES_DOMAIN || "").toLowerCase().replace(/^\.+|\.+$/g, "");
+const FN_URL = process.env.LOCKER_FN_URL || "https://cknhpxaasursaavgwxnt.supabase.co/functions/v1/locker-ai";
+const APP_PORT = 8080;
+const CFG_VERSION = "3"; // bump to make old sandboxes be recreated with new settings (files are kept)
 const IDLE_MS = +(process.env.IDLE_MINUTES || 20) * 60_000;
 const MAX_OUT = 64 * 1024; // bytes of command output kept
 const MAX_FILE = 512 * 1024; // biggest file the AI can write or read in one go
@@ -76,24 +90,25 @@ function withLock(name, fn) {
 const names = (user) => ({ box: "lk-" + user, vol: "lkv-" + user });
 
 async function inspect(box) {
-  const r = await docker(["inspect", "-f", '{{.State.Running}} {{index .Config.Labels "locker.net"}}', box], { timeoutMs: 10_000 });
-  if (r.code !== 0) return { s: "missing", net: false };
-  const [run, net] = r.out.trim().split(" ");
-  return { s: run === "true" ? "running" : "stopped", net: net === "on" };
+  const r = await docker(["inspect", "-f", '{{.State.Running}} {{index .Config.Labels "locker.net"}} {{index .Config.Labels "locker.v"}} {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}', box], { timeoutMs: 10_000 });
+  if (r.code !== 0) return { s: "missing", net: false, v: "", ip: "" };
+  const [run, net, v, ip] = r.out.trim().split(/\s+/);
+  return { s: run === "true" ? "running" : "stopped", net: net === "on", v: v || "", ip: ip || "" };
 }
+const ips = new Map(); // container name -> its address, for showing its website
 async function state(box) { return (await inspect(box)).s; }
 
 // make sure the user's sandbox exists, is running, and has internet only if it should.
 // Files live in the volume, so the container can be swapped when internet is switched on or off.
 async function ensure(user, net = false) {
   const { box, vol } = names(user);
-  let { s, net: has } = await inspect(box);
-  if (s !== "missing" && has !== net) {
+  let { s, net: has, v, ip } = await inspect(box);
+  if (s !== "missing" && (has !== net || v !== CFG_VERSION)) {
     await docker(["rm", "-f", box], { timeoutMs: 30_000 });
-    log("internet", net ? "on" : "off", box);
+    log(has !== net ? "internet " + (net ? "on" : "off") : "upgrade", box);
     s = "missing";
   }
-  if (s === "running") { lastUsed.set(box, Date.now()); return; }
+  if (s === "running") { if (ip) ips.set(box, ip); lastUsed.set(box, Date.now()); return; }
   if (s === "stopped") {
     const r = await docker(["start", box], { timeoutMs: 30_000 });
     if (r.code !== 0) throw new Error("Couldn't start the server: " + r.err.trim().slice(0, 200));
@@ -101,10 +116,11 @@ async function ensure(user, net = false) {
     const r = await docker([
       "run", "-d", "--name", box, "--hostname", "locker",
       "--runtime", RUNTIME,
-      ...(net ? ["--network", NETWORK, "--dns", "1.1.1.1", "--dns", "8.8.8.8"] : ["--network", "none"]),
+      ...(net ? ["--network", NETWORK, "--dns", "1.1.1.1", "--dns", "8.8.8.8"] : ["--network", NETWORK_OFF]),
       // installed Python and npm packages go in /work so they're kept
       "-e", "PIP_BREAK_SYSTEM_PACKAGES=1", "-e", "PIP_USER=1", "-e", "PIP_NO_CACHE_DIR=1", "-e", "PYTHONUSERBASE=/work/.local",
       "-e", "npm_config_cache=/work/.npm-cache", "-e", "npm_config_update_notifier=false",
+      "-e", "PORT=" + APP_PORT, "-e", "HOME=/home/pupil",
       "--cpus", CPUS, "--memory", MEMORY, "--memory-swap", MEMORY, "--pids-limit", "128",
       "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
       "--read-only",
@@ -112,13 +128,15 @@ async function ensure(user, net = false) {
       "--tmpfs", "/home/pupil:rw,nosuid,nodev,size=32m,uid=1000,gid=1000",
       "-v", vol + ":/work",
       "--user", "1000:1000",
-      "--label", "locker=1", "--label", "locker.user=" + user, "--label", "locker.net=" + (net ? "on" : "off"),
+      "--label", "locker=1", "--label", "locker.user=" + user, "--label", "locker.net=" + (net ? "on" : "off"), "--label", "locker.v=" + CFG_VERSION,
       "--restart", "no",
-      IMAGE, "sleep", "infinity",
+      IMAGE, "/usr/local/bin/locker-init",
     ], { timeoutMs: 60_000 });
     if (r.code !== 0) throw new Error("Couldn't create the server: " + r.err.trim().slice(0, 200));
     log("created", box);
   }
+  const fresh = await inspect(box);
+  if (fresh.ip) ips.set(box, fresh.ip);
   lastUsed.set(box, Date.now());
 }
 
@@ -193,7 +211,19 @@ const actions = {
     const { s, net } = await inspect(box);
     if (s !== "running") return { state: s, diskLimitMB: DISK_MB, cpus: CPUS, memory: MEMORY, internet: net };
     const [mb, ps] = await Promise.all([diskMB(box), docker(["exec", box, "ps", "-eo", "pid,etime,comm", "--no-headers"], { timeoutMs: 10_000 })]);
-    return { state: s, diskUsedMB: mb, diskLimitMB: DISK_MB, cpus: CPUS, memory: MEMORY, internet: net, processes: ps.out.trim().split("\n").filter(Boolean).slice(0, 40) };
+    const web = await waitPort(ips.get(box) || (await inspect(box)).ip, 600);
+    return { state: s, diskUsedMB: mb, diskLimitMB: DISK_MB, cpus: CPUS, memory: MEMORY, internet: net, website_running: web, processes: ps.out.trim().split("\n").filter(Boolean).slice(0, 40) };
+  },
+  // restarts the sandbox so /work/start.sh runs again (files are kept)
+  async restart(user, b) {
+    const { box } = names(user);
+    await ensure(user, b.net === true);
+    const r = await docker(["restart", "-t", "2", box], { timeoutMs: 40_000 });
+    if (r.code !== 0) throw new Error("Couldn't restart: " + r.err.trim().slice(0, 200));
+    const fresh = await inspect(box); if (fresh.ip) ips.set(box, fresh.ip);
+    lastUsed.set(box, Date.now());
+    const up = await waitPort(fresh.ip, 8000);
+    return { restarted: true, website_running: up };
   },
   async stop(user) {
     const { box } = names(user);
@@ -223,9 +253,106 @@ function send(res, status, body) {
   res.end(s);
 }
 
+// ---------- websites ----------
+const net_ = require("node:net");
+function waitPort(ip, ms) {
+  if (!ip) return Promise.resolve(false);
+  const end = Date.now() + ms;
+  return new Promise((resolve) => {
+    const tryOnce = () => {
+      const c = net_.connect({ host: ip, port: APP_PORT, timeout: 1000 });
+      c.once("connect", () => { c.destroy(); resolve(true); });
+      const again = () => { c.destroy(); if (Date.now() > end) resolve(false); else setTimeout(tryOnce, 300); };
+      c.once("error", again); c.once("timeout", again);
+    };
+    tryOnce();
+  });
+}
+// who owns <slug>: asks the locker-ai function (with the shared key), cached for a minute
+const owners = new Map();
+async function owner(slug) {
+  const c = owners.get(slug);
+  if (c && Date.now() - c.at < 60_000) return c.v;
+  let v = null;
+  try {
+    const r = await fetch(FN_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + KEY },
+      body: JSON.stringify({ action: "site_check", slug }), signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    if (j && j.ok && UUID.test(j.user)) v = { user: j.user, net: j.internet === true };
+  } catch { if (c) return c.v; }
+  owners.set(slug, { v, at: Date.now() });
+  return v;
+}
+function siteSlug(host) {
+  if (!SITES_DOMAIN) return null;
+  const h = String(host || "").toLowerCase().split(":")[0];
+  if (!h.endsWith("." + SITES_DOMAIN)) return null;
+  const slug = h.slice(0, -SITES_DOMAIN.length - 1);
+  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(slug) ? slug : "";
+}
+function page(res, status, title, text) {
+  const h = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>${title}</title><body style="font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0;background:#f5f5f6;color:#111"><div style="max-width:420px;padding:24px;text-align:center"><h1 style="font-size:22px">${title}</h1><p style="color:#666">${text}</p><p style="color:#999;font-size:13px">Made with Locker AI</p></div>`;
+  res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(h);
+}
+// finds the site's sandbox, wakes it if needed, and returns its address
+async function siteTarget(slug) {
+  const o = await owner(slug);
+  if (!o) return { err: [404, "No site here", "There isn’t a Locker site with this name, or it’s switched off."] };
+  const { box } = names(o.user);
+  await withLock(box, () => ensure(o.user, o.net));
+  const ip = ips.get(box);
+  if (!(await waitPort(ip, 10_000))) return { err: [503, "This site isn’t running", "Nothing is answering on this site right now. If it’s yours, ask your Locker AI to start it."] };
+  lastUsed.set(box, Date.now());
+  return { ip, box };
+}
+const HOP = ["connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer"];
+async function serveSite(req, res, slug) {
+  if (!slug) return page(res, 400, "Bad address", "That isn’t a valid site name.");
+  let t;
+  try { t = await siteTarget(slug); } catch { return page(res, 502, "Couldn’t open this site", "Try again in a moment."); }
+  if (t.err) return page(res, ...t.err);
+  const headers = { ...req.headers };
+  for (const k of HOP) delete headers[k];
+  headers["x-forwarded-for"] = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "");
+  headers["x-forwarded-proto"] = "https";
+  const up = http.request({ host: t.ip, port: APP_PORT, method: req.method, path: req.url, headers, timeout: 60_000 }, (r) => {
+    const h = { ...r.headers }; for (const k of HOP) delete h[k];
+    h["x-robots-tag"] = "noindex";
+    res.writeHead(r.statusCode || 502, h); r.pipe(res);
+  });
+  up.on("timeout", () => up.destroy(new Error("timeout")));
+  up.on("error", () => { if (!res.headersSent) page(res, 502, "This site didn’t answer", "It may have crashed. If it’s yours, ask your Locker AI to look at it."); else res.destroy(); });
+  req.pipe(up);
+}
+// WebSockets (for multiplayer games and live apps)
+async function upgradeSite(req, sock, head) {
+  const slug = siteSlug(req.headers.host);
+  if (!slug) return sock.destroy();
+  let t; try { t = await siteTarget(slug); } catch { return sock.destroy(); }
+  if (t.err) return sock.destroy();
+  const up = net_.connect({ host: t.ip, port: APP_PORT }, () => {
+    let raw = `${req.method} ${req.url} HTTP/1.1\r\n`;
+    for (let i = 0; i < req.rawHeaders.length; i += 2) raw += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
+    up.write(raw + "\r\n"); if (head && head.length) up.write(head);
+    up.pipe(sock); sock.pipe(up);
+  });
+  const keep = setInterval(() => lastUsed.set(t.box, Date.now()), 60_000);
+  const end = () => { clearInterval(keep); up.destroy(); sock.destroy(); };
+  up.on("error", end); sock.on("error", end); up.on("close", end); sock.on("close", end);
+}
+
 const server = http.createServer((req, res) => {
+  const slug = siteSlug(req.headers.host);
+  if (slug !== null) return serveSite(req, res, slug);
   if (req.method === "GET" && req.url === "/health") return send(res, 200, { ok: true });
-  const m = /^\/v1\/(exec|write|read|list|info|stop|wipe)$/.exec(req.url || "");
+  // Caddy asks this before getting an HTTPS certificate for a site name
+  if (req.method === "GET" && (req.url || "").startsWith("/tls-ok")) {
+    const d = new URL(req.url, "http://x").searchParams.get("domain") || "";
+    const sl = siteSlug(d);
+    if (!sl) return send(res, 404, { ok: false });
+    return owner(sl).then((o) => send(res, o ? 200 : 404, { ok: !!o }));
+  }
+  const m = /^\/v1\/(exec|write|read|list|info|stop|wipe|restart)$/.exec(req.url || "");
   if (req.method !== "POST" || !m) return send(res, 404, { error: "Not found" });
   if (!authOk(req)) return send(res, 401, { error: "Unauthorised" });
   let size = 0; const chunks = [];
@@ -259,4 +386,5 @@ setInterval(async () => {
   }
 }, 60_000).unref();
 
+server.on("upgrade", (req, sock, head) => { upgradeSite(req, sock, head).catch(() => sock.destroy()); });
 server.listen(PORT, HOST, () => log(`Locker AI server manager on ${HOST}:${PORT} (runtime ${RUNTIME})`));

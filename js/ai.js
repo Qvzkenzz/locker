@@ -14,7 +14,7 @@ const MODES=[
   {k:'cards',label:'Flashcards',icon:'cards',ph:['Flashcards for cell biology…','Make cards for key quotes in Macbeth…','Cards for Spanish food words…']},
   {k:'writing',label:'Writing coach',icon:'pen',ph:['Paste a paragraph for feedback…','Help me plan a persuasive essay…','How do I start a story?']},
   {k:'make',label:'Docs & sheets',icon:'note',ph:['Write a model essay on…','Make a revision timetable spreadsheet…','Write revision notes on…']},
-  {k:'server',label:'My server',icon:'tool',ph:['Make a Python program that…','Build a little website in /work/site…','Show me what’s on my server…']},
+  {k:'server',label:'My server',icon:'tool',ph:['Build me a website about…','Make a multiplayer game where…','Make an app that…','Write a Python program that…']},
   {k:'explain',label:'Explain simply',icon:'bulb',ph:['Explain photosynthesis simply…','What actually is inflation?','Explain algebra like I’m new to it…']},
 ];
 const modeOf=k=>MODES.find(m=>m.k===k)||MODES[0];
@@ -327,7 +327,8 @@ function srvCard(){
   const sv=status.server,st=sv?sv.status:'none';
   const pill=(t,c)=>`<span class="srvpill ${c}">${t}</span>`;
   if(st==='approved'&&status.vm)return `<div class="srvcard ok"><div class="srvh">${ico('tool')}<b>Your server is ready</b>${pill(sv.internet?'Online':'Offline',sv.internet?'on':'wait')}</div>
-    <p>Your AI has its own small Linux computer. Ask it to write and run Python or JavaScript, build a little website or game in <code>/work</code>, ${sv.internet?'use code libraries from the internet, ':''}keep notes in files, or try things out. Everything you make stays there between chats.</p>
+    <p>Your AI has its own small Linux computer. Ask it to build websites, apps and games (even multiplayer ones), write and run Python or JavaScript${sv.internet?', use code libraries from the internet':''}, or try out any idea. Everything you make stays there between chats.</p>
+    ${sv.site_url?`<a class="srvsite" href="${esc(sv.site_url)}" target="_blank" rel="noopener">${ico('globe')}<span><b>Your website</b><small>${esc(sv.site_url.replace(/^https:\/\//,''))}</small></span>${ico('ext')}</a>`:''}
     <p class="srvfine">${sv.internet?'Internet is on, so it can install packages and use websites and web APIs. It’ll say no to anything harmful, and some things are always blocked.':'Internet is switched off for your server, so it can’t download things or visit websites.'} Admins can see everything it runs.</p></div>`;
   if(st==='approved')return `<div class="srvcard"><div class="srvh">${ico('tool')}<b>You’ve been approved</b>${pill('Setting up','wait')}</div><p>Your server isn’t switched on yet. It’ll work here as soon as an admin connects the server computer.</p></div>`;
   if(st==='pending')return `<div class="srvcard"><div class="srvh">${ico('tool')}<b>Application sent</b>${pill('Waiting','wait')}</div><p>An admin will look at it soon. You’ll be able to use your server here once it’s approved.</p></div>`;

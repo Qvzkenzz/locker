@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Sets up a Locker AI server VM (Ubuntu 24.04). Safe to run again: it updates things and keeps the key.
 # Run it in the VM's SSH window:
-#   curl -fsSL https://www.getlocker.co.uk/vm/setup.sh | sudo DOMAIN=vm.getlocker.co.uk bash
+#   curl -fsSL https://www.getlocker.co.uk/vm/setup.sh | sudo DOMAIN=vm.getlocker.co.uk SITES=sites.getlocker.co.uk bash
+# DOMAIN is the manager's address. SITES is where pupils' websites appear (name.SITES); it needs a wildcard
+# DNS record (*.sites -> this VM). Leave SITES out to switch website hosting off.
 set -euo pipefail
 
 DOMAIN="${DOMAIN:-}"
+SITES="${SITES:-}"
 BASE="${BASE:-https://www.getlocker.co.uk/vm}"
 if [ "$(id -u)" -ne 0 ]; then echo "Run this with sudo."; exit 1; fi
 if [ -z "$DOMAIN" ]; then echo "Set DOMAIN, for example: sudo DOMAIN=vm.getlocker.co.uk bash setup.sh"; exit 1; fi
@@ -44,6 +47,9 @@ say "Setting up the sandbox network and its firewall"
 # Sandboxes with internet use this network. They can't see each other (icc off).
 docker network inspect lkweb >/dev/null 2>&1 || docker network create --driver bridge --subnet 172.30.0.0/16 \
   -o com.docker.network.bridge.name=lkweb0 -o com.docker.network.bridge.enable_icc=false lkweb
+# Sandboxes without internet use this one: only the manager can reach them (to show their website).
+docker network inspect lkhost >/dev/null 2>&1 || docker network create --driver bridge --internal --subnet 172.31.0.0/16 \
+  -o com.docker.network.bridge.name=lkhost0 -o com.docker.network.bridge.enable_icc=false lkhost
 cat > /usr/local/sbin/locker-firewall <<'FW'
 #!/usr/bin/env bash
 # Hard limits for sandboxes with internet. The AI decides what to do online, but it can never:
@@ -69,11 +75,14 @@ ipt -A LOCKER-WEB -p tcp --syn -m connlimit --connlimit-above 32 --connlimit-mas
 ipt -A LOCKER-WEB -p tcp --syn -m hashlimit --hashlimit-mode srcip --hashlimit-above 20/sec --hashlimit-burst 40 --hashlimit-name lksyn -j DROP
 ipt -A LOCKER-WEB -m hashlimit --hashlimit-mode srcip --hashlimit-above 2mb/s --hashlimit-burst 8mb --hashlimit-name lkup -j DROP
 ipt -A LOCKER-WEB -j RETURN
-# nothing from the sandboxes may reach this VM itself
-ipt -C INPUT -i $IF -j DROP 2>/dev/null || ipt -I INPUT -i $IF -j DROP
-ipt -C INPUT -i $IF -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || ipt -I INPUT -i $IF -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
-# no IPv6 for sandboxes
-ip6tables -w -C FORWARD -i $IF -j DROP 2>/dev/null || ip6tables -w -I FORWARD -i $IF -j DROP
+# nothing from the sandboxes may reach this VM itself (the manager can still open their websites:
+# its connections start on the VM, so the replies count as established)
+for B in $IF lkhost0; do
+  ipt -C INPUT -i $B -j DROP 2>/dev/null || ipt -I INPUT -i $B -j DROP
+  ipt -C INPUT -i $B -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT 2>/dev/null || ipt -I INPUT -i $B -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+  # no IPv6 for sandboxes
+  ip6tables -w -C FORWARD -i $B -j DROP 2>/dev/null || ip6tables -w -I FORWARD -i $B -j DROP
+done
 FW
 chmod 755 /usr/local/sbin/locker-firewall
 cat > /etc/systemd/system/locker-firewall.service <<'UNIT'
@@ -102,6 +111,8 @@ if [ ! -s /etc/locker-manager.env ]; then
   umask 077
   echo "LOCKER_VM_KEY=$(openssl rand -hex 32)" > /etc/locker-manager.env
 fi
+sed -i '/^SITES_DOMAIN=/d' /etc/locker-manager.env
+echo "SITES_DOMAIN=$SITES" >> /etc/locker-manager.env
 chown root:lockermgr /etc/locker-manager.env && chmod 640 /etc/locker-manager.env
 
 cat > /etc/systemd/system/locker-manager.service <<'UNIT'
@@ -130,6 +141,32 @@ systemctl enable locker-manager
 systemctl restart locker-manager
 
 say "Setting up HTTPS for $DOMAIN"
+if [ -n "$SITES" ]; then
+cat > /etc/caddy/Caddyfile <<CADDY
+{
+	on_demand_tls {
+		ask http://127.0.0.1:8787/tls-ok
+	}
+}
+$DOMAIN {
+	reverse_proxy 127.0.0.1:8787
+	request_body {
+		max_size 2MB
+	}
+}
+# pupils' websites: a certificate is fetched for each name the first time it's visited,
+# but only after the manager confirms the name belongs to someone (the ask above)
+https:// {
+	tls {
+		on_demand
+	}
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy 127.0.0.1:8787
+}
+CADDY
+else
 cat > /etc/caddy/Caddyfile <<CADDY
 $DOMAIN {
 	reverse_proxy 127.0.0.1:8787
@@ -138,6 +175,7 @@ $DOMAIN {
 	}
 }
 CADDY
+fi
 systemctl enable caddy
 systemctl reload caddy || systemctl restart caddy
 
@@ -154,6 +192,7 @@ cat <<DONE
 
    LOCKER_VM_URL  = https://$DOMAIN
    LOCKER_VM_KEY  = $KEY
+$( [ -n "$SITES" ] && printf '   LOCKER_SITES_DOMAIN = %s\n' "$SITES" )
 
  Keep the key private. Don't paste it in chats or code.
  To see it again later: sudo cat /etc/locker-manager.env
