@@ -14,6 +14,7 @@ const MODES=[
   {k:'cards',label:'Flashcards',icon:'cards',ph:['Flashcards for cell biology…','Make cards for key quotes in Macbeth…','Cards for Spanish food words…']},
   {k:'writing',label:'Writing coach',icon:'pen',ph:['Paste a paragraph for feedback…','Help me plan a persuasive essay…','How do I start a story?']},
   {k:'make',label:'Docs & sheets',icon:'note',ph:['Write a model essay on…','Make a revision timetable spreadsheet…','Write revision notes on…']},
+  {k:'server',label:'My server',icon:'tool',ph:['Make a Python program that…','Build a little website in /work/site…','Show me what’s on my server…']},
   {k:'explain',label:'Explain simply',icon:'bulb',ph:['Explain photosynthesis simply…','What actually is inflation?','Explain algebra like I’m new to it…']},
 ];
 const modeOf=k=>MODES.find(m=>m.k===k)||MODES[0];
@@ -318,7 +319,36 @@ function setMode(k,quiet,kd){
   el.aiModes.querySelectorAll('.aimode').forEach(b=>{const on=b.dataset.m===mode;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
   placePill(true);const b=el.aiModes.querySelector('.on');if(b&&b.scrollIntoView)b.scrollIntoView({block:'nearest',inline:'center',behavior:reduce?'auto':'smooth'});
   phI=0;cyclePh(true);
+  if(!msgs.length&&noteKey()!==shownNote)drawThread();
+  if(mode==='server'&&!quiet)loadStatus();
 }
+/* ---------- My server: apply for one, then the AI gets its own sandbox to work in ---------- */
+function srvCard(){
+  const sv=status.server,st=sv?sv.status:'none';
+  const pill=(t,c)=>`<span class="srvpill ${c}">${t}</span>`;
+  if(st==='approved'&&status.vm)return `<div class="srvcard ok"><div class="srvh">${ico('tool')}<b>Your server is ready</b>${pill('On','on')}</div>
+    <p>Your AI has its own small Linux computer. Ask it to write and run Python or JavaScript, build a little website or game in <code>/work</code>, keep notes in files, or try things out. Everything you make stays there between chats.</p>
+    <p class="srvfine">It has no internet, so it can’t download things or visit websites. Admins can see what it runs.</p></div>`;
+  if(st==='approved')return `<div class="srvcard"><div class="srvh">${ico('tool')}<b>You’ve been approved</b>${pill('Setting up','wait')}</div><p>Your server isn’t switched on yet. It’ll work here as soon as an admin connects the server computer.</p></div>`;
+  if(st==='pending')return `<div class="srvcard"><div class="srvh">${ico('tool')}<b>Application sent</b>${pill('Waiting','wait')}</div><p>An admin will look at it soon. You’ll be able to use your server here once it’s approved.</p></div>`;
+  if(st==='suspended')return `<div class="srvcard bad"><div class="srvh">${ico('tool')}<b>Your server is paused</b>${pill('Paused','off')}</div><p>An admin has paused your server.${sv.admin_note?' Their note: '+esc(sv.admin_note):''}</p></div>`;
+  const rej=st==='rejected'?`<p class="srvrej"><b>Your last application wasn’t approved.</b>${sv.admin_note?' '+esc(sv.admin_note):''} You can apply again a week after it was looked at.</p>`:'';
+  return `<div class="srvcard"><div class="srvh">${ico('tool')}<b>Get your AI its own server</b></div>
+    <p>Approved people get a small private Linux computer that their Locker AI can use: it can write code, run it, fix it and save files, all for you. Only a few places are available.</p>
+    ${rej}<label class="srvlbl" for="srvWhy">What would you use it for?</label>
+    <textarea id="srvWhy" maxlength="600" rows="3" placeholder="For example: learning Python by building a quiz game, and making a website for my school club."></textarea>
+    <div class="srvrow"><small>At least 20 characters. Admins read every application.</small><button type="button" class="btn sm" data-srvapply>Apply</button></div></div>`;
+}
+async function srvApply(btn){
+  const ta=document.getElementById('srvWhy'),why=(ta&&ta.value||'').trim();
+  if(why.length<20){toast('Tell us a bit more: at least 20 characters.');ta&&ta.focus();return}
+  btn.disabled=true;
+  const {error}=await sb.rpc('locker_ai_server_apply',{p_reason:why});
+  if(error){btn.disabled=false;toast(error.message||'Couldn’t send that. Try again.');return}
+  toast('Application sent');await loadStatus();drawThread();
+}
+const TOOLNAME={run_command:'Running a command',write_file:'Saving a file',read_file:'Reading a file',list_files:'Looking at files',server_info:'Checking the server'};
+const toolsHtml=list=>`<details class="atools"><summary>${ico('tool')}<span>Used my server · ${list.length} step${list.length===1?'':'s'}</span>${ico('down')}</summary><ol>${list.map(t=>`<li class="${t.ok?'':'bad'}">${esc(t.l)}</li>`).join('')}</ol></details>`;
 
 /* rotating placeholders (Aceternity Placeholders and Vanish Input) */
 function cyclePh(now){
@@ -332,7 +362,8 @@ function onType(){
   t.parentElement.classList.toggle('typed',!!t.value);syncSend();
 }
 function syncSend(){el.aiSend.disabled=!busy&&(!el.aiText.value.trim()&&!img||!canSend());el.aiSend.setAttribute('aria-label',busy?'Stop':'Send')}
-const canSend=()=>!!status&&status.ready&&status.on!==false&&!status.paused&&status.left!==0;
+const srvOk=()=>!!status&&!!status.server&&status.server.status==='approved'&&!!status.vm;
+const canSend=()=>!!status&&status.ready&&status.on!==false&&!status.paused&&status.left!==0&&(mode!=='server'||srvOk());
 
 function vanish(text){
   if(reduce||!text)return;
@@ -449,7 +480,7 @@ async function openChat(c){closeArt();
 function drawHead(){el.aiTitle.textContent=cur?cur.title:'Locker AI';el.aiSub.textContent=cur?modeOf(mode).label:'Your study buddy'}
 
 let shownNote='';
-const noteKey=()=>!status?'':status.offline?'offline':!status.ready?'ready':status.on===false?'off':status.paused?'paused':status.left===0?'limit':'';
+const noteKey=()=>(!status?'':status.offline?'offline':!status.ready?'ready':status.on===false?'off':status.paused?'paused':status.left===0?'limit':'')+(mode==='server'?'|srv:'+(status&&status.server?status.server.status:'none')+(status&&status.vm?'+vm':''):'');
 function hello(){shownNote=noteKey();
   let note='';
   if(status&&!status.ready&&!status.offline)note=`<div class="ainote"><b>Locker AI is nearly ready.</b> It switches on as soon as an admin connects it. Check back soon.</div>`;
@@ -457,6 +488,7 @@ function hello(){shownNote=noteKey();
   else if(status&&status.on===false)note=`<div class="ainote"><b>Locker AI is switched off right now.</b> Check back later.</div>`;
   else if(status&&status.paused)note=`<div class="ainote"><b>Locker is paused right now</b>, so Locker AI is too.</div>`;
   else if(status&&status.left===0)note=`<div class="ainote"><b>You’ve used all of today’s messages.</b> They reset at midnight. You can still read your old chats and everything you’ve made.</div>`;
+  if(mode==='server'&&status&&status.ready)note+=srvCard();
   const d=new Date(),h=d.getHours(),part=h<5?'night':h<12?'morning':h<17?'afternoon':h<22?'evening':'night';
   const when=part==='morning'?'this morning':part==='afternoon'?'this afternoon':'tonight';
   const yr=((A.user&&A.user.year)||'').trim();
@@ -478,7 +510,7 @@ function msgHtml(m,i){
   if(m.err)return `<div class="amsg a${last?' last':''}" data-i="${i}"><div class="orb sm"><i></i><b></b></div><div class="abody"><div class="aerr"><span style="flex:1">${esc(m.err)}</span>${m.retry?'<button class="btn sm ghost" data-act="retry">Try again</button>':''}</div></div></div>`;
   const r=render(m.content||'',false);
   const thought=meta.thought?`<div class="athought"><button type="button" data-act="thought">${meta.think_ms?`Thought for ${Math.max(1,Math.round(meta.think_ms/1000))}s`:'How I thought about it'}<svg class="i"><use href="#i-down"/></svg></button><div>${esc(meta.thought)}</div></div>`:'';
-  return `<div class="amsg a${last?' last':''}" data-i="${i}"><div class="orb sm"><i></i><b></b></div><div class="abody">${thought}<div class="atext">${r.h}</div>${meta.stopped?'<div class="astop">You stopped this reply.</div>':''}${meta.cut?'<div class="astop">This reply was cut short. Ask me to carry on.</div>':''}
+  return `<div class="amsg a${last?' last':''}" data-i="${i}"><div class="orb sm"><i></i><b></b></div><div class="abody">${thought}${Array.isArray(meta.tools)&&meta.tools.length?toolsHtml(meta.tools):''}<div class="atext">${r.h}</div>${meta.stopped?'<div class="astop">You stopped this reply.</div>':''}${meta.cut?'<div class="astop">This reply was cut short. Ask me to carry on.</div>':''}
     <div class="aacts"><button type="button" data-act="copy" aria-label="Copy">${ico('copy')}</button><button type="button" data-act="speak" aria-label="Read aloud">${ico('speak')}</button>${last&&canSend()?`<button type="button" data-act="regen" aria-label="Try a different answer">${ico('reload')}</button>`:''}</div>
     ${last&&r.next&&r.next.length&&canSend()?`<div class="anext">${r.next.map(n=>`<button type="button" data-sug="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}</div></div>`;
 }
@@ -495,7 +527,7 @@ const STARTS=[
   {name:'Presentation',sub:'Slide by slide plan',pv:'slides',draw:'<span class="sl"><i></i><i></i><i></i><i></i></span>',k:'doc',text:'Plan a presentation, slide by slide, on '},
 ];
 const TICO={tdoc:'<svg class="i" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>',tsheet:'<svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>'};
-const MORE=['cards','homework','writing','explain'];
+const MORE=['cards','homework','writing','explain','server'];
 function homeInit(){
   const f=el.aiForm,row=f.querySelector('.airow');
   const t=document.createElement('div');t.className='aitogs';t.id='aiTogs';t.setAttribute('role','group');t.setAttribute('aria-label','What to make');
@@ -536,6 +568,7 @@ function onHomeClick(e){
     el.aiForm.scrollIntoView({block:'nearest',behavior:reduce?'auto':'smooth'});return}
   const mm=e.target.closest('[data-made]');if(mm){const it=made&&made[+mm.dataset.made];if(it)openMade(it);return}
   if(e.target.closest('[data-madeall]')){madeAll=!madeAll;drawMade();return}
+  const sa=e.target.closest('[data-srvapply]');if(sa){srvApply(sa);return}
 }
 /* the composer lives in the page on the home screen and in the dock during a chat */
 function dockForm(){
@@ -646,8 +679,8 @@ function stop(){if(busy&&busy.ctrl)busy.ctrl.abort()}
 async function stream(payload,resend){
   const ctrl=new AbortController(),seq=loadSeq,here=()=>seq===loadSeq;
   const am={role:'assistant',content:'',meta:{}};msgs.push(am);const idx=msgs.length-1;
-  el.aiThread.insertAdjacentHTML('beforeend',`<div class="amsg a last" data-i="${idx}"><div class="orb sm think"><i></i><b></b></div><div class="abody"><div class="athink"><span class="ashine">Thinking<span class="secs"></span></span><div class="atick"></div></div><div class="atext live"></div></div></div>`);
-  const row=el.aiThread.lastElementChild,txt=row.querySelector('.atext'),thinkEl=row.querySelector('.athink'),secs=row.querySelector('.secs'),tick=row.querySelector('.atick');
+  el.aiThread.insertAdjacentHTML('beforeend',`<div class="amsg a last" data-i="${idx}"><div class="orb sm think"><i></i><b></b></div><div class="abody"><div class="athink"><span class="ashine">Thinking<span class="secs"></span></span><div class="atick"></div></div><ol class="alivetools" hidden></ol><div class="atext live"></div></div></div>`);
+  const row=el.aiThread.lastElementChild,txt=row.querySelector('.atext'),thinkEl=row.querySelector('.athink'),secs=row.querySelector('.secs'),tick=row.querySelector('.atick'),ltools=row.querySelector('.alivetools');
   busy={ctrl};el.ai.classList.add('busy');syncSend();el.ai.classList.add('talking');
   const t0=performance.now(),marks=[];let thought='',lastLen=0,raf=0,gotText=false,saved=false,finished=false;
   /* the reply arrives in bursts; let it out at a steady pace so it reads as if it's being written live.
@@ -670,8 +703,9 @@ async function stream(payload,resend){
   const fail=(msg,canRetry=true)=>{am.err=msg;am.retry=canRetry;am.saved=saved;am.resend=saved?null:resend};
   try{
     const res=await call(payload,ctrl.signal);
-    if(!res.ok){const j=await res.json().catch(()=>({}));if(j.code==='limit'||j.code==='not_ready'||j.code==='off'||j.code==='paused'){status=Object.assign(status||{},{left:j.code==='limit'?0:status?.left,ready:j.code!=='not_ready',on:j.code!=='off',paused:j.code==='paused'});drawUse()}
-      fail(j.error||'Locker AI couldn’t answer just now.',!['limit','not_ready','off','paused'].includes(j.code)&&res.status!==400);
+    if(!res.ok){const j=await res.json().catch(()=>({}));if(j.code==='no_server'||j.code==='no_vm')loadStatus();
+      if(j.code==='limit'||j.code==='not_ready'||j.code==='off'||j.code==='paused'){status=Object.assign(status||{},{left:j.code==='limit'?0:status?.left,ready:j.code!=='not_ready',on:j.code!=='off',paused:j.code==='paused'});drawUse()}
+      fail(j.error||'Locker AI couldn’t answer just now.',!['limit','not_ready','off','paused','no_server','no_vm'].includes(j.code)&&res.status!==400);
       if(res.status===404&&cur){chats=chats.filter(c=>c.id!==cur.id);cur=null;drawList()}
     }else{
       saved=true;const rd=res.body.getReader(),dec=new TextDecoder();let buf='';
@@ -682,6 +716,8 @@ async function stream(payload,resend){
           else if(ev.t==='think'){thought+=ev.d;const lines=thought.trim().split('\n').filter(Boolean);tick.textContent=(lines[lines.length-1]||'').slice(-140)}
           else if(ev.t==='text'){if(!gotText){gotText=true;am.meta.think_ms=performance.now()-t0;thinkEl.remove();row.querySelector('.orb').classList.remove('think')}got+=ev.d;pump()}
           else if(ev.t==='replace'){got=am.content=ev.d;schedule()}
+          else if(ev.t==='tool'){ltools.hidden=false;ltools.insertAdjacentHTML('beforeend',`<li class="run"><span class="ashine">${esc(TOOLNAME[ev.n]||'Working')}…</span></li>`);if(stick)toBottom(false)}
+          else if(ev.t==='tool_done'){(am.meta.tools=am.meta.tools||[]).push({l:ev.l,ok:ev.ok});const li=ltools.querySelector('li.run:last-of-type');if(li){li.className=ev.ok?'':'bad';li.textContent=ev.l}}
           else if(ev.t==='error'){fail(ev.msg)}
           else if(ev.t==='done'){finished=true;if(ev.id)am.id=ev.id;if(ev.stop==='max_tokens')am.meta.cut=true;if(status&&ev.left!=null){status.left=ev.left;drawUse()}}
         }

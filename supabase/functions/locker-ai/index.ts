@@ -35,7 +35,7 @@ function modelsToTry() {
   const gemma = gemmaName ? [gemmaName, ...FALLBACK.filter((m) => m !== gemmaName)] : FALLBACK;
   return Date.now() < primaryCoolUntil ? gemma : [PRIMARY, ...gemma];
 }
-const MODES = ["chat", "homework", "quiz", "cards", "writing", "make", "explain"] as const;
+const MODES = ["chat", "homework", "quiz", "cards", "writing", "make", "explain", "server"] as const;
 type Mode = typeof MODES[number];
 const UUID = /^[0-9a-f-]{36}$/;
 const BUCKET = "locker-ai";
@@ -104,6 +104,12 @@ const MODE_PROMPT: Record<Mode, string> = {
   cards: "Mode: Flashcards. If the topic isn't clear, ask one quick question first. Once you know, reply with one short sentence and a cards block covering the key terms and facts for their level.",
   writing: "Mode: Writing coach. Help with essays, stories and answers to long questions: planning, structure, PEE/PEEL paragraphs, vocabulary, spelling and grammar. Give specific, kind feedback with examples of how to improve. If they ask for a full piece, write it as a model answer in a doc block and remind them to write their own version for anything they hand in.",
   make: "Mode: Docs and sheets. They want something made: a document (essay, notes, letter, story, report, plan or guide) or a spreadsheet (timetable, tracker, budget or table of data). If what they want is unclear, ask one quick question. Otherwise make it straight away in a doc or sheet block, well structured and pitched at their level, with one short sentence before it.",
+  server: `Mode: My server. You have your own small Linux computer (a sandbox) that only this pupil's chats can use, and tools to work on it: run_command, write_file, read_file, list_files and server_info.
+- Everything lives in the /work folder, which is kept between chats. It has Python 3, Node.js, git, sqlite3, jq, nano and the usual command-line tools.
+- It has no internet: nothing can be downloaded (pip install and npm install won't work) and it can't visit websites. Each command can run for up to 60 seconds. Programs left running in the background stop when the server goes idle.
+- Actually do the work with the tools: write the files, run them, read the output, fix any errors and run again. Use small steps. Then explain briefly what you did and show the important result. Don't paste whole long files into the chat; say where they're saved.
+- If they're learning, teach as you go: explain what the code does and suggest what they could try next.
+- Never try to get around the sandbox's limits or break out of it, and refuse anything harmful: malware, password crackers, spam, anything aimed at other computers or people, or storing other people's personal information.`,
   explain: "Mode: Explain it simply. Explain the idea as clearly as possible using everyday language, a vivid analogy and a tiny example. Then check understanding with one quick question.",
 };
 
@@ -165,12 +171,13 @@ async function whoIs(req: Request) {
 }
 
 async function context(uid: string) {
-  const [prof, ban, adm, set, use] = await Promise.all([
+  const [prof, ban, adm, set, use, srv] = await Promise.all([
     sbAdmin.from("locker_profiles").select("name,year").eq("id", uid).maybeSingle(),
     sbAdmin.from("locker_bans").select("user_id").eq("user_id", uid).maybeSingle(),
     sbAdmin.from("locker_admins").select("user_id").eq("user_id", uid).maybeSingle(),
     sbAdmin.from("locker_settings").select("ai_on,ai_daily,maintenance_on,lockdown_on").eq("id", 1).maybeSingle(),
     sbAdmin.from("locker_ai_usage").select("messages").eq("user_id", uid).eq("day", londonDay()).maybeSingle(),
+    sbAdmin.from("locker_ai_servers").select("status,admin_note,applied_at,decided_at").eq("user_id", uid).maybeSingle(),
   ]);
   const s = set.data ?? { ai_on: true, ai_daily: 50, maintenance_on: false, lockdown_on: false };
   const isAdmin = !!adm.data;
@@ -185,6 +192,7 @@ async function context(uid: string) {
     used,
     daily,
     left: isAdmin ? 999 : Math.max(0, daily - used),
+    server: srv.data as { status: string; admin_note: string | null; applied_at: string; decided_at: string | null } | null,
   };
 }
 
@@ -198,6 +206,86 @@ async function bumpUsage(uid: string, msgs: number, tin: number, tout: number) {
     tokens_in: (data?.tokens_in ?? 0) + tin,
     tokens_out: (data?.tokens_out ?? 0) + tout,
   });
+}
+
+// ---- AI servers: the pupil's own sandbox on the AI server VM (see vm/ in the repo) ----
+const VM_URL = (Deno.env.get("LOCKER_VM_URL") ?? "").replace(/\/+$/, "");
+const VM_KEY = Deno.env.get("LOCKER_VM_KEY") ?? "";
+const vmReady = () => !!(VM_URL && VM_KEY);
+const MAX_ROUNDS = 8; // tool steps per message
+const ROUND_BUDGET_MS = 110_000; // stop starting new steps after this long
+async function vmCall(op: string, user: string, body: Record<string, unknown> = {}, waitMs = 40_000) {
+  try {
+    const r = await fetch(`${VM_URL}/v1/${op}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${VM_KEY}` },
+      body: JSON.stringify({ ...body, user }),
+      signal: AbortSignal.timeout(waitMs),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, error: r.status === 401 ? "The AI server's key doesn't match. An admin needs to check it." : "The AI server didn't answer properly." };
+    return j as Record<string, any>;
+  } catch {
+    return { ok: false, error: "The AI server isn't reachable right now." };
+  }
+}
+const TOOLS = [{
+  functionDeclarations: [
+    { name: "run_command", description: "Run a bash command in the /work folder of your Linux server and get its output. No internet. Up to 60 seconds.",
+      parameters: { type: "OBJECT", properties: { command: { type: "STRING", description: "The bash command to run" }, timeout_seconds: { type: "INTEGER", description: "Time limit, 1 to 60. Default 30." } }, required: ["command"] } },
+    { name: "write_file", description: "Create or replace a text file inside /work. Folders are made as needed.",
+      parameters: { type: "OBJECT", properties: { path: { type: "STRING", description: "Path inside /work, for example app/main.py" }, content: { type: "STRING", description: "The whole file content" } }, required: ["path", "content"] } },
+    { name: "read_file", description: "Read a text file inside /work.",
+      parameters: { type: "OBJECT", properties: { path: { type: "STRING", description: "Path inside /work" } }, required: ["path"] } },
+    { name: "list_files", description: "List the files in a folder inside /work.",
+      parameters: { type: "OBJECT", properties: { path: { type: "STRING", description: "Folder inside /work. Leave empty for /work itself." } } } },
+    { name: "server_info", description: "See the server's disk use, limits and running programs.", parameters: { type: "OBJECT", properties: {} } },
+  ],
+}];
+const short = (t: string, n: number) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+// runs one tool call for this user; returns what the model sees, a label for the pupil, and a log line
+async function runTool(uid: string, name: string, args: Record<string, any>) {
+  const a = args ?? {};
+  let r: Record<string, any>, label: string, detail: string, response: Record<string, unknown>;
+  switch (name) {
+    case "run_command": {
+      const cmd = String(a.command ?? ""), secs = Math.min(Math.max(Number(a.timeout_seconds) || 30, 1), 60);
+      label = "Ran " + short(cmd.split("\n")[0], 70); detail = short(cmd, 500);
+      r = await vmCall("exec", uid, { command: cmd, timeout: secs }, (secs + 25) * 1000);
+      response = r.ok ? { exit_code: r.code, output: short(String(r.out ?? ""), 12000), timed_out: !!r.timedOut, output_cut: !!r.cut } : { error: r.error };
+      break;
+    }
+    case "write_file": {
+      const content = String(a.content ?? "");
+      label = "Saved " + short(String(a.path ?? ""), 60); detail = `${short(String(a.path ?? ""), 200)} (${content.length} chars)`;
+      r = await vmCall("write", uid, { path: a.path, content });
+      response = r.ok ? { saved: r.path, bytes: r.bytes } : { error: r.error };
+      break;
+    }
+    case "read_file": {
+      label = "Read " + short(String(a.path ?? ""), 60); detail = short(String(a.path ?? ""), 200);
+      r = await vmCall("read", uid, { path: a.path });
+      response = r.ok ? { path: r.path, content: short(String(r.content ?? ""), 20000), cut: !!r.cut } : { error: r.error };
+      break;
+    }
+    case "list_files": {
+      label = "Looked in " + (short(String(a.path ?? ""), 60) || "/work"); detail = short(String(a.path ?? ""), 200);
+      r = await vmCall("list", uid, { path: a.path ?? "" });
+      response = r.ok ? { path: r.path, listing: short(String(r.out ?? ""), 8000) } : { error: r.error };
+      break;
+    }
+    case "server_info": {
+      label = "Checked the server"; detail = "";
+      r = await vmCall("info", uid);
+      response = r.ok ? r : { error: r.error };
+      break;
+    }
+    default:
+      label = "Unknown tool"; detail = name; r = { ok: false }; response = { error: "There's no tool called " + name };
+  }
+  const ok = !!r.ok && !(name === "run_command" && r.code !== 0);
+  await sbAdmin.from("locker_ai_server_log").insert({ user_id: uid, tool: name, detail, ok: !!r.ok });
+  return { response, label, ok };
 }
 
 type Row = { id: number; role: "user" | "assistant"; content: string; image_path: string | null };
@@ -250,7 +338,23 @@ Deno.serve(async (req) => {
   const action = String(body.action ?? "send");
 
   if (action === "status") {
-    return json({ ready, on: ctx.on, paused: ctx.paused && !ctx.isAdmin, left: ctx.left, daily: ctx.isAdmin ? null : ctx.daily, admin: ctx.isAdmin });
+    return json({ ready, on: ctx.on, paused: ctx.paused && !ctx.isAdmin, left: ctx.left, daily: ctx.isAdmin ? null : ctx.daily, admin: ctx.isAdmin, server: ctx.server, vm: vmReady() });
+  }
+
+  // admins: look at, stop, wipe or remove someone's AI server
+  if (action === "server_admin") {
+    if (!ctx.isAdmin) return json({ error: "Only admins can do that." }, 403);
+    const target = String(body.user_id ?? ""), op = String(body.op ?? "");
+    if (!UUID.test(target) || !["info", "stop", "wipe", "remove", "log"].includes(op)) return json({ error: "Bad request." }, 400);
+    if (op === "log") {
+      const { data } = await sbAdmin.from("locker_ai_server_log").select("tool,detail,ok,at").eq("user_id", target).order("at", { ascending: false }).limit(100);
+      return json({ ok: true, log: data ?? [] });
+    }
+    if (!vmReady()) return json({ error: "The AI server VM isn't connected yet (LOCKER_VM_URL and LOCKER_VM_KEY)." }, 503);
+    const r = await vmCall(op === "remove" ? "wipe" : op, target);
+    if (!r.ok) return json({ error: r.error || "The AI server didn't do that." }, 502);
+    if (op === "remove") await sbAdmin.from("locker_ai_servers").delete().eq("user_id", target);
+    return json({ ok: true, ...r });
   }
 
   if (action === "delete") {
@@ -273,6 +377,12 @@ Deno.serve(async (req) => {
   if (!ctx.profile) return json({ error: "Profile not found." }, 404);
 
   const mode: Mode = MODES.includes(body.mode as Mode) ? body.mode as Mode : "chat";
+  const serverMode = mode === "server";
+  if (serverMode) {
+    if (ctx.server?.status !== "approved") return json({ error: "Your AI doesn’t have a server yet. Apply for one first.", code: "no_server" }, 403);
+    if (!vmReady()) return json({ error: "The AI server isn’t switched on yet. Check back soon.", code: "no_vm" }, 503);
+    if (!key) return json({ error: "Locker AI isn’t connected yet. Check back soon.", code: "not_ready" }, 503);
+  }
   // in Docs & sheets mode the pupil can pick what they want made
   const kind = mode === "make" && (body.kind === "doc" || body.kind === "sheet") ? body.kind : null;
   const kindHint = kind === "doc"
@@ -334,21 +444,24 @@ Deno.serve(async (req) => {
 
   // Gemini takes the instructions as a system instruction. Gemma models on this API may not accept one,
   // so for them the same instructions go at the start of the first user turn.
+  // the conversation sent to the model; in server mode, tool calls and their results are added as it works
+  const convo: any[] = messages;
   const paramsFor = (model: string, signal: AbortSignal) => {
     if (!isGemma(model)) {
       return {
         model,
-        contents: messages,
+        contents: convo,
         config: {
           systemInstruction: { parts: [{ text: BASE_PROMPT }, { text: about }] },
           safetySettings: SAFETY,
           maxOutputTokens: 16000,
           thinkingConfig: { includeThoughts: true },
           abortSignal: signal,
+          ...(serverMode ? { tools: TOOLS } : {}),
         },
       };
     }
-    const contents = messages.map((c, i) => i === 0
+    const contents = convo.map((c, i) => i === 0
       ? { role: c.role, parts: [{ text: `${BASE_PROMPT}\n\n${about}\n\n---\n\n` }, ...c.parts] }
       : c);
     return { model, contents, config: { safetySettings: SAFETY, maxOutputTokens: 8192, abortSignal: signal } };
@@ -369,66 +482,100 @@ Deno.serve(async (req) => {
       let stop: string | null = null;
       let tin = 0, tout = 0;
       let model = PRIMARY;
+      const toolsUsed: { l: string; ok: boolean }[] = [];
       try {
-        // open the stream, moving to Gemma if the primary model's quota is used up or it's down
         const ai = client(key!);
-        let stream: AsyncGenerator<any> | null = null;
-        let first: IteratorResult<any> | null = null;
-        let lastErr: any = null;
-        for (const m of modelsToTry()) {
-          model = m;
-          // give each model 15 seconds to start answering before trying the next one
-          const attempt = new AbortController();
-          const onStop = () => attempt.abort();
-          abort.signal.addEventListener("abort", onStop);
-          const timer = setTimeout(() => attempt.abort(), 15_000);
-          try {
-            stream = await ai.models.generateContentStream(paramsFor(m, attempt.signal) as any);
-            first = await stream.next();
-            clearTimeout(timer);
-            if (isGemma(m)) gemmaName = m;
+        // one round per model reply; in server mode the model can ask for tools, which run on the VM,
+        // and then it carries on with the results (up to MAX_ROUNDS times)
+        for (let round = 0; ; round++) {
+          let stream: AsyncGenerator<any> | null = null;
+          let first: IteratorResult<any> | null = null;
+          let lastErr: any = null;
+          // open the stream, moving to Gemma if the primary model's quota is used up or it's down
+          // (server mode needs Gemini's tools, so it stays on Gemini)
+          const tryList = serverMode ? [PRIMARY] : round === 0 ? modelsToTry() : [model];
+          for (const m of tryList) {
+            model = m;
+            // give each model 15 seconds to start answering before trying the next one
+            const attempt = new AbortController();
+            const onStop = () => attempt.abort();
+            abort.signal.addEventListener("abort", onStop);
+            const timer = setTimeout(() => attempt.abort(), serverMode ? 30_000 : 15_000);
+            try {
+              stream = await ai.models.generateContentStream(paramsFor(m, attempt.signal) as any);
+              first = await stream.next();
+              clearTimeout(timer);
+              if (isGemma(m)) gemmaName = m;
+              break;
+            } catch (e: any) {
+              clearTimeout(timer);
+              abort.signal.removeEventListener("abort", onStop);
+              if (cancelled) throw e;
+              stream = null;
+              lastErr = e;
+              const st = e instanceof ApiError ? e.status : (e?.name === "AbortError" ? 504 : 0);
+              console.error("locker-ai", m, st || "error", String(e?.message ?? e).slice(0, 300));
+              if (m === PRIMARY && st === 429) primaryCoolUntil = Date.now() + COOL_MS;
+              if (st && ![429, 500, 503, 504, 404].includes(st)) break;
+            }
+          }
+          if (!stream || !first) {
+            const st = lastErr instanceof ApiError ? lastErr.status : 503;
+            const detail = String(lastErr?.message ?? "");
+            throw Object.assign(new Error(detail), { status: st, keyBad: /API key|API_KEY|permission|PERMISSION_DENIED/i.test(detail) });
+          }
+          const calls: { name: string; args: Record<string, any>; id?: string }[] = [];
+          const modelParts: any[] = []; // what the model said this round, sent back unchanged (with its thought signatures)
+          let rin = 0, rout = 0;
+          stop = null;
+          const take = (ev: any) => {
+            if (ev.promptFeedback?.blockReason) stop = "refusal";
+            const cand = ev.candidates?.[0];
+            for (const p of cand?.content?.parts ?? []) {
+              if (p.functionCall) { calls.push(p.functionCall); modelParts.push(p); continue; }
+              if (typeof p.text !== "string" || !p.text) { if (p.thoughtSignature) modelParts.push(p); continue; }
+              if (p.thought) { thought += p.text; send({ t: "think", d: p.text }); if (p.thoughtSignature) modelParts.push(p); }
+              else { if (!thinkMs) thinkMs = Date.now() - startedAt; reply += p.text; send({ t: "text", d: p.text }); modelParts.push(p); }
+            }
+            const fr = cand?.finishReason;
+            if (fr === "MAX_TOKENS") stop = "max_tokens";
+            else if (BLOCKED.includes(fr)) stop = "refusal";
+            else if (fr && !stop) stop = "end_turn";
+            if (ev.usageMetadata) {
+              rin = ev.usageMetadata.promptTokenCount ?? rin;
+              rout = (ev.usageMetadata.candidatesTokenCount ?? 0) + (ev.usageMetadata.thoughtsTokenCount ?? 0) || rout;
+            }
+          };
+          if (!first.done) take(first.value);
+          if (!first.done) {
+            for await (const ev of { [Symbol.asyncIterator]: () => stream! }) {
+              if (cancelled) break;
+              take(ev);
+            }
+          }
+          tin += rin; tout += rout;
+          if (!serverMode || !calls.length || cancelled || stop === "refusal") break;
+          if (round + 1 >= MAX_ROUNDS || Date.now() - startedAt > ROUND_BUDGET_MS) {
+            const note = "\n\n_That's as much as I can do in one message. Say **carry on** and I'll keep going._";
+            reply += note; send({ t: "text", d: note });
             break;
-          } catch (e: any) {
-            clearTimeout(timer);
-            abort.signal.removeEventListener("abort", onStop);
-            if (cancelled) throw e;
-            stream = null;
-            lastErr = e;
-            const st = e instanceof ApiError ? e.status : (e?.name === "AbortError" ? 504 : 0);
-            console.error("locker-ai", m, st || "error", String(e?.message ?? e).slice(0, 300));
-            if (m === PRIMARY && st === 429) primaryCoolUntil = Date.now() + COOL_MS;
-            if (st && ![429, 500, 503, 504, 404].includes(st)) break;
           }
-        }
-        if (!stream || !first) {
-          const st = lastErr instanceof ApiError ? lastErr.status : 503;
-          const detail = String(lastErr?.message ?? "");
-          throw Object.assign(new Error(detail), { status: st, keyBad: /API key|API_KEY|permission|PERMISSION_DENIED/i.test(detail) });
-        }
-        const take = (ev: any) => {
-          if (ev.promptFeedback?.blockReason) stop = "refusal";
-          const cand = ev.candidates?.[0];
-          for (const p of cand?.content?.parts ?? []) {
-            if (typeof p.text !== "string" || !p.text) continue;
-            if (p.thought) { thought += p.text; send({ t: "think", d: p.text }); }
-            else { if (!thinkMs) thinkMs = Date.now() - startedAt; reply += p.text; send({ t: "text", d: p.text }); }
-          }
-          const fr = cand?.finishReason;
-          if (fr === "MAX_TOKENS") stop = "max_tokens";
-          else if (BLOCKED.includes(fr)) stop = "refusal";
-          else if (fr && !stop) stop = "end_turn";
-          if (ev.usageMetadata) {
-            tin = ev.usageMetadata.promptTokenCount ?? tin;
-            tout = (ev.usageMetadata.candidatesTokenCount ?? 0) + (ev.usageMetadata.thoughtsTokenCount ?? 0) || tout;
-          }
-        };
-        if (!first.done) take(first.value);
-        if (!first.done) {
-          for await (const ev of { [Symbol.asyncIterator]: () => stream! }) {
+          if (reply && !reply.endsWith("\n")) { reply += "\n\n"; send({ t: "text", d: "\n\n" }); }
+          const responses: any[] = [];
+          for (const c of calls) {
             if (cancelled) break;
-            take(ev);
+            send({ t: "tool", n: c.name });
+            const res = await runTool(user.id, c.name, c.args);
+            toolsUsed.push({ l: res.label, ok: res.ok });
+            send({ t: "tool_done", l: res.label, ok: res.ok });
+            responses.push({ functionResponse: { name: c.name, ...(c.id ? { id: c.id } : {}), response: res.response } });
           }
+          if (cancelled) break;
+          convo.push({ role: "model", parts: modelParts });
+          convo.push({ role: "user", parts: responses });
+          await sbAdmin.from("locker_ai_servers").update({ last_used_at: new Date().toISOString() }).eq("user_id", user.id);
         }
+        if (!reply.trim() && toolsUsed.length && !cancelled) { reply = "Done."; send({ t: "text", d: reply }); }
       } catch (e: any) {
         if (!cancelled && e?.name !== "AbortError") {
           let msg = "Locker AI couldn’t answer just now. Try again in a moment.";
@@ -448,6 +595,7 @@ Deno.serve(async (req) => {
         if (thought) { meta.thought = thought.slice(0, 4000); meta.think_ms = thinkMs; }
         if (cancelled) meta.stopped = true;
         if (stop === "max_tokens") meta.cut = true;
+        if (toolsUsed.length) meta.tools = toolsUsed.slice(0, 60);
         const { data: am } = await sbAdmin.from("locker_ai_messages").insert({ chat_id: chatId, user_id: user.id, role: "assistant", content: reply.slice(0, 60000), meta }).select("id").single();
         await bumpUsage(user.id, 1, tin, tout);
         await sbAdmin.from("locker_ai_chats").update({ updated_at: new Date().toISOString() }).eq("id", chatId);

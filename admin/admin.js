@@ -128,6 +128,10 @@ const VIEWS = {
     <div class="bar"><input class="inp" id="pQ" placeholder="Search by name, username or school" value="${esc(ui.peopleQ)}" autocomplete="off" spellcheck="false"></div>
     <div class="panel"><div class="people" id="pList"></div></div>`
   },
+  servers() {
+    return `<div class="head"><div><h1>AI servers</h1><p>People who applied for their Locker AI to get its own sandbox server. Up to 10 can be approved.</p></div><div class="chips" id="svCap"></div></div>
+    <div class="panel" id="svList"><p class="mut" style="padding:14px 4px">Loading…</p></div>`
+  },
   reports() {
     return `<div class="head"><div><h1>Reports</h1><p>What people have flagged.</p></div><div class="chips"><button class="chip${ui.showResolved ? '' : ' on'}" data-rs="0">Open</button><button class="chip${ui.showResolved ? ' on' : ''}" data-rs="1">All</button></div></div>
     <div class="panel" id="repList"></div>`
@@ -234,6 +238,55 @@ function fillPeople() {
     <div class="meta">${S.admins.has(p.id) ? '<span class="tag dm">Admin</span>' : ''}${S.bans.has(p.id) ? '<span class="tag ban">Banned</span>' : ''}${on ? '<span class="tag ok"><span class="dot"></span>Online</span>' : a ? `<span class="tag">${esc(ago(Date.parse(a.last_active)))}</span>` : ''}<span class="tag">${st.n} msgs${st.d ? ` · ${st.d} deleted` : ''}</span></div></div>` }).join('') || '<div class="empty">Nobody matches.</div>';
   loadAvatars(rows.slice(0, 80).map(p => p.id));
 }
+/* ---------- AI servers ---------- */
+async function aiFn(body) {
+  const { data: { session } } = await sb.auth.getSession();
+  try { const r = await fetch(`${URL_}/functions/v1/locker-ai`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: KEY, authorization: 'Bearer ' + (session ? session.access_token : KEY) }, body: JSON.stringify(body) }); return await r.json() }
+  catch (e) { return { error: 'Can’t reach Locker AI. Check your connection.' } }
+}
+async function loadServers() {
+  const { data, error } = await sb.from('locker_ai_servers').select('*').order('applied_at', { ascending: false });
+  if (error) { toast('Couldn’t load AI servers.'); S.servers = S.servers || []; } else S.servers = data || [];
+  const vm = await aiFn({ action: 'status' }); S.vmOn = !!vm.vm;
+  if (view === 'servers') fillServers();
+}
+function fillServers() {
+  const el = $('#svList'); if (!el) return; if (!S.servers) { loadServers(); return }
+  const order = { pending: 0, approved: 1, suspended: 2, rejected: 3 };
+  const rows = [...S.servers].sort((a, b) => (order[a.status] - order[b.status]) || b.applied_at.localeCompare(a.applied_at));
+  const used = rows.filter(r => r.status === 'approved').length;
+  const cap = $('#svCap'); if (cap) cap.innerHTML = `<span class="tag${used >= 10 ? ' ban' : ' ok'}">${used} of 10 approved</span><span class="tag${S.vmOn ? ' ok' : ' ban'}">${S.vmOn ? 'Server computer connected' : 'Server computer not connected'}</span>`;
+  const tag = st => `<span class="tag${st === 'approved' ? ' ok' : st === 'pending' ? ' del' : st === 'suspended' ? ' ban' : ''}">${({ pending: 'Waiting', approved: 'Approved', suspended: 'Paused', rejected: 'Rejected' })[st] || esc(st)}</span>`;
+  el.innerHTML = rows.length ? rows.map(r => `<div class="rcard${r.status === 'rejected' ? ' done' : ''}" data-sv="${r.user_id}"><div class="top" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${avatar(r.user_id)}<b>${esc(pname(r.user_id))}</b><span class="mut">${esc(uname(r.user_id))}</span>${tag(r.status)}${S.bans.has(r.user_id) ? '<span class="tag ban">Banned</span>' : ''}<span class="mut" style="margin-left:auto;font-size:12px">Applied ${esc(when(r.applied_at))}${r.last_used_at ? ' · used ' + esc(when(r.last_used_at)) : ''}</span></div>
+    <div class="q">${esc(r.reason || '')}</div>${r.admin_note ? `<p class="mut" style="font-size:13px;margin:0 0 8px">Note to them: ${esc(r.admin_note)}</p>` : ''}
+    <div class="acts">${r.status !== 'approved' ? `<button class="btn sm" data-sa="approve"${used >= 10 ? ' disabled title="All 10 places are taken"' : ''}>Approve</button>` : ''}${r.status === 'pending' ? '<button class="btn ghost sm danger" data-sa="reject">Reject</button>' : ''}${r.status === 'approved' ? '<button class="btn ghost sm danger" data-sa="suspend">Pause</button>' : ''}
+      <button class="btn ghost sm" data-sa="log">Activity</button>${r.status === 'approved' || r.status === 'suspended' ? '<button class="btn ghost sm" data-sa="info">Server info</button><button class="btn ghost sm" data-sa="stop">Stop</button><button class="btn ghost sm danger" data-sa="wipe">Wipe files</button>' : ''}<button class="btn ghost sm danger" data-sa="remove">Remove</button><button class="btn ghost sm" data-sa="person">Profile</button></div>
+    <div class="svout" hidden></div></div>`).join('') : '<p class="mut" style="padding:14px 4px">No applications yet. People apply from Locker AI → More → My server.</p>';
+  loadAvatars(rows.map(r => r.user_id));
+}
+async function serverAction(a, id, card) {
+  const n = pname(id), out = $('.svout', card);
+  const show = h => { out.hidden = false; out.innerHTML = h };
+  if (a === 'person') return openPerson(id);
+  if (a === 'approve' || a === 'reject' || a === 'suspend') {
+    let note = null;
+    if (a !== 'approve') { note = await reasonBox(a === 'reject' ? `Reject ${n}’s application?` : `Pause ${n}’s server?`, 'They’ll see this note. Their files are kept.', a === 'reject' ? 'Reject' : 'Pause', ''); if (note == null) return }
+    else if (!await ask(`Approve ${n}?`, 'Their Locker AI gets its own sandbox server. You can pause or remove it any time.', 'Approve', false)) return;
+    const { error } = await sb.rpc('locker_admin_ai_server', { p_user: id, p_status: a === 'approve' ? 'approved' : a === 'reject' ? 'rejected' : 'suspended', p_note: note });
+    if (error) return toast(error.message || 'That didn’t work.');
+    toast(a === 'approve' ? 'Approved' : a === 'reject' ? 'Rejected' : 'Paused'); return loadServers();
+  }
+  if (a === 'log') {
+    const r = await aiFn({ action: 'server_admin', op: 'log', user_id: id }); if (r.error) return toast(r.error);
+    return show((r.log = r.log || []).length ? `<b>Last ${r.log.length} things their AI did</b><ol>${r.log.map(l => `<li class="${l.ok ? '' : 'bad'}"><span class="mut">${esc(when(l.at))}</span> <b>${esc(l.tool)}</b> ${esc(l.detail || '')}</li>`).join('')}</ol>` : '<span class="mut">Nothing yet.</span>');
+  }
+  if (a === 'wipe' && !await ask(`Wipe ${n}’s server?`, 'Every file on their server is deleted for good. They keep their place.', 'Wipe files')) return;
+  if (a === 'remove' && !await ask(`Remove ${n}’s server?`, 'Their application and every file on their server are deleted. They can apply again.', 'Remove')) return;
+  if (a === 'remove' && !S.vmOn) { const { error } = await sb.from('locker_ai_servers').delete().eq('user_id', id); if (error) return toast('That didn’t work.'); toast('Removed'); return loadServers() }
+  const r = await aiFn({ action: 'server_admin', op: a, user_id: id }); if (r.error) return toast(r.error);
+  if (a === 'info') return show(`<b>Server info</b><pre>${esc(JSON.stringify({ state: r.state, disk_used_mb: r.diskUsedMB, disk_limit_mb: r.diskLimitMB, cpus: r.cpus, memory: r.memory, internet: r.internet, processes: r.processes }, null, 2))}</pre>`);
+  toast(a === 'stop' ? 'Stopped' : a === 'wipe' ? 'Files wiped' : 'Removed'); if (a === 'remove') loadServers();
+}
 function fillReports() {
   const el = $('#repList'); if (!el) return;
   const rows = [...S.reports.values()].filter(r => ui.showResolved || r.status === 'open').sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -288,13 +341,14 @@ function openPerson(id) {
 }
 function closePerson() { ui.person = null; $$('.scrim,.drawer').forEach(e => e.remove()) }
 
-function fillCurrent() { if (view === 'alerts' && ui.alertTab === 'lang') fillLang(); ({ feed: fillFeed, chats: fillRooms, people: fillPeople, reports: fillReports })[view]?.(); if (ui.person) fillPerson(); badge() }
+function fillCurrent() { if (view === 'alerts' && ui.alertTab === 'lang') fillLang(); ({ feed: fillFeed, chats: fillRooms, people: fillPeople, reports: fillReports, servers: fillServers })[view]?.(); if (ui.person) fillPerson(); badge() }
 function badge() { const n = [...S.reports.values()].filter(r => r.status === 'open').length, e = $('#nRep'); e.hidden = !n; e.textContent = n }
 
 function go(v) {
   view = v; $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   const main = $('#main'); main.innerHTML = VIEWS[v](); window.scrollTo(0, 0);
   if (v === 'overview') loadAvatars([...new Set(sortedLog().slice(0, 10).map(m => m.sender).concat([...S.activity.keys()].slice(0, 8)))]);
+  if (v === 'servers') S.servers = null;
   if (v === 'alerts') fillAlertTab(); else fillCurrent();
   if (window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) gsap.from(main.children, { y: 14, opacity: 0, duration: .5, stagger: .05, ease: 'power3.out', clearProps: 'all' });
   history.replaceState(null, '', '#' + v);
@@ -499,6 +553,7 @@ document.addEventListener('click', async e => {
     else if (a === 'ctx') { const m = S.log.get(r.message_id); ui.room = m.room; go('chats'); setTimeout(() => { const el = $(`#thread [data-m="${m.id}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('new') } }, 60) }
     else { const st = a === 'resolve' ? 'resolved' : 'open'; const { error } = await sb.from('locker_reports').update({ status: st }).eq('id', r.id); if (error) toast('That didn’t work.'); else r.status = st }
     ra.disabled = false; fillCurrent(); return }
+  const sa = t.closest('[data-sa]'); if (sa) { const c = sa.closest('[data-sv]'); sa.disabled = true; await serverAction(sa.dataset.sa, c.dataset.sv, c); sa.disabled = false; return }
   const aa = t.closest('[data-aa]'); if (aa) { const id = aa.closest('[data-uid]').dataset.uid; if (aa.dataset.aa === 'person') return openPerson(id); aa.disabled = true; if (aa.dataset.aa === 'ban') await ban(id, 'Ban dodging'); else await unban(id); return fillAlerts() }
   const pp = t.closest('[data-person]'); if (pp) return openPerson(pp.dataset.person);
   const mm = t.closest('.m.click'); if (mm && !t.closest('button')) { ui.room = mm.dataset.room; closePerson(); go('chats'); setTimeout(() => { const el = $(`#thread [data-m="${mm.dataset.m}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('new') } }, 60) }

@@ -221,3 +221,6 @@ form.sc .sstats{margin:4px 0 14px}
 .mopt:hover{background:var(--soft)}.mopt span{display:grid;min-width:0}.mopt small{color:var(--mut);font-size:12.5px}
 .mlist{margin:14px 0 10px;padding-left:18px;font-size:13.5px;color:var(--mut);display:grid;gap:5px}.mlist b{color:var(--ink)}
 .mconf{display:grid;gap:6px;font-size:13.5px;color:var(--mut)}
+.svout{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:13px;max-height:340px;overflow:auto}
+.svout ol{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}.svout li{word-break:break-word;font-family:ui-monospace,Menlo,monospace;font-size:12px}.svout li.bad{color:var(--red)}
+.svout pre{margin:8px 0 0;white-space:pre-wrap;font-size:12px}
