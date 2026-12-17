@@ -19,6 +19,10 @@ const json = (body: unknown, status = 200) =>
 
 const PRIMARY = "gemini-3.5-flash-lite";
 const FALLBACK = ["gemma-4-31b-it", "gemma-4-31b"];
+// other Gemini models to try when the main one is busy (they can use tools, unlike Gemma);
+// names an account can't use answer 404 and are skipped
+const GEMINI_BACKUP = ["gemini-3.5-flash", "gemini-3-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isGemma = (m: string) => m.startsWith("gemma");
 // after the primary model says its quota is used up, go straight to Gemma for a while
 // instead of asking it again on every message
@@ -33,7 +37,7 @@ function client(key: string) {
 }
 function modelsToTry() {
   const gemma = gemmaName ? [gemmaName, ...FALLBACK.filter((m) => m !== gemmaName)] : FALLBACK;
-  return Date.now() < primaryCoolUntil ? gemma : [PRIMARY, ...gemma];
+  return Date.now() < primaryCoolUntil ? [...GEMINI_BACKUP, ...gemma] : [PRIMARY, PRIMARY, ...GEMINI_BACKUP, ...gemma];
 }
 const MODES = ["chat", "homework", "quiz", "cards", "writing", "make", "explain", "server"] as const;
 type Mode = typeof MODES[number];
@@ -283,6 +287,8 @@ async function runTool(uid: string, name: string, args: Record<string, any>, net
       label = "Ran " + short(cmd.split("\n")[0], 70); detail = short(cmd, 500);
       r = await vmCall("exec", uid, { command: cmd, timeout: secs, net }, (secs + 25) * 1000);
       response = r.ok ? { exit_code: r.code, output: short(String(r.out ?? ""), 12000), timed_out: !!r.timedOut, output_cut: !!r.cut } : { error: r.error };
+      // keep the end of a failed command's output so admins can see what went wrong
+      if (r.ok && r.code !== 0) detail = short(cmd, 300) + `\n→ exit ${r.code}${r.timedOut ? " (timed out)" : ""}: ` + String(r.out ?? "").slice(-400);
       break;
     }
     case "write_file": {
@@ -320,7 +326,7 @@ async function runTool(uid: string, name: string, args: Record<string, any>, net
       label = "Unknown tool"; detail = name; r = { ok: false }; response = { error: "There's no tool called " + name };
   }
   const ok = !!r.ok && !(name === "run_command" && r.code !== 0) && !(name === "restart_app" && !r.website_running);
-  await sbAdmin.from("locker_ai_server_log").insert({ user_id: uid, tool: name, detail, ok: !!r.ok });
+  await sbAdmin.from("locker_ai_server_log").insert({ user_id: uid, tool: name, detail, ok });
   return { response, label, ok };
 }
 
@@ -550,8 +556,13 @@ Deno.serve(async (req) => {
           let lastErr: any = null;
           // open the stream, moving to Gemma if the primary model's quota is used up or it's down
           // (server mode needs Gemini's tools, so it stays on Gemini)
-          const tryList = serverMode ? [PRIMARY] : round === 0 ? modelsToTry() : [model];
-          for (const m of tryList) {
+          // server mode needs tools, so it only uses Gemini models; the main one is tried twice
+          const tryList = serverMode
+            ? (round === 0 ? [PRIMARY, PRIMARY, ...GEMINI_BACKUP] : [model, model, PRIMARY, ...GEMINI_BACKUP])
+            : round === 0 ? modelsToTry() : [model, model];
+          for (let ti = 0; ti < tryList.length; ti++) {
+            const m = tryList[ti];
+            if (ti > 0 && tryList[ti - 1] === m) await wait(1500); // a short pause before asking the same model again
             model = m;
             // give each model 15 seconds to start answering before trying the next one
             const attempt = new AbortController();
