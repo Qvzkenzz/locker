@@ -17,8 +17,8 @@ const when = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: '
 const COLORS = ['#3155f6', '#0f9d76', '#d9480f', '#7b3fe4', '#c2255c', '#1c7ed6', '#2b8a3e', '#e8590c', '#5f3dc4', '#0b7285'];
 const colorFor = id => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length] };
 
-let me = null, view = 'overview';
-const S = { site: null, schools: null, ai: null, warnings: new Map(), profiles: new Map(), log: new Map(), reports: new Map(), bans: new Map(), activity: new Map(), admins: new Set(), groups: {} };
+let me = null, view = 'overview', isOwner = false;
+const S = { site: null, schools: null, ai: null, warnings: new Map(), profiles: new Map(), log: new Map(), reports: new Map(), bans: new Map(), activity: new Map(), admins: new Set(), owners: new Set(), groups: {} };
 const ui = { alertTab: 'lang', feedFilter: 'all', feedQ: '', feedLimit: 150, room: null, roomQ: '', peopleQ: '', showResolved: false, person: null, fresh: new Set() };
 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600) }
@@ -85,6 +85,7 @@ function msgHtml(m, o = {}) {
 function sortedLog() { return [...S.log.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id) }
 
 /* ---------- views ---------- */
+const OWNER_VIEWS = ['servers', 'site']; // only the owner sees these
 const VIEWS = {
   overview() {
     const log = sortedLog(), day = Date.now() - 864e5, now = Date.now();
@@ -337,13 +338,13 @@ function fillPerson() {
   const msgs = [...S.log.values()].filter(m => m.sender === id).sort((x, y) => y.created_at.localeCompare(x.created_at)).slice(0, 200);
   const reps = [...S.reports.values()].filter(r => r.reported === id);
   d.innerHTML = `<button class="ib x" data-close aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="prof">${avatar(id, true)}<div><h2>${esc(p.name)}</h2><span class="mut">@${esc(p.username)}</span> ${adm ? '<span class="tag dm">Admin</span>' : ''}${S.bans.has(id) ? '<span class="tag ban">Banned</span>' : ''}</div></div>
+    <div class="prof">${avatar(id, true)}<div><h2>${esc(p.name)}</h2><span class="mut">@${esc(p.username)}</span> ${adm ? `<span class="tag dm">${S.owners.has(id) ? 'Owner' : 'Admin'}</span>` : ''}${S.bans.has(id) ? '<span class="tag ban">Banned</span>' : ''}</div></div>
     <dl class="kv"><dt>School</dt><dd>${esc(p.school)} · ${esc(p.year)}</dd><dt>Joined</dt><dd>${esc(when(p.created_at))}</dd>
       <dt>Last active</dt><dd>${a ? esc(when(a.last_active)) : 'Not seen yet'}</dd><dt>Device</dt><dd>${esc((a && a.device) || '—')}</dd>
       <dt>Terms</dt><dd>${p.terms_accepted_at ? (Date.parse(p.terms_accepted_at) >= Date.parse('2026-12-04T00:00:00Z') ? `Agreed to new terms ${esc(when(p.terms_accepted_at))}` : 'Hasn’t agreed to the new terms yet (private messages hidden)') : 'Not agreed'}</dd>
       <dt>Warnings</dt><dd>${[...S.warnings.values()].filter(x => x.user_id === id).length}</dd><dt>Messages</dt><dd>${st.n} visible to you · ${st.d} deleted</dd><dt>Reports</dt><dd>${reps.length} against them</dd>
       ${S.bans.has(id) ? `<dt>Ban reason</dt><dd>${esc(S.bans.get(id).reason || '—')}</dd>` : ''}</dl>
-    ${self || adm ? '<p class="note">You can’t take action on admin accounts here.</p>' : `<div class="acts" style="margin-bottom:18px">${S.bans.has(id) ? '<button class="btn sm" data-pa="unban">Unban</button>' : '<button class="btn sm danger" data-pa="ban">Ban</button>'}<button class="btn sm" data-pa="warn">Warn</button><button class="btn ghost sm" data-pa="pw">Reset password</button><button class="btn ghost sm" data-pa="avatar">Remove photo</button><button class="btn ghost sm danger" data-pa="msgs">Delete all messages</button><button class="btn ghost sm" data-pa="merge">Merge accounts</button><button class="btn ghost sm danger" data-pa="delete">Delete account</button></div>`}${self || adm ? '<div class="acts" style="margin:-8px 0 18px"><button class="btn ghost sm" data-pa="merge">Merge a duplicate into this account</button></div>' : ''}
+    ${self || adm ? (isOwner && adm && !self && !S.owners.has(id) ? '<div class="acts" style="margin-bottom:18px"><button class="btn ghost sm danger" data-pa="unadmin">Remove admin</button></div>' : '<p class="note">You can’t take action on admin accounts here.</p>') : `<div class="acts" style="margin-bottom:18px">${isOwner && !S.bans.has(id) ? '<button class="btn sm" data-pa="mkadmin">Make admin</button>' : ''}${S.bans.has(id) ? '<button class="btn sm" data-pa="unban">Unban</button>' : '<button class="btn sm danger" data-pa="ban">Ban</button>'}<button class="btn sm" data-pa="warn">Warn</button><button class="btn ghost sm" data-pa="pw">Reset password</button><button class="btn ghost sm" data-pa="avatar">Remove photo</button><button class="btn ghost sm danger" data-pa="msgs">Delete all messages</button><button class="btn ghost sm" data-pa="merge">Merge accounts</button><button class="btn ghost sm danger" data-pa="delete">Delete account</button></div>`}${self || adm ? '<div class="acts" style="margin:-8px 0 18px"><button class="btn ghost sm" data-pa="merge">Merge a duplicate into this account</button></div>' : ''}
     ${(() => { const ws = [...S.warnings.values()].filter(x => x.user_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at)); return ws.length ? `<div class="panel" style="margin-bottom:16px"><h2>Warnings · ${ws.length}</h2>${ws.map(x => `<div class="rcard"><div class="why">${esc(x.reason)}</div><small class="mut">${esc(when(x.created_at))} · ${x.acknowledged_at ? `<span class="tag ok">Agreed ${esc(ago(Date.parse(x.acknowledged_at)))}</span>` : '<span class="tag del">Waiting for them to agree</span>'}</small></div>`).join('')}</div>` : '' })()}
     <div class="panel"><h2>Their messages</h2><div class="msgs">${msgs.map(m => msgHtml(m, { click: true })).join('') || '<div class="empty">No messages you can see.</div>'}</div></div>`;
   loadAvatars([id]);
@@ -360,6 +361,7 @@ function fillCurrent() { if (view === 'alerts' && ui.alertTab === 'lang') fillLa
 function badge() { const n = [...S.reports.values()].filter(r => r.status === 'open').length, e = $('#nRep'); e.hidden = !n; e.textContent = n }
 
 function go(v) {
+  if (!isOwner && OWNER_VIEWS.includes(v)) v = 'overview';
   view = v; $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   const main = $('#main'); main.innerHTML = VIEWS[v](); window.scrollTo(0, 0);
   if (v === 'overview') loadAvatars([...new Set(sortedLog().slice(0, 10).map(m => m.sender).concat([...S.activity.keys()].slice(0, 8)))]);
@@ -536,6 +538,13 @@ async function personAction(a, id) {
   const n = pname(id);
   if (a === 'ban') return ban(id); if (a === 'unban') return unban(id);
   if (a === 'warn') return warn(id);
+  if (a === 'mkadmin' || a === 'unadmin') {
+    const on = a === 'mkadmin';
+    if (!await ask(on ? `Make ${n} an admin?` : `Remove ${n} as an admin?`, on ? 'They’ll be able to read reports and resolve them, delete messages, warn people, remove photos and send announcements. They can’t ban people, delete or merge accounts, reset passwords, clear whole chats, run AI servers or change Locker’s settings.' : 'They’ll lose access to Locker Control and the Admin tab in Locker.', on ? 'Make admin' : 'Remove')) return;
+    const { error } = await sb.rpc('locker_owner_set_admin', { p_user: id, p_on: on }); if (error) return toast(error.message || 'That didn’t work. Try again.');
+    if (on) S.admins.add(id); else S.admins.delete(id);
+    toast(on ? `${n} is an admin now` : `${n} is no longer an admin`); closePerson(); openPerson(id); redraw(); return;
+  }
   if (a === 'merge') return mergeDialog(id);
   if (a === 'pw') { if (!await ask(`Reset ${n}’s password?`, 'Their old password stops working. You’ll get a temporary one to give them in person.', 'Reset')) return;
     const r = await account({ action: 'admin_reset_password', userId: id }); if (r.error) return toast(r.error);
@@ -581,13 +590,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { const lb =
 
 /* ---------- data + realtime ---------- */
 async function loadAll() {
-  const [p, l, r, b, a, ad, rooms, w, st] = await Promise.all([
+  const [p, l, r, b, a, ad, md, rooms, w, st] = await Promise.all([
     sb.from('locker_profiles').select('id,username,name,school,year,avatar_path,created_at,terms_accepted_at').limit(5000),
     sb.from('locker_message_log').select('*').order('created_at', { ascending: false }).limit(5000),
     sb.from('locker_reports').select('*').order('created_at', { ascending: false }).limit(1000),
     sb.from('locker_bans').select('*'),
     sb.from('locker_activity').select('*'),
     sb.from('locker_admins').select('user_id'),
+    sb.from('locker_mods').select('user_id'),
     account({ action: 'admin_list_rooms' }),
     sb.from('locker_warnings').select('*').order('created_at', { ascending: false }).limit(2000),
     sb.from('locker_settings').select('*').eq('id', 1).maybeSingle()]);
@@ -596,7 +606,9 @@ async function loadAll() {
   (r.data || []).forEach(x => S.reports.set(x.id, x));
   (b.data || []).forEach(x => S.bans.set(x.user_id, x));
   (a.data || []).forEach(x => S.activity.set(x.user_id, x));
-  (ad.data || []).forEach(x => S.admins.add(x.user_id));
+  (ad.data || []).forEach(x => { S.admins.add(x.user_id); S.owners.add(x.user_id) });
+  (md.data || []).forEach(x => S.admins.add(x.user_id));
+  isOwner = S.owners.has(me); document.body.classList.toggle('notowner', !isOwner);
   (w.data || []).forEach(x => S.warnings.set(x.id, x));
   (rooms.rooms || []).forEach(x => { if (x.type === 'groupchat') S.groups[x.groupId] = { label: x.label, members: x.members } });
   S.site = st.data || null; loadSchoolStats(); loadAiStats();
@@ -627,7 +639,8 @@ document.addEventListener('visibilitychange', async () => { if (document.visibil
 /* ---------- sign in ---------- */
 async function start(session) {
   const uid = session.user.id;
-  const { data: adm, error } = await sb.from('locker_admins').select('user_id').eq('user_id', uid).maybeSingle();
+  const [{ data: own, error }, { data: mod }] = await Promise.all([sb.from('locker_admins').select('user_id').eq('user_id', uid).maybeSingle(), sb.from('locker_mods').select('user_id').eq('user_id', uid).maybeSingle()]);
+  const adm = own || mod;
   if (error || !adm) { await sb.auth.signOut(); showLogin(error ? 'Can’t reach Locker. Try again.' : 'This account isn’t an admin.'); return }
   me = uid;
   { const { data: st } = await sb.from('locker_settings').select('*').eq('id', 1).maybeSingle(); S.site = st || null }

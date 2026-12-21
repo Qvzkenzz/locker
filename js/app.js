@@ -77,7 +77,7 @@ function combo(inp){const l=inp.nextElementSibling;let res=[],hi=-1;
 const CFG=window.LOCKER_CONFIG||{};
 const sb=window.supabase&&CFG.url?window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'locker-auth'},realtime:{params:{eventsPerSecond:20}}}):null;
 const emailFor=u=>`${u}@users.locker.invalid`;
-let user=null,data=null,me=null,isAdmin=false,isBanned=false;
+let user=null,data=null,me=null,isAdmin=false,isOwner=false,isBanned=false;
 const saveData=()=>{store.set('locker:data:'+me,data);if(gsReady)clearTimeout(saveData.t),saveData.t=setTimeout(gsPush,1500)};
 const blank=()=>({best:{}});
 /* ---------- game saves follow your account ----------
@@ -246,8 +246,8 @@ async function loadMe(animate){
   const {data:p,error}=await sb.from('locker_profiles').select('*').eq('id',session.user.id).maybeSingle();
   if(!error&&!p&&await mergedCheck(session))return false;
   if(error||!p){if(!error){await sb.auth.signOut()}fail(error?'Can’t reach Locker. Check your connection.':'That account no longer exists.');document.body.classList.remove('boot');return false}
-  const [adm,ban]=await Promise.all([sb.from('locker_admins').select('user_id').eq('user_id',p.id).maybeSingle(),sb.from('locker_bans').select('reason,created_at').eq('user_id',p.id).maybeSingle()]);
-  isAdmin=!!(adm&&adm.data);isBanned=!!(ban&&ban.data);
+  const [adm,mod,ban]=await Promise.all([sb.from('locker_admins').select('user_id').eq('user_id',p.id).maybeSingle(),sb.from('locker_mods').select('user_id').eq('user_id',p.id).maybeSingle(),sb.from('locker_bans').select('reason,created_at').eq('user_id',p.id).maybeSingle()]);
+  isOwner=!!(adm&&adm.data);isAdmin=isOwner||!!(mod&&mod.data);isBanned=!!(ban&&ban.data);
   if(isBanned){await sb.auth.signOut();document.body.classList.remove('boot');banGate(ban.data);return false}
   me=p.id;user={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,created:Date.parse(p.created_at),avatar_path:p.avatar_path||null};
   profiles[me]={id:p.id,username:p.username,name:p.name,school:p.school,year:p.year,avatar_path:p.avatar_path||null};
@@ -882,7 +882,7 @@ function drawChat(){homeLive();
   if(g){const n=yearOnline().length+(online.has(me)?1:0);av=`<div class="avw"><div class="av g">${esc(user.year)}</div></div>`;title=esc(user.year)+' general';sub=`${esc(user.school)} · <button class="lnk" id="cOnline">${n} online</button>`}
   else if(grp){const mem=gmembers[grp]||[],n=mem.filter(m=>m.user_id!==me&&online.has(m.user_id)).length;av=grpAv(grp);title=esc(groups[grp].name);sub=`<button class="lnk" id="cGInfo">${mem.length} ${mem.length===1?'member':'members'}${n?' · '+n+' online':''}</button>`}
   else{av=avatar(o);title=esc(pname(o))+staffTag(o);sub=online.has(o)?'Online':'@'+esc(pr(o).username||'')+(pr(o).school?' · '+esc(pr(o).school):'')}
-  $('#cHead').innerHTML=`<button class="ib back" id="cBack" aria-label="Back">${ico('left')}</button>${av}<div><b>${title}${isMuted(curRoom.k)?' '+ico('belloff','i hm'):''}</b><small>${sub}</small></div>${isAdmin?`<button class="ib" id="cClear" aria-label="Admin: clear this chat">${ico('shield')}</button>`:''}<button class="ib" id="cWho" aria-label="${g?'Chat options':grp?'Group info':'Friend options'}">${ico('dots')}</button>`;
+  $('#cHead').innerHTML=`<button class="ib back" id="cBack" aria-label="Back">${ico('left')}</button>${av}<div><b>${title}${isMuted(curRoom.k)?' '+ico('belloff','i hm'):''}</b><small>${sub}</small></div>${isOwner?`<button class="ib" id="cClear" aria-label="Admin: clear this chat">${ico('shield')}</button>`:''}<button class="ib" id="cWho" aria-label="${g?'Chat options':grp?'Group info':'Friend options'}">${ico('dots')}</button>`;
   $('#cBack').onclick=e=>{e.stopPropagation();const c=$('#chat');if(innerWidth>860&&c.classList.contains('focus'))c.classList.remove('focus');else c.classList.remove('open')};
   if($('#cWho'))$('#cWho').onclick=()=>g?yearSheet():grp?groupSheet(grp):personSheet(o);
   if($('#cOnline'))$('#cOnline').onclick=onlineSheet;
@@ -981,7 +981,7 @@ function personSheet(id,m){const p=pr(id),r=relation(id);const d=document.create
   d.innerHTML=`<div><div class="ps">${avatar(id)}<div><b>${esc(p.name||'Someone')}</b><small>@${esc(p.username||'')} · ${esc(p.year||'')} · ${esc(p.school||'')}</small></div></div>
   <div class="acts">${r==='friend'?`<button data-a="msg">${ico('chat')}Message</button><button data-a="mute">${ico(isMuted(dKey(id))?'bell':'belloff')}${isMuted(dKey(id))?'Unmute or change':'Mute chat'}</button><button data-a="unfriend">${ico('x')}Remove friend</button>`:r==='sent'?`<button disabled>${ico('check')}Request sent</button>`:`<button data-a="add">${ico('useradd')}${r==='got'?'Accept friend request':'Add friend'}</button>`}
   ${m?`<button data-a="rmsg">${ico('flag')}Report this message</button>`:`<button data-a="rep">${ico('flag')}Report</button>`}<button data-a="block" class="danger">${ico('block')}Block</button></div>
-  ${isAdmin?`<div class="acts adm"><small>${ico('shield')}Admin</small>${m?`<button data-a="adel" class="danger">${ico('trash')}Delete this message</button>`:''}<button data-a="aclear" class="danger">${ico('trash')}Delete all their messages</button>${p.avatar_path?`<button data-a="aavatar">${ico('x')}Remove their profile picture</button>`:''}</div>`:''}
+  ${isAdmin?`<div class="acts adm"><small>${ico('shield')}Admin</small>${m?`<button data-a="adel" class="danger">${ico('trash')}Delete this message</button>`:''}${isOwner?`<button data-a="aclear" class="danger">${ico('trash')}Delete all their messages</button>`:''}${p.avatar_path&&isOwner?`<button data-a="aavatar">${ico('x')}Remove their profile picture</button>`:''}</div>`:''}
   <div class="ctr"><button class="btn ghost sm" data-x>Close</button></div></div>`;
   d.onclick=e=>{if(e.target===d||e.target.closest('[data-x]'))return d.remove();const a=e.target.closest('[data-a]');if(!a)return;d.remove();
     ({mute:()=>muteSheet(dKey(id),pname(id)),msg:()=>openRoom({k:dKey(id),o:id}),unfriend:()=>removeFriend(id),add:()=>sendReq(id),rmsg:()=>reportUser(id,m),rep:()=>reportUser(id),block:()=>blockUser(id),
@@ -1730,13 +1730,15 @@ function reaction(el){
 /* ---------- admin (kenzturner) ----------
    Everything here is also enforced by the database: only accounts in locker_admins can read reports,
    ban people, delete other people's messages or open reported photos and voice notes. */
-let adminTab='reports',adminShowResolved=false,adminBans=new Map(),adminUserQ='',adminUserT;
-async function adminLoadBans(){const {data}=await sb.from('locker_bans').select('*');adminBans=new Map((data||[]).map(b=>[b.user_id,b]))}
+let adminTab='reports',adminShowResolved=false,adminBans=new Map(),adminList=new Map(),adminUserQ='',adminUserT;
+async function adminLoadBans(){const [{data},a,m]=await Promise.all([sb.from('locker_bans').select('*'),sb.from('locker_admins').select('user_id'),sb.from('locker_mods').select('user_id')]);adminBans=new Map((data||[]).map(b=>[b.user_id,b]));adminList=new Map([...((m&&m.data)||[]).map(x=>[x.user_id,{owner:false}]),...((a&&a.data)||[]).map(x=>[x.user_id,{owner:true}])])}
+const roleBadge=id=>{const a=adminList.get(id);return a?`<span class="badge solid">${a.owner?'Owner':'Admin'}</span>`:''};
 async function renderAdmin(box){
   box.innerHTML=`<div class="astats" id="aStats">${['People','Joined this week','Open reports','Banned'].map(l=>`<div class="stat"><small>${l}</small><b>–</b></div>`).join('')}</div>
-  <div class="atabs" role="tablist"><button data-at="reports" class="${adminTab==='reports'?'on':''}">Reports</button><button data-at="alerts" class="${adminTab==='alerts'?'on':''}">Alerts</button><button data-at="chats" class="${adminTab==='chats'?'on':''}">Chats</button><button data-at="people" class="${adminTab==='people'?'on':''}">People</button><button data-at="announce" class="${adminTab==='announce'?'on':''}">Announce</button></div>
+  <div class="atabs" role="tablist"><button data-at="reports" class="${adminTab==='reports'?'on':''}">Reports</button><button data-at="alerts" class="${adminTab==='alerts'?'on':''}">Alerts</button>${isOwner?`<button data-at="chats" class="${adminTab==='chats'?'on':''}">Chats</button>`:''}<button data-at="people" class="${adminTab==='people'?'on':''}">People</button><button data-at="announce" class="${adminTab==='announce'?'on':''}">Announce</button></div>
   <div id="aBody"><div class="mempty" style="padding:30px"><div class="spin"></div></div></div>`;
   box.querySelector('.atabs').onclick=e=>{const b=e.target.closest('[data-at]');if(!b)return;adminTab=b.dataset.at;renderAdmin(box)};
+  if(!isOwner&&adminTab==='chats')adminTab='reports';
   await adminLoadBans();adminStats();
   adminTab==='reports'?adminReports():adminTab==='alerts'?adminAlerts():adminTab==='chats'?adminChats():adminTab==='announce'?adminAnnounce():adminPeople();
 }
@@ -1765,7 +1767,7 @@ async function adminReports(){
       <div class="rtop">${avatar(r.reported)}<div><b>${esc(r.reported?pname(r.reported):'Deleted account')} ${r.reported?banBadge(r.reported):''}</b><small>${r.reported?'@'+esc(pr(r.reported).username||'')+' · '+esc(pr(r.reported).year||'')+' · '+esc(pr(r.reported).school||''):''}</small></div><time>${ago(Date.parse(r.created_at))}</time></div>
       ${r.message_text||r.media_path?`<div class="rmsg">${src&&isImg?`<img src="${esc(src)}" alt="Reported photo">`:''}${src&&isVid?`<video controls playsinline preload="metadata" src="${esc(src)}"></video>`:''}${src&&!isImg&&!isVid?`<audio controls preload="none" src="${esc(src)}"></audio>`:''}${r.message_text?`<p>${esc(r.message_text)}</p>`:''}${r.media_path&&!src?'<p class="mut">The photo or voice note has been deleted.</p>':''}</div>`:''}
       <p class="rwhy"><b>Reported by ${esc(r.reporter?pname(r.reporter):'a deleted account')}</b>${r.reason?' · '+esc(r.reason):''}</p>
-      <div class="racts">${r.message_id?`<button class="btn ghost sm" data-ra="delmsg">${ico('trash')}Delete message</button>`:''}${r.reported?(adminBans.has(r.reported)?`<button class="btn ghost sm" data-ra="unban">Unban</button>`:`<button class="btn ghost sm" data-ra="ban">${ico('block')}Ban</button>`):''}${r.status==='open'?`<button class="btn sm" data-ra="resolve">${ico('check')}Resolve</button>`:`<button class="btn ghost sm" data-ra="reopen">Reopen</button>`}</div></div>`}).join('')
+      <div class="racts">${r.message_id?`<button class="btn ghost sm" data-ra="delmsg">${ico('trash')}Delete message</button>`:''}${r.reported&&isOwner?(adminBans.has(r.reported)?`<button class="btn ghost sm" data-ra="unban">Unban</button>`:`<button class="btn ghost sm" data-ra="ban">${ico('block')}Ban</button>`):''}${r.status==='open'?`<button class="btn sm" data-ra="resolve">${ico('check')}Resolve</button>`:`<button class="btn ghost sm" data-ra="reopen">Reopen</button>`}</div></div>`}).join('')
    :`<div class="mempty" style="padding:30px 10px"><b>No ${adminShowResolved?'':'open '}reports</b>When someone reports a message or person, it shows up here.</div>`);
   $('#aRes').onchange=e=>{adminShowResolved=e.target.checked;adminReports()};
   body.querySelectorAll('[data-ra]').forEach(b=>b.onclick=async()=>{const r=data.find(x=>String(x.id)===b.closest('[data-r]').dataset.r);b.disabled=true;
@@ -1800,9 +1802,13 @@ async function adminPeopleList(){
   if(!$('#aList'))return;
   const info=p=>{const o=ov[p.id]||{},links=Array.isArray(o.linked)?o.linked:[];
     return `<div class="uinfo"><span>${o.last_active?(t=>t==='now'?'Active now':/^\d+[mh]$/.test(t)?'Active '+t+' ago':'Active '+t)(ago(Date.parse(o.last_active))):'Not seen yet'}</span>${o.device?`<span>${esc(o.device)}</span>`:''}<span>${o.messages??0} messages</span><span>${o.reports??0} reports</span></div>${links.length?`<div class="warnline">${ico('shield')}Possible ban dodge: ${links.map(l=>`@${esc(l.username)} (${l.how==='dev'?'same device':'same network, could be shared Wi-Fi'})`).join(', ')}</div>`:''}`};
-  list.innerHTML=data.length?data.map(p=>`<div class="rq" data-u="${esc(p.id)}">${avatar(p.id)}<div><b>${esc(p.name)} ${banBadge(p.id)}${p.id===me?'<span class="badge">You</span>':''}</b><small>@${esc(p.username)} · ${esc(p.year)} · ${esc(p.school)} · joined ${ago(Date.parse(p.created_at))}</small>${info(p)}</div>${p.id===me?'':`<div class="uacts">${adminBans.has(p.id)?`<button class="btn ghost sm" data-pa="unban">Unban</button>`:`<button class="btn ghost sm" data-pa="ban">Ban</button>`}<button class="ib" data-pa="pw" aria-label="Reset password">${ico('key')}</button><button class="ib" data-pa="msgs" aria-label="Delete all their messages">${ico('chat')}</button><button class="ib" data-pa="del" aria-label="Delete account">${ico('trash')}</button></div>`}</div>`).join(''):'<p class="cempty">Nobody found.</p>';
+  list.innerHTML=data.length?data.map(p=>`<div class="rq" data-u="${esc(p.id)}">${avatar(p.id)}<div><b>${esc(p.name)} ${banBadge(p.id)}${roleBadge(p.id)}${p.id===me?'<span class="badge">You</span>':''}</b><small>@${esc(p.username)} · ${esc(p.year)} · ${esc(p.school)} · joined ${ago(Date.parse(p.created_at))}</small>${info(p)}</div>${p.id===me||!isOwner||(adminList.get(p.id)||{}).owner?'':adminList.has(p.id)?`<div class="uacts"><button class="btn ghost sm" data-pa="unadmin">Remove admin</button></div>`:`<div class="uacts">${adminBans.has(p.id)?`<button class="btn ghost sm" data-pa="unban">Unban</button>`:`<button class="btn ghost sm" data-pa="ban">Ban</button><button class="btn ghost sm" data-pa="mkadmin">${ico('shield')}Make admin</button>`}<button class="ib" data-pa="pw" aria-label="Reset password">${ico('key')}</button><button class="ib" data-pa="msgs" aria-label="Delete all their messages">${ico('chat')}</button><button class="ib" data-pa="del" aria-label="Delete account">${ico('trash')}</button></div>`}</div>`).join(''):'<p class="cempty">Nobody found.</p>';
   list.querySelectorAll('[data-pa]').forEach(b=>b.onclick=async()=>{const id=b.closest('[data-u]').dataset.u,a=b.dataset.pa;b.disabled=true;let ok=true;
     if(a==='msgs'){b.disabled=false;return adminClearUser(id)}
+    if(a==='mkadmin'||a==='unadmin'){const on=a==='mkadmin';
+      if(!await ask(on?`Make ${pname(id)} an admin?`:`Remove ${pname(id)} as an admin?`,on?'They’ll be able to see reports, resolve them, delete messages, warn people and send announcements. They can’t ban people, delete or merge accounts, reset passwords, or change Locker’s settings.':'They’ll lose access to the Admin tab and Locker Control.',on?'Make admin':'Remove')){b.disabled=false;return}
+      const {error}=await sb.rpc('locker_owner_set_admin',{p_user:id,p_on:on});if(error){b.disabled=false;return toast(error.message||'That didn’t work. Try again.')}
+      toast(on?'They’re an admin now':'Admin removed');await adminLoadBans();return adminPeopleList()}
     if(a==='pw'){if(!await ask(`Reset ${pname(id)}’s password?`,'Their old password stops working and they’ll be logged out. You’ll get a temporary password to give them.','Reset')){b.disabled=false;return}
       const {data:{session}}=await sb.auth.getSession();const r=await callAccount({action:'admin_reset_password',userId:id},session&&session.access_token);b.disabled=false;
       if(r.error)return toast(r.error);
@@ -1841,7 +1847,7 @@ async function adminAlerts(){
   body.innerHTML=`<p class="mut" style="margin:0">Accounts that used the same device or internet connection as a banned account. “Same device” is a strong sign it’s the same person. “Same network” can just mean the same school or home Wi-Fi, so check before acting.</p>`+
    (data.length?data.map(a=>`<div class="rcard" data-u="${esc(a.user_id)}"><div class="rtop">${avatar(a.user_id)}<div><b>${esc(pname(a.user_id))} ${banBadge(a.user_id)}</b><small>@${esc(a.username)} · seen ${ago(Date.parse(a.seen))}</small></div><span class="badge${a.how==='dev'?' solid':''}">${a.how==='dev'?'Same device':'Same network'}</span></div>
      <p class="rwhy"><b>Matches banned account @${esc(a.banned_username)}</b></p>
-     <div class="racts">${adminBans.has(a.user_id)?'<button class="btn ghost sm" data-aa="unban">Unban</button>':`<button class="btn sm" data-aa="ban">${ico('block')}Ban this account too</button>`}</div></div>`).join('')
+     ${isOwner?`<div class="racts">${adminBans.has(a.user_id)?'<button class="btn ghost sm" data-aa="unban">Unban</button>':`<button class="btn sm" data-aa="ban">${ico('block')}Ban this account too</button>`}</div>`:''}</div>`).join('')
    :'<div class="mempty" style="padding:30px 10px"><b>No alerts</b>Nobody has been spotted coming back after a ban.</div>');
   body.querySelectorAll('[data-aa]').forEach(b=>b.onclick=async()=>{const id=b.closest('[data-u]').dataset.u;b.disabled=true;
     const ok=b.dataset.aa==='ban'?await adminBan(id,'Ban dodging'):await adminUnban(id);if(!ok){b.disabled=false;return toast('That didn’t work. Try again.')}
@@ -1869,7 +1875,7 @@ async function adminChats(){
   const rooms=r.rooms||[];
   body.innerHTML=`<p class="mut" style="margin:0">Every chat with messages in it. You can see how busy a chat is, not what’s in it. Delete a whole chat if it’s being misused.</p>`+
    (rooms.length?rooms.map((c,i)=>`<div class="rcard" data-i="${i}"><div class="rtop"><div class="av g">${c.type==='group'?esc(c.label.split(' ·')[0]):c.type==='groupchat'?esc(initials(c.label)):ico('chat')}</div><div><b>${esc(c.label)}</b><small>${c.type==='group'?'Year chat':c.type==='groupchat'?`Group chat · ${c.members} member${c.members===1?'':'s'}`:'Private chat'} · ${c.messages} message${c.messages===1?'':'s'}${c.media?` · ${c.media} photo/voice/video`:''}</small></div><time>${ago(Date.parse(c.last_at))}</time></div>
-     <div class="racts"><button class="btn ghost sm" data-ca="clear">${ico('trash')}Delete all messages</button>${c.type==='groupchat'&&c.members?`<button class="btn ghost sm" data-ca="delgroup">${ico('trash')}Delete group</button>`:''}</div></div>`).join('')
+     <div class="racts">${isOwner?`<button class="btn ghost sm" data-ca="clear">${ico('trash')}Delete all messages</button>`:''}${c.type==='groupchat'&&c.members?`<button class="btn ghost sm" data-ca="delgroup">${ico('trash')}Delete group</button>`:''}</div></div>`).join('')
    :'<div class="mempty" style="padding:30px 10px"><b>No chats yet</b>Chats show up here once people send messages.</div>');
   body.querySelectorAll('[data-ca]').forEach(b=>b.onclick=async()=>{const c=rooms[+b.closest('[data-i]').dataset.i];b.disabled=true;
     if(b.dataset.ca==='delgroup'){if(await deleteGroup(c.groupId,c.label))adminChats();else b.disabled=false;return}
@@ -2183,7 +2189,7 @@ function dailyGame(el){
 }
 
 /* ---------- bridge for js/ai.js ---------- */
-window.LockerApp={sessionLost,sb,CFG,esc,ico,toast,ask,promptText,store,go,avatar:id=>avatar(id),get user(){return user},get admin(){return isAdmin},nation(){return user?nationOf(user.school,user.year):'S'}};
+window.LockerApp={sessionLost,sb,CFG,esc,ico,toast,ask,promptText,store,go,avatar:id=>avatar(id),get user(){return user},get admin(){return isAdmin},get owner(){return isOwner},nation(){return user?nationOf(user.school,user.year):'S'}};
 }
 
 /* ---------- testing is over: the old test address points people to the real site ---------- */
