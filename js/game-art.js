@@ -79,6 +79,15 @@
     `<g transform="rotate(28 30 96)">${sh(`<rect x="24" y="60" width="10" height="44" rx="3" fill="#c98b4e" stroke="${K}" stroke-width="3"/><rect x="23" y="52" width="12" height="10" fill="#c9ced6" stroke="${K}" stroke-width="3"/><path d="M23 52c0-10 4-16 6-20 2 4 6 10 6 20z" fill="#ff3b5c" stroke="${K}" stroke-width="3"/>`, 3)}</g>`);
 
   /* ---------- arcade ---------- */
+  A['low-gear'] = art('#8fd0ff', 'dots', '#7cc2f7',
+    `<path d="M-400 300V44l400 4 640 92v160z" fill="#5fbf6a" stroke="${K}" stroke-width="3"/>` +
+    `<path d="M-400 30L0 58l640 112v50L0 112l-400-60z" fill="#4a4d57" stroke="${K}" stroke-width="3"/>` +
+    `<path d="M10 85l40 8M82 98l40 8M154 111l40 8" stroke="${W}" stroke-width="4"/>` +
+    sh(`<circle cx="44" cy="54" r="18" fill="#9a8a7a" stroke="${K}" stroke-width="3"/>`, 2) +
+    `<path d="M32 48l10 6M50 62l5-9" stroke="${K}" stroke-width="3"/><path d="M8 40h14M4 54h14" stroke="${W}" stroke-width="4"/>` +
+    `<g transform="rotate(10 128 82)">` + sh(`<path d="M106 72l9-19h28l15 19z" fill="#cfeeff" stroke="${K}" stroke-width="3"/><rect x="94" y="70" width="76" height="22" rx="7" fill="#ffd23a" stroke="${K}" stroke-width="3"/>`) +
+    sh(`<circle cx="110" cy="94" r="12" fill="${K}"/><circle cx="154" cy="94" r="12" fill="${K}"/>`, 2) +
+    `<circle cx="110" cy="94" r="5" fill="#c9ced6"/><circle cx="154" cy="94" r="5" fill="#c9ced6"/></g>`);
   A['flip-out'] = art('#ff9f43', 'dots', '#f58c2a',
     `<circle cx="188" cy="34" r="22" fill="#ffe08a" stroke="${K}" stroke-width="3"/>` +
     `<path d="M-400 300V112h390c30-4 50-26 84-26 20 0 30 10 44 22 22-14 58-34 132-24h390V300z" fill="#3d3a63" stroke="${K}" stroke-width="3"/>` +

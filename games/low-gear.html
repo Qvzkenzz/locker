@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Low Gear</title>
+<meta name="claude:search" content="Low Gear is a low-poly 3D downhill driving game played in the browser. You steer a rally hatchback left and right down an endless steep road, dodging traffic, roadworks, signs and rolling boulders. Each part of the car takes its own damage. Points rise with distance and buy upgrades. Max out every upgrade to evolve into seven better cars. The road runs through four joined maps: the hill, under the sea, above the clouds and outer space, and every vehicle changes into a submarine, jet or rocket version on the way. It works with touch or arrow keys.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;800;900&display=swap">
+<style>
+/* Road-sign language: white plate, red keyline, black pictogram. Overpass descends from real highway lettering. */
+:root{--plate:#fbfaf5;--red:#d8232a;--ink:#15171b;--mute:#5c6068;--line:#dcdad2;--amber:#ffd23a;--shadow:0 18px 60px #0a183070,0 2px 6px #0a183030;color-scheme:light}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#8fbfe8;color:var(--ink);font:600 16px/1.4 Overpass,"Arial Narrow",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;opacity:0;transition:opacity .6s}.ready #c{opacity:1}
+button,input{font:inherit;color:inherit;touch-action:manipulation}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}h1,h2,p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="The road ahead"></canvas>
+<div id="wipe"></div>
+
+<style>
+#wipe{position:fixed;inset:-2% -45%;z-index:9;pointer-events:none;transform:translateX(-115%);background:repeating-linear-gradient(115deg,var(--red) 0 90px,var(--plate) 90px 180px)}#wipe.go{animation:wipe .74s cubic-bezier(.6,0,.35,1)}@keyframes wipe{0%{transform:translateX(-115%)}42%,52%{transform:none}100%{transform:translateX(115%)}}
+#title{position:fixed;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;padding:max(22px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));display:flex;flex-direction:column;justify-content:space-between;color:#fff}
+#title.on{opacity:1;visibility:visible}#title button{pointer-events:auto}#title:not(.on) button{pointer-events:none}
+.logo{display:flex;align-items:center;gap:14px;filter:drop-shadow(0 3px 10px #0a183066)}.logo svg{width:clamp(74px,17vw,118px);flex:none}
+.on .logo svg{animation:sway 5s ease-in-out infinite;transform-origin:50% 100%}@keyframes sway{0%,100%{transform:rotate(-2.2deg)}50%{transform:rotate(2.2deg)}}#title::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#0a18304d,#0a183000 30%,#0a183000 55%,#0a183073);z-index:-1}.logo h1{font-size:clamp(46px,12vw,92px);font-weight:900;line-height:.86;letter-spacing:-.035em}
+.start{display:grid;gap:10px;width:min(100%,330px)}.start p{font-size:17px;font-weight:800;text-shadow:0 1px 8px #0a1830aa;margin-bottom:4px}
+.btn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:52px;padding:6px 18px 2px;border:0;border-radius:13px;background:var(--plate);color:var(--ink);font-weight:800;font-size:18px;box-shadow:inset 0 0 0 2.5px var(--ink);transition:transform .16s cubic-bezier(.3,1.6,.5,1),filter .15s}@media(hover:hover){.btn:hover{transform:translateY(-2px);filter:brightness(1.05)}}
+.btn:active{transform:scale(.97)}.btn.go{background:var(--red);color:#fff;font-size:22px;font-weight:900;min-height:62px;box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 5px #fff,0 8px 22px #d8232a55}.btn.go::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,#fff0 42%,#ffffff59 50%,#fff0 58%);transform:translateX(-100%);animation:glint 4.2s 1.2s infinite}@keyframes glint{22%,100%{transform:translateX(100%)}}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#maps{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-bottom:4px}#maps[hidden]{display:none}#maps span{font-weight:800;font-size:15px;text-shadow:0 1px 8px #0a1830aa;margin-right:2px}#maps button{min-height:44px;padding:4px 13px 1px;border:0;border-radius:11px;background:#0f1b2d99;color:#fff;font-weight:800;font-size:15px;box-shadow:inset 0 0 0 2px #ffffff66}#maps [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2.5px var(--ink)}
+@media(min-width:760px){#title{padding:44px 52px}}
+</style>
+<section id="title" class="on">
+  <div class="logo">
+    <svg viewBox="0 0 120 108" aria-hidden="true"><path d="M60 10 110 98H10z" fill="#d8232a" stroke="#fff" stroke-width="18" stroke-linejoin="round"/><path d="M60 10 110 98H10z" fill="#d8232a" stroke="#d8232a" stroke-width="11" stroke-linejoin="round"/><path d="M60 26 97 91H23z" fill="#fbfaf5"/><path d="M36 66 86 87H36z" fill="#15171b"/><g transform="translate(62 67) rotate(22.8)" fill="#15171b"><path d="M-13-3v-5l6-1 4-6h10l5 6h4v6z"/><circle cx="-7" cy="-2" r="3.4"/><circle cx="9" cy="-2" r="3.4"/></g></svg>
+    <h1>Low<br>Gear</h1>
+  </div>
+  <div class="start">
+    <p id="tBest">Dodge the traffic. Get to the sea.</p>
+    <div id="maps" hidden></div>
+    <button class="btn go" id="drive" data-go="play" disabled>Loading</button>
+    <div class="pair"><button class="btn" data-go="shop">Upgrades</button><button class="btn" data-go="settings">Settings</button></div>
+  </div>
+</section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;opacity:0;transition:opacity .3s}#hud.on{opacity:1}.paneled #hud{opacity:0}
+#hud:not(.on) button,.paneled #hud button{pointer-events:none}
+.top{position:absolute;top:calc(8px + env(safe-area-inset-top));left:0;right:0;text-align:center;text-shadow:0 2px 12px #0a18308f,0 0 2px #0a183070}
+#pts{font-size:clamp(42px,11.5vw,62px);font-weight:900;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}#pts.bump{animation:bump .32s cubic-bezier(.3,1.7,.5,1)}@keyframes bump{35%{transform:scale(1.13);color:var(--amber)}}
+.sub{display:flex;justify-content:center;align-items:center;gap:9px;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+#mult{--p:0%;background:linear-gradient(90deg,#ff4a3c var(--p),#a5161c var(--p));border-radius:7px;padding:3px 8px 0;font-size:14px;line-height:19px;text-shadow:none;box-shadow:0 1px 6px #0a183055}
+.track{position:relative;display:flex;gap:3px;width:min(42vw,190px);margin:8px auto 0;height:5px}.track i{flex:1;border-radius:3px;opacity:.92;box-shadow:0 1px 4px #0a183055}#here{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px;border-radius:50%;background:var(--red);border:3px solid #fff;box-shadow:0 1px 5px #0a183080}
+#toast{margin-top:8px;font-size:19px;font-weight:900;opacity:0;transform:translateY(-6px) scale(.94);transition:opacity .25s,transform .25s}#toast.hint{position:fixed;left:50%;bottom:calc(19% + env(safe-area-inset-bottom));transform:translate(-50%,8px);background:#0f1b2dcc;border-radius:12px;padding:10px 18px 7px;font-size:17px;text-shadow:none;white-space:nowrap}#toast.hint.on{opacity:1;transform:translate(-50%,0)}#toast.on{opacity:1;transform:none;transition-duration:.08s}
+#chain{width:92px;height:4px;margin:7px auto 0;border-radius:3px;background:var(--amber);transform:scaleX(0);box-shadow:0 0 10px #ffd23a99}
+.pop{--s:1;position:absolute;display:grid;justify-items:center;font-weight:900;line-height:1;text-shadow:0 2px 10px #0a1830a6,0 0 3px #0a183080;animation:pop 1.1s cubic-bezier(.2,.9,.3,1) forwards}.pop b{font-size:calc(25px*var(--s));color:var(--amber);letter-spacing:-.02em;font-variant-numeric:tabular-nums}.pop span{font-size:15px;white-space:nowrap}
+@keyframes pop{0%{transform:translate(-50%,0) scale(.4);opacity:0}16%{transform:translate(-50%,-26px) scale(1.14);opacity:1}28%{transform:translate(-50%,-30px) scale(1)}72%{opacity:1}100%{transform:translate(-50%,-78px) scale(.94);opacity:0}}
+#dial{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));width:98px;height:98px;text-align:center;filter:drop-shadow(0 2px 8px #0a183080)}#dial svg{position:absolute;inset:0;transform:rotate(135deg)}#dial circle{fill:none;stroke-width:6;stroke-linecap:round}#dial .bg{stroke:#0f1b2d80;stroke-dasharray:75 100}#rpm{stroke:#fff;stroke-dasharray:75 100}
+#dial>div{position:absolute;inset:26px 0 0;font-weight:800;font-size:13px;line-height:1}#spd{display:block;font-size:35px;font-weight:900;letter-spacing:-.04em;font-variant-numeric:tabular-nums}#gear{position:absolute;left:0;right:0;bottom:0;font-size:15px;font-weight:900;line-height:1}#dial.hot #rpm{stroke:#ff4a3c}#dial.hot #gear{color:#ff6a5c}
+#pause{position:absolute;right:calc(8px + env(safe-area-inset-right));top:calc(6px + env(safe-area-inset-top));width:46px;height:46px;border:0;background:none;pointer-events:auto;opacity:.92;padding:13px}#pause svg{display:block;width:20px;height:20px;fill:#fff;filter:drop-shadow(0 1px 4px #0a1830aa)}
+#zone{--z:#7fb7ea;position:absolute;left:50%;top:calc(148px + env(safe-area-inset-top));display:flex;align-items:center;gap:13px;padding:11px 20px 9px 12px;border-radius:15px;background:var(--plate);color:var(--ink);box-shadow:inset 0 0 0 3px var(--plate),inset 0 0 0 5.5px var(--ink),0 10px 34px #0a183066;opacity:0;transform:translate(var(--x,-50%),0);white-space:nowrap}#zone::before{content:'';width:38px;height:38px;border-radius:10px;background:linear-gradient(155deg,#fff0 49%,#0003 50%),var(--z)}
+#zone.film{top:auto;bottom:calc(9% + env(safe-area-inset-bottom))}#zone.on{animation:zone 2.9s cubic-bezier(.2,.9,.25,1)}@keyframes zone{0%{opacity:0;transform:translate(var(--x,-50%),-46px) rotate(-5deg) scale(.9)}11%{opacity:1;transform:translate(var(--x,-50%),4px) rotate(1.4deg)}18%,84%{opacity:1;transform:translate(var(--x,-50%),0)}100%{opacity:0;transform:translate(var(--x,-50%),-18px)}}#zName{font-size:25px;font-weight:900;letter-spacing:-.02em;line-height:1}#zSub{font-size:14px;color:var(--mute);line-height:1.2}
+#dmg{position:absolute;right:calc(10px + env(safe-area-inset-right));top:50%;width:116px;padding:10px 11px;border-radius:17px;background:var(--plate);color:var(--ink);box-shadow:inset 0 0 0 3px var(--plate),inset 0 0 0 6px var(--red),0 8px 28px #0a183066;text-align:center;transform:translate(135%,-50%);opacity:0;transition:transform .34s cubic-bezier(.25,1.2,.35,1),opacity .2s;line-height:1.15}
+#dmg.on{transform:translate(0,-50%);opacity:1}#dmg.jolt>*{animation:jolt .34s}@keyframes jolt{20%{transform:translate(-5px,2px) rotate(-3deg)}45%{transform:translate(5px,-2px) rotate(2.4deg)}70%{transform:translate(-2px,1px)}}#dmg.fix{box-shadow:inset 0 0 0 3px var(--plate),inset 0 0 0 6px #1a8f57,0 8px 28px #0a183066}
+#dmg svg{width:64px;display:block;margin:2px auto 5px;overflow:visible}#dmg .p{stroke:var(--ink);stroke-width:2.4;transition:fill .3s}#dmg.on .p.hit{animation:hit .26s 4}@keyframes hit{50%{fill:#fff;stroke:var(--red);stroke-width:4}}
+#dName{font-size:14px;font-weight:900;display:block}.bar{display:block;height:7px;border-radius:4px;background:var(--line);margin:5px 0 4px;overflow:hidden}#dBar{display:block;height:100%;border-radius:4px;transition:width .45s cubic-bezier(.2,.9,.3,1)}#dPct{font-size:19px;font-weight:900;line-height:1;display:block}#dFx{font-size:13px;color:var(--mute);font-weight:800;display:block}
+@media(min-width:760px){#dmg{width:142px;right:22px;padding:14px}#dmg svg{width:80px}#dName{font-size:15px}#dial{left:22px;bottom:18px;width:124px;height:124px}#dial>div{inset:34px 0 0;font-size:14px}#spd{font-size:46px}#gear{font-size:18px}#zName{font-size:32px}}
+@media(orientation:portrait){#zone.film{bottom:calc(25% + env(safe-area-inset-bottom))}}@media(orientation:landscape) and (min-width:640px){#maps{flex-wrap:nowrap;width:max-content}}@media(max-height:480px){#zone{left:calc(14px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));margin-left:0;transform-origin:0 0;--x:0%;zoom:.8}#zone.film{top:auto;left:50%;--x:-50%}#dial{width:86px;height:86px}#dial>div{inset:22px 0 0}#spd{font-size:30px}#pts{font-size:40px}}
+</style>
+<div id="hud">
+  <div class="top"><div id="pts">0</div><div class="sub"><span id="dist">0 m down</span><span id="mult">×1.0</span></div><div class="track" aria-hidden="true"><i style="background:#cfe6fb"></i><i style="background:#3f9a58"></i><i style="background:#f0a02c"></i><i style="background:#ee6a50"></i><i style="background:#5a62d8"></i><b id="here"></b></div><div id="chain"></div><div id="toast" role="status"></div></div>
+  <div id="zone"><div><div id="zName"></div><div id="zSub"></div></div></div>
+  <div id="pops"></div>
+  <button id="pause" data-go="pause" aria-label="Pause"><svg viewBox="0 0 20 20"><rect x="3" y="2" width="5" height="16" rx="1.5"/><rect x="12" y="2" width="5" height="16" rx="1.5"/></svg></button>
+  <div id="dial"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="45" pathLength="100"/><circle id="rpm" cx="50" cy="50" r="45" pathLength="100"/></svg><div><b id="spd">0</b><span id="unit">mph</span></div><span id="gear">N</span></div>
+  <div id="dmg">
+    <svg viewBox="0 0 76 116" aria-hidden="true">
+      <rect class="p" id="d_wheelL" x="3" y="19" width="12" height="24" rx="3"/><rect class="p" id="d_wheelR" x="61" y="19" width="12" height="24" rx="3"/><rect x="4" y="77" width="10" height="22" rx="3" fill="#15171b"/><rect x="62" y="77" width="10" height="22" rx="3" fill="#15171b"/>
+      <path d="M14 14q0-9 10-10h28q10 1 10 10v88q0 9-9 10H23q-9-1-9-10z" fill="#fbfaf5" stroke="#15171b" stroke-width="2.4"/>
+      <path class="p" id="d_engine" d="M20 17h36v23q-18-5-36 0z"/><path class="p" id="d_lampL" d="M16 13q1-7 9-8h8v8z"/><path class="p" id="d_lampR" d="M60 13q-1-7-9-8h-8v8z"/>
+      <path class="p" id="d_doorL" d="M14 47h9v33h-9z"/><path class="p" id="d_doorR" d="M53 47h9v33h-9z"/><path class="p" id="d_rear" d="M17 97h42v6q0 7-7 7H24q-7 0-7-7z"/>
+      <path d="M22 45q16-6 32 0l-4 11H26zM26 84h24l4 9H22z" fill="#15171b"/>
+    </svg>
+    <span id="dName"></span><span class="bar"><i id="dBar"></i></span><b id="dPct"></b><span id="dFx"></span>
+  </div>
+</div>
+
+<style>
+.plate{position:fixed;z-index:3;left:50%;bottom:0;width:min(100% - 20px,440px);max-height:min(70%,640px);margin-bottom:max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;padding:20px;border-radius:24px;background:var(--plate);box-shadow:inset 0 0 0 4px var(--plate),inset 0 0 0 9px var(--red),var(--shadow);transform:translate(-50%,112%);visibility:hidden;transition:transform .42s cubic-bezier(.2,.9,.25,1),visibility .42s}
+.plate.on{transform:translate(-50%,0);visibility:visible}
+.plate h2{font-size:32px;line-height:1.05;font-weight:900;letter-spacing:-.02em}
+.scroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 -6px;padding:2px 6px}
+#over{gap:12px}#hMap{font-size:14px;font-weight:800;margin-bottom:-8px}#hMap:empty{display:none}#why{color:var(--mute);font-weight:800}#over .big{font-size:clamp(58px,17vw,78px);font-weight:900;line-height:.9;letter-spacing:-.045em;font-variant-numeric:tabular-nums;padding-top:6px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}#oBest{font-weight:800;opacity:0;transform:scale(1.6);transition:.3s cubic-bezier(.3,1.5,.5,1)}#oBest.in{opacity:1;transform:none}#hill{display:block;width:100%;margin:-4px 0 -2px;overflow:visible}#oBest.rec{background:var(--red);color:#fff;border-radius:7px;padding:4px 9px 1px}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);border-block:2px solid var(--line);padding:9px 0 6px;margin:0}.facts div+div{border-left:2px solid var(--line);padding-left:12px}.facts dt{font-size:13px;color:var(--mute)}.facts dd{margin:0;font-weight:900;font-size:19px;line-height:1.1}
+.acts{display:grid;gap:9px}#canBuy{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin:-4px 0 0 8px}#canBuy[hidden]{display:none}
+@media(min-width:760px){.plate{left:auto;right:28px;bottom:50%;margin:0;width:410px;max-height:calc(100% - 48px);transform:translate(115%,50%)}.plate.on{transform:translate(0,50%)}}
+@media(max-height:480px){.plate{left:auto;right:12px;bottom:50%;margin:0;width:min(400px,54%);max-height:calc(100% - 16px);padding:15px 18px;transform:translate(115%,50%)}.plate.on{transform:translate(0,50%)}#over{gap:6px}#over .big{font-size:40px}#hill{height:52px}.btn{min-height:42px}.btn.go{min-height:46px}.logo h1{font-size:44px}.logo svg{width:70px}#title{padding-block:14px}}
+</style>
+<section class="plate" id="over" aria-label="Run over">
+  <div><p id="why"></p><div class="row"><div class="big" id="oPts">0</div></div><div class="row"><span>points</span><span id="oBest"></span></div></div>
+  <p id="hMap"></p>
+  <svg id="hill" viewBox="0 0 320 96" role="img" aria-label="How far down the hill you got"></svg>
+  <dl class="facts"><div><dt>Down the hill</dt><dd id="oDist"></dd></div><div><dt>Close shaves</dt><dd id="oNear"></dd></div><div><dt>Top speed</dt><dd id="oTop"></dd></div></dl>
+  <div class="acts"><button class="btn go first" data-go="play">Play again</button><div class="pair"><button class="btn" data-go="shop">Upgrades<i id="canBuy"></i></button><button class="btn" data-go="settings">Settings</button></div></div>
+  <p style="color:var(--mute);font-size:15px;text-align:center;margin-bottom:-4px"><span id="oBank"></span> points to spend</p>
+</section>
+
+<style>
+#shop{gap:11px}#shopCar{color:var(--mute);font-weight:800;font-size:15px;line-height:1.1}
+#evoBox{border-radius:15px;padding:11px 13px 9px;margin-bottom:9px;background:#fff;box-shadow:inset 0 0 0 2.5px var(--ink)}#evoBox[hidden]{display:none}#evoBox .row{font-size:15px;font-weight:800;line-height:1.2}#evoBox .row span{font-variant-numeric:tabular-nums}#evoBox .bar{height:10px;border-radius:5px;margin:6px 0 5px}#evoBox .bar i{display:block;height:100%;border-radius:5px;background:repeating-linear-gradient(115deg,var(--ink) 0 9px,var(--amber) 9px 18px)}#evoBox p{font-size:14px;color:var(--mute);line-height:1.25}#evoBox.last{background:var(--ink);color:#fff}#evoBox.last p{color:#d9dbe0}
+#evoBox.go{padding:0;background:none;box-shadow:none}#evolve{position:relative;overflow:hidden;width:100%;min-height:104px;border:0;border-radius:18px;background:var(--amber);color:var(--ink);display:grid;align-content:center;justify-items:center;line-height:1;box-shadow:inset 0 0 0 4px var(--amber),inset 0 0 0 8px var(--ink),0 8px 26px #ffb80088;animation:evo 1.5s ease-in-out infinite}#evolve b{position:relative;font-size:42px;letter-spacing:-.03em;padding-top:6px}#evolve small{position:relative;font-size:17px;font-weight:800}#evolve .ch{position:absolute;inset:8px;border-radius:11px;background:repeating-linear-gradient(115deg,#fff0 0 26px,#ffffff70 26px 52px);background-size:115px 100%;animation:chev 1.1s linear infinite}@keyframes chev{to{background-position:115px 0}}@keyframes evo{50%{transform:scale(1.018);box-shadow:inset 0 0 0 4px var(--amber),inset 0 0 0 8px var(--ink),0 8px 40px #ffb800cc}}#evolve:active{transform:scale(.98)}.head{display:flex;align-items:center;justify-content:space-between;gap:10px}.head .bk{border:0;background:none;padding:8px 10px;margin:-8px -8px -8px auto;min-width:44px;min-height:44px;font-weight:800;border-radius:10px;text-decoration:underline;text-underline-offset:3px}
+.purse{display:flex;align-items:center;gap:7px;font-weight:900;font-size:19px;background:var(--ink);color:#fff;border-radius:10px;padding:7px 12px 4px;font-variant-numeric:tabular-nums;line-height:1.2}.purse::before{content:'';width:11px;height:11px;margin-top:-3px;border-radius:50%;background:var(--amber);box-shadow:0 0 8px #ffd23a}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-radius:12px;background:#e9e7df;padding:4px}.tabs button{border:0;background:none;border-radius:9px;min-height:44px;font-weight:800;font-size:16px;padding:4px 6px 0;color:var(--mute);transition:.18s}.tabs [aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 5px #0a183033}
+#ups{list-style:none;margin:0;padding:0;display:grid;gap:9px}#ups[hidden],#paints[hidden]{display:none}#ups li{display:grid;grid-template-columns:50px 1fr auto;gap:12px;align-items:center;padding:12px 11px;border-radius:15px;background:#f1efe7}#ups li.ok{background:#fff;box-shadow:0 0 0 2px #15171b14,0 3px 12px #0a18301f}
+.sign{display:grid;place-items:center;width:50px;height:50px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 5px #b9b6ab}.ok .sign,.max .sign{box-shadow:inset 0 0 0 5px var(--red)}.sign svg{width:26px;fill:var(--ink)}#ups b{font-size:18px;font-weight:900;line-height:1.1}#ups p{font-size:14px;line-height:1.25;color:var(--mute);margin:1px 0 5px}
+.lv{display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px}.pips{display:inline-flex;gap:3px}.pips i{width:15px;height:8px;border-radius:3px;background:#d3d0c5}.pips .f{background:var(--red)}#ups small{font-size:13px;font-weight:800}#ups em{font-style:normal;color:#16794a}#ups em::before{content:'\2192 '}
+#ups button{min-width:78px;min-height:48px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:900;font-size:17px;padding:4px 10px 0;font-variant-numeric:tabular-nums;box-shadow:0 4px 0 #9d141a;transition:transform .08s,box-shadow .08s}#ups button:active{transform:translateY(3px);box-shadow:0 1px 0 #9d141a}#ups button:disabled{background:#dedbd1;color:#6d6a61;box-shadow:none;cursor:default}
+#ups li.won{animation:won .7s}@keyframes won{0%{background:var(--amber);transform:scale(1.035)}}
+#paints{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:3px 2px 6px}#paints button{border:0;border-radius:15px;background:#fff;box-shadow:0 0 0 2px #15171b14,0 3px 12px #0a18301a;padding:10px 8px 8px;display:grid;justify-items:center;line-height:1.15}#paints i{width:100%;height:54px;border-radius:10px;background:radial-gradient(120% 90% at 28% 8%,#ffffffb8,#fff0 42%),linear-gradient(180deg,#fff0 48%,#0000003d),var(--c);margin-bottom:8px}#paints b{font-size:14px;font-weight:800}#paints small{font-size:13px;color:var(--mute)}#paints .sel{box-shadow:0 0 0 3.5px var(--ink)}#paints :disabled{opacity:.5;cursor:default}
+</style>
+<section class="plate" id="shop" aria-label="Upgrades">
+  <div class="head"><div><h2>Upgrades</h2><p id="shopCar"></p></div><button class="bk first" data-go="back">Back</button><span class="purse" id="bank">0</span></div>
+  <div class="tabs" role="tablist"><button role="tab" data-tab="ups" aria-selected="true">Parts</button><button role="tab" data-tab="paints" aria-selected="false">Paint</button></div>
+  <div class="scroll"><div id="evoBox"></div><ul id="ups"></ul><div id="paints" hidden></div></div>
+  <button class="btn go" data-go="play">Drive</button>
+</section>
+
+<style>
+#evo{position:fixed;inset:0;z-index:4;visibility:hidden;color:#fff;touch-action:manipulation}#evo.on{visibility:visible}#evoSkip{position:absolute;left:0;right:0;bottom:calc(26px + env(safe-area-inset-bottom));text-align:center;font-weight:800;font-size:15px;text-shadow:0 1px 8px #000a;opacity:.85}#evoSkip[hidden]{display:none}
+#evoCard{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));width:min(100% - 20px,440px);padding:20px;border-radius:24px;background:var(--plate);color:var(--ink);box-shadow:inset 0 0 0 4px var(--plate),inset 0 0 0 9px var(--amber),0 18px 60px #000a;display:grid;gap:11px;transform:translate(-50%,115%);visibility:hidden;transition:transform .5s cubic-bezier(.2,1.1,.3,1),visibility .5s}#evoCard.on{transform:translate(-50%,0);visibility:visible}
+#evoN{font-weight:800;color:var(--mute)}#evoName{font-size:clamp(40px,11vw,54px);font-weight:900;line-height:.95;letter-spacing:-.035em}#evoSub{font-weight:800;font-size:17px}
+#evoStats{display:grid;gap:7px}#evoStats>div{display:grid;grid-template-columns:92px 1fr;align-items:center;font-weight:800;font-size:15px;line-height:1.1}#evoStats .bar{position:relative;height:12px;border-radius:6px;margin:0}#evoStats i{position:absolute;inset:0 auto 0 0;border-radius:6px}#evoStats .was{background:#b7b4a9;z-index:1;opacity:.95;height:5px;top:auto}#evoStats .now{width:0;background:var(--red)}.on #evoStats .now{animation:grow 1.1s .35s cubic-bezier(.2,.9,.25,1) forwards}@keyframes grow{to{width:var(--w)}}
+#evoCard p.note{font-size:14px;color:var(--mute);line-height:1.3}
+@media(min-width:760px){#evoCard{left:auto;right:28px;bottom:50%;width:400px;transform:translate(120%,50%)}#evoCard.on{transform:translate(0,50%)}}
+@media(max-height:480px){#evoCard{left:auto;right:12px;bottom:50%;width:min(380px,50%);padding:15px 18px;gap:7px;transform:translate(120%,50%)}#evoCard.on{transform:translate(0,50%)}#evoName{font-size:34px}#evoCard p.note{display:none}}
+@media (prefers-reduced-motion:reduce){#evoStats .now{width:var(--w)}}
+</style>
+<section id="evo" aria-label="Evolving your car">
+  <p id="evoSkip">Tap to skip</p>
+  <div id="evoCard"><div><p id="evoN"></p><h2 id="evoName"></h2><p id="evoSub"></p></div><div id="evoStats"></div><p class="note">Upgrades start again on the new car, and every point you score is worth more.</p>
+    <div class="acts"><button class="btn go" id="evoGo" data-go="evodrive">Drive it</button><button class="btn" data-go="evoshop">Upgrades</button></div></div>
+</section>
+
+<style>
+#settings,#paused{gap:12px}.opts{display:grid;gap:12px}.opts>div,.opts>label{display:grid;grid-template-columns:104px 1fr;align-items:center;gap:12px;font-weight:800}
+.seg{display:flex;border-radius:11px;box-shadow:inset 0 0 0 2px var(--ink);overflow:hidden}.seg button{flex:1;min-height:44px;border:0;background:none;font-weight:800;font-size:15px;padding:4px 4px 0;border-radius:0}.seg button+button{box-shadow:inset 2px 0 0 var(--ink)}.seg [aria-pressed=true]{background:var(--ink);color:#fff}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:none;margin:0}input::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--ink)}input::-moz-range-track{height:8px;border-radius:4px;background:var(--ink)}input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:var(--plate);border:6px solid var(--red)}input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--plate);border:6px solid var(--red)}
+#keysHelp{font-size:14px;color:var(--mute);line-height:1.35}#reset{border:0;background:none;color:var(--red);font-weight:800;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+</style>
+<section class="plate" id="settings" aria-label="Settings">
+  <div class="head"><h2>Settings</h2><button class="bk first" data-go="back">Back</button></div>
+  <div class="scroll opts">
+    <label>Sound<input type="range" id="sound" min="0" max="100"></label>
+    <label>Music<input type="range" id="music" min="0" max="100"></label>
+    <div>Touch steering<span class="seg" data-set="steer"><button value="tap">Hold sides</button><button value="drag">Drag</button></span></div>
+    <div>Drive on the<span class="seg" data-set="side"><button value="left">Left</button><button value="right">Right</button></span></div>
+    <p id="sideNote" hidden>Changes sides on your next run.</p>
+    <div>Speed in<span class="seg" data-set="unit"><button value="mph">mph</button><button value="km/h">km/h</button></span></div>
+    <div>Graphics<span class="seg" data-set="gfx"><button value="auto">Auto</button><button value="high">High</button><button value="low">Low</button></span></div>
+    <div>Camera shake<span class="seg" data-set="shake"><button value="true">On</button><button value="false">Off</button></span></div>
+    <p id="keysHelp">Touch: hold the left or right side to steer, both sides to brake, swipe up to honk. Keys: arrows or A and D steer, down brakes, space honks, P pauses.</p>
+    <button id="reset">Reset progress</button>
+  </div>
+</section>
+<section class="plate" id="paused" aria-label="Paused">
+  <h2>Paused</h2>
+  <div class="acts"><button class="btn go first" data-go="resume">Keep driving</button><div class="pair"><button class="btn" data-go="settings">Settings</button><button class="btn" data-go="home">End run</button></div></div>
+</section>
+<script type="importmap">{"imports":{"three":"./low-gear/three.module.min.js"}}</script>
+<script type="module" src="./low-gear/game.js"></script>
+</body>
+</html>

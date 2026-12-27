@@ -83,7 +83,7 @@ const blank=()=>({best:{}});
 /* ---------- game saves follow your account ----------
    Games save in this browser as usual. Locker copies those saves to the signed-in account
    (locker_game_saves) and puts them back on any device you log in on. The games themselves don't change. */
-const GSYNC=['DoughEmpire_save','blast_block_v1','flip-out-save-v1','wingbeat.best','wingbeat.settings','omy_save','omy_ach','omy_careers','omy_graves','omy_ribbons','omy_mute'];
+const GSYNC=['DoughEmpire_save','blast_block_v1','flip-out-save-v1','wingbeat.best','wingbeat.settings','omy_save','omy_ach','omy_careers','omy_graves','omy_ribbons','omy_mute','lowgear.v1'];
 const LOWER_BEST=['memory','react'];   // quick games where a smaller score is better
 let gsMeta={},gsReady=false,gsP=null,gsBusy=false,gsPlayOK=false;   // gsPlayOK: let games open even if the account's saves are slow to arrive
 const gsKeys=()=>[...GSYNC,'quick'];
@@ -1507,6 +1507,7 @@ const party=[
  {n:'Fake Artist',f:'fake-artist',d:'One line each. Spot the faker',a:`<svg viewBox="0 0 200 96" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M50 64c14-30 30-40 44-30" stroke-width="3"/><path d="M94 34c10 8 20 24 40 20" stroke-width="3" stroke-dasharray="6 6"/><path d="M134 54c10-2 14-14 18-22" stroke-width="5"/><circle cx="100" cy="72" r="3" fill="currentColor"/></svg>`}
 ];
 const arcade=[
+ {n:'Low Gear',f:'low-gear',d:'Downhill dodging through four worlds',a:''},
  {n:'Flip Out',f:'flip-out',d:'Drive, flip and don’t crash',a:`<svg viewBox="0 0 200 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 84c40 0 52-30 92-30s54 22 80 22"/><g transform="rotate(-14 96 46)"><path d="M70 48h50l-6-14H92z" fill="currentColor"/><path d="M64 48h62v8H64z"/><circle cx="78" cy="60" r="8" fill="currentColor"/><circle cx="114" cy="60" r="8" fill="currentColor"/></g></svg>`},
  {n:'Wingbeat',f:'wingbeat',d:'Flap through the gaps',a:`<svg viewBox="0 0 200 96" fill="none" stroke="currentColor" stroke-width="3"><rect x="128" y="-4" width="22" height="34" rx="3" fill="currentColor"/><rect x="128" y="62" width="22" height="40" rx="3" fill="currentColor"/><circle cx="82" cy="48" r="13"/><circle cx="87" cy="44" r="2.5" fill="currentColor"/><path d="M95 50l9 2-9 3"/><path d="M70 50c-8-6-10 4-2 6"/><path d="M36 58c10-4 16-10 26-12" stroke-dasharray="4 6"/></svg>`},
  {n:'One More Year',f:'one-more-year',d:'Live a whole life, one year at a time',a:`<svg viewBox="0 0 200 96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><rect x="62" y="16" width="76" height="66" rx="8"/><path d="M62 34h76M80 10v12M120 10v12"/><path d="M100 72s-16-9-16-20a8 8 0 0 1 16-3 8 8 0 0 1 16 3c0 11-16 20-16 20z" fill="currentColor"/></svg>`},
